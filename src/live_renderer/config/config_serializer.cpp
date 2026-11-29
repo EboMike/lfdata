@@ -425,6 +425,39 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     out << YAML::EndMap;
 }
 
+static void ParseAspectRatioNode(
+    const YAML::Node& node, std::array<float, 2>& out_ratio) {
+    if (!node) return;
+    if (node.IsSequence() && node.size() == 2) {
+        const float w = node[0].as<float>();
+        const float h = node[1].as<float>();
+        if (w > 0.0f && h > 0.0f) {
+            out_ratio = {w, h};
+        }
+        return;
+    }
+    if (node.IsScalar()) {
+        const std::string text = node.as<std::string>();
+        const size_t colon_pos = text.find(':');
+        if (colon_pos != std::string::npos) {
+            try {
+                const float w = std::stof(text.substr(0, colon_pos));
+                const float h = std::stof(text.substr(colon_pos + 1));
+                if (w > 0.0f && h > 0.0f) {
+                    out_ratio = {w, h};
+                }
+            } catch (...) {}
+        } else {
+            try {
+                const float val = std::stof(text);
+                if (val > 0.0f) {
+                    out_ratio = {val, 1.0f};
+                }
+            } catch (...) {}
+        }
+    }
+}
+
 bool ConfigSerializer::LoadUIConfig(const std::string& path, UIConfig& out_config) {
     try {
         YAML::Node doc = YAML::LoadFile(path);
@@ -485,6 +518,10 @@ bool ConfigSerializer::LoadUIConfig(const std::string& path, UIConfig& out_confi
                     };
                 }
                 if (win_node["monitor_id"]) win.monitor_id = win_node["monitor_id"].as<int>();
+                if (win_node["aspect_ratio"]) {
+                    ParseAspectRatioNode(
+                        win_node["aspect_ratio"], win.aspect_ratio);
+                }
                 if (win_node["elements"] && win_node["elements"].IsSequence()) {
                     for (const auto& el_node : win_node["elements"]) {
                         win.elements.push_back(ParseElementNode(el_node));
@@ -541,6 +578,12 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
             out << YAML::Key << "rect" << YAML::Value << YAML::Flow << YAML::BeginSeq
                 << win.rect[0] << win.rect[1] << win.rect[2] << win.rect[3] << YAML::EndSeq;
             out << YAML::Key << "monitor_id" << YAML::Value << win.monitor_id;
+            if (win.HasAspectRatio()) {
+                out << YAML::Key << "aspect_ratio" << YAML::Value
+                    << YAML::Flow << YAML::BeginSeq
+                    << win.aspect_ratio[0] << win.aspect_ratio[1]
+                    << YAML::EndSeq;
+            }
             out << YAML::Key << "elements" << YAML::Value << YAML::BeginSeq;
             for (const auto& el : win.elements) {
                 EmitElementNode(out, el);

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "live_renderer/config/config_serializer.hpp"
 #include <filesystem>
+#include <fstream>
 
 using namespace live_renderer;
 
@@ -255,6 +256,67 @@ TEST(ConfigSerializerTest, RoundTripPlayerProfileEffectsAndEliminationImage) {
     EXPECT_FLOAT_EQ(el.shake_on_down.duration, 0.8f);
     EXPECT_FLOAT_EQ(el.shake_on_down.strength, 10.0f);
     EXPECT_FLOAT_EQ(el.dim_while_down, 0.3f);
+
+    std::filesystem::remove(path);
+}
+
+TEST(ConfigSerializerTest, RoundTripWindowAspectRatio) {
+    UIConfig ui;
+    WindowConfig win1;
+    win1.id = 1;
+    win1.title = "Locked 16:9";
+    win1.rect = {0, 0, 1280, 720};
+    win1.aspect_ratio = {16.0f, 9.0f};
+
+    WindowConfig win2;
+    win2.id = 2;
+    win2.title = "Unconstrained";
+    win2.rect = {100, 100, 800, 600};
+
+    ui.windows = {win1, win2};
+
+    std::string path = "test_window_aspect_ratio_config.yaml";
+    EXPECT_TRUE(ConfigSerializer::SaveUIConfig(path, ui));
+
+    UIConfig loaded;
+    EXPECT_TRUE(ConfigSerializer::LoadUIConfig(path, loaded));
+    ASSERT_EQ(loaded.windows.size(), 2u);
+    EXPECT_TRUE(loaded.windows[0].HasAspectRatio());
+    EXPECT_FLOAT_EQ(loaded.windows[0].aspect_ratio[0], 16.0f);
+    EXPECT_FLOAT_EQ(loaded.windows[0].aspect_ratio[1], 9.0f);
+
+    EXPECT_FALSE(loaded.windows[1].HasAspectRatio());
+    EXPECT_FLOAT_EQ(loaded.windows[1].aspect_ratio[0], 0.0f);
+    EXPECT_FLOAT_EQ(loaded.windows[1].aspect_ratio[1], 0.0f);
+
+    std::filesystem::remove(path);
+}
+
+TEST(ConfigSerializerTest, ParsesWindowAspectRatioFormats) {
+    std::string path = "test_window_aspect_formats.yaml";
+    {
+        std::ofstream fout(path);
+        fout << "windows:\n"
+             << "  - id: 1\n"
+             << "    title: Ratio String\n"
+             << "    rect: [0, 0, 1280, 720]\n"
+             << "    aspect_ratio: \"4:3\"\n"
+             << "  - id: 2\n"
+             << "    title: Scalar Ratio\n"
+             << "    rect: [0, 0, 1000, 500]\n"
+             << "    aspect_ratio: 2.0\n";
+    }
+
+    UIConfig loaded;
+    EXPECT_TRUE(ConfigSerializer::LoadUIConfig(path, loaded));
+    ASSERT_EQ(loaded.windows.size(), 2u);
+    EXPECT_TRUE(loaded.windows[0].HasAspectRatio());
+    EXPECT_FLOAT_EQ(loaded.windows[0].aspect_ratio[0], 4.0f);
+    EXPECT_FLOAT_EQ(loaded.windows[0].aspect_ratio[1], 3.0f);
+
+    EXPECT_TRUE(loaded.windows[1].HasAspectRatio());
+    EXPECT_FLOAT_EQ(loaded.windows[1].aspect_ratio[0], 2.0f);
+    EXPECT_FLOAT_EQ(loaded.windows[1].aspect_ratio[1], 1.0f);
 
     std::filesystem::remove(path);
 }

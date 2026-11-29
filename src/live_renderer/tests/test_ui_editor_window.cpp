@@ -400,3 +400,72 @@ TEST(UIEditorWindowTest, EditTemplateWidthAndHeight) {
     EXPECT_FALSE(editor.IsEditingTemplate());
     EXPECT_EQ(editor.GetActiveTemplate(), nullptr);
 }
+
+TEST(UIEditorWindowTest, WindowAspectRatioEditingAndNewWindow) {
+    UIConfig ui;
+    WindowConfig w1{1, "Main", {0, 0, 1280, 720}};
+    ui.windows.push_back(w1);
+
+    UIEditorWindow editor(ui);
+    EXPECT_FALSE(editor.IsActiveWindowAspectRatioEnforced());
+    EXPECT_FLOAT_EQ(editor.GetActiveWindowAspectRatio()[0], 0.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveWindowAspectRatio()[1], 0.0f);
+
+    // Invalid aspect ratios rejected
+    EXPECT_FALSE(editor.SetActiveWindowAspectRatio(0.0f, 9.0f));
+    EXPECT_FALSE(editor.SetActiveWindowAspectRatio(16.0f, -1.0f));
+    EXPECT_FALSE(editor.IsActiveWindowAspectRatioEnforced());
+
+    // Set 4:3 aspect ratio -> updates window dimensions to match
+    EXPECT_TRUE(editor.SetActiveWindowAspectRatio(4.0f, 3.0f));
+    EXPECT_TRUE(editor.IsActiveWindowAspectRatioEnforced());
+    EXPECT_FLOAT_EQ(editor.GetActiveWindowAspectRatio()[0], 4.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveWindowAspectRatio()[1], 3.0f);
+    EXPECT_EQ(ui.windows[0].rect[2], 1280);
+    EXPECT_EQ(ui.windows[0].rect[3], 960);
+
+    // UpdateWindowDimensions updates matching window rect
+    editor.UpdateWindowDimensions(1, 800, 600);
+    EXPECT_EQ(ui.windows[0].rect[2], 800);
+    EXPECT_EQ(ui.windows[0].rect[3], 600);
+
+    // Clear aspect ratio
+    editor.ClearActiveWindowAspectRatio();
+    EXPECT_FALSE(editor.IsActiveWindowAspectRatioEnforced());
+    EXPECT_FLOAT_EQ(ui.windows[0].aspect_ratio[0], 0.0f);
+    EXPECT_FLOAT_EQ(ui.windows[0].aspect_ratio[1], 0.0f);
+
+    // Create new window with aspect ratio
+    editor.ClickNewWindow();
+    EXPECT_FALSE(editor.ConfirmNewWindow("Invalid Ratio", 4.0f, 0.0f));
+    EXPECT_TRUE(editor.IsNewWindowModalOpen());
+    EXPECT_TRUE(editor.ConfirmNewWindow("Square Window", 1.0f, 1.0f));
+    EXPECT_FALSE(editor.IsNewWindowModalOpen());
+    ASSERT_EQ(ui.windows.size(), 2u);
+    EXPECT_TRUE(ui.windows[1].HasAspectRatio());
+    EXPECT_EQ(ui.windows[1].rect[2], 1280);
+    EXPECT_EQ(ui.windows[1].rect[3], 1280);
+}
+
+TEST(UIEditorWindowTest, RenderImGuiWithWindowAspectRatio) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+
+    unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    w1.aspect_ratio = {16.0f, 9.0f};
+    ui.windows = {w1};
+
+    UIEditorWindow editor(ui);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+
+    ImGui::DestroyContext(ctx);
+}

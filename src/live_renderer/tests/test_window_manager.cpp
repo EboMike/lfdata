@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <SDL.h>
 #include "live_renderer/config/preferences_manager.hpp"
+#include "live_renderer/windows/ui_editor_window.hpp"
 #include "live_renderer/windows/window_manager.hpp"
 
 using namespace live_renderer;
@@ -138,5 +139,138 @@ TEST(WindowManagerTest, SyncsAndRendersTemplateWindow) {
         EXPECT_TRUE(
             (flags & SDL_WINDOW_SHOWN) == 0 ||
             (flags & SDL_WINDOW_HIDDEN) != 0);
+    }
+}
+
+TEST(WindowManagerTest, ComputeAspectRatioSizeMath) {
+    // Unconstrained when ratio is zero
+    auto free_sz = WindowConfig::ComputeAspectRatioSize(
+        800, 600, {0.0f, 0.0f});
+    EXPECT_EQ(free_sz[0], 800);
+    EXPECT_EQ(free_sz[1], 600);
+
+    // Initial enforcement drives by width
+    auto init_sz = WindowConfig::ComputeAspectRatioSize(
+        800, 600, {16.0f, 9.0f});
+    EXPECT_EQ(init_sz[0], 800);
+    EXPECT_EQ(init_sz[1], 450);
+
+    // Height-only change drives width
+    auto h_drag = WindowConfig::ComputeAspectRatioSize(
+        800, 600, {16.0f, 9.0f}, 800, 450);
+    EXPECT_EQ(h_drag[0], 1067);
+    EXPECT_EQ(h_drag[1], 600);
+
+    // Width-only change drives height
+    auto w_drag = WindowConfig::ComputeAspectRatioSize(
+        1000, 450, {16.0f, 9.0f}, 800, 450);
+    EXPECT_EQ(w_drag[0], 1000);
+    EXPECT_EQ(w_drag[1], 563);
+
+    // Minimum dimension clamping preserves aspect ratio and >= 100 on both
+    auto min_wide = WindowConfig::ComputeAspectRatioSize(
+        100, 100, {16.0f, 9.0f});
+    EXPECT_EQ(min_wide[0], 178);
+    EXPECT_EQ(min_wide[1], 100);
+
+    auto min_tall = WindowConfig::ComputeAspectRatioSize(
+        100, 100, {9.0f, 16.0f});
+    EXPECT_EQ(min_tall[0], 100);
+    EXPECT_EQ(min_tall[1], 178);
+
+    // Idempotence on rounded integer sizes (e.g. 167x500 for 1:3)
+    auto tall_from_h = WindowConfig::ComputeAspectRatioSize(
+        200, 500, {1.0f, 3.0f}, 200, 600);
+    EXPECT_EQ(tall_from_h[0], 167);
+    EXPECT_EQ(tall_from_h[1], 500);
+    auto tall_idem = WindowConfig::ComputeAspectRatioSize(
+        167, 500, {1.0f, 3.0f}, 167, 500);
+    EXPECT_EQ(tall_idem[0], 167);
+    EXPECT_EQ(tall_idem[1], 500);
+}
+
+TEST(WindowManagerTest, EnforcesAspectRatioOnStartupNormalAndEditorModes) {
+    std::string temp_prefs_path = "test_wm_aspect_prefs_temp.yaml";
+    if (std::filesystem::exists(temp_prefs_path)) {
+        std::filesystem::remove(temp_prefs_path);
+    }
+
+    PreferencesManager pref_mgr(temp_prefs_path);
+    WindowPreference saved_pref{
+        .window_id = 7,
+        .x = 120,
+        .y = 120,
+        .width = 900,
+        .height = 700,
+        .display_index = 0,
+        .display_name = ""
+    };
+    pref_mgr.UpdateWindowPreference(saved_pref, /*auto_save=*/true);
+
+    UIConfig ui;
+    WindowConfig w;
+    w.id = 7;
+    w.title = "Aspect Enforced Window";
+    w.rect = {100, 100, 1280, 720};
+    w.aspect_ratio = {16.0f, 9.0f};
+    ui.windows = {w};
+
+    WindowManager mgr(ui, nullptr, &pref_mgr);
+    if (mgr.GetWindowCount() == 0 || !mgr.GetSdlWindow(0)) {
+        if (std::filesystem::exists(temp_prefs_path)) {
+            std::filesystem::remove(temp_prefs_path);
+        }
+        GTEST_SKIP() << "SDL video backend not available in current test environment";
+    }
+
+    // Startup should enforce 16:9 on saved 900x700 -> 900x506
+    int sdl_w = 0, sdl_h = 0;
+    SDL_GetWindowSize(mgr.GetSdlWindow(0), &sdl_w, &sdl_h);
+    EXPECT_EQ(sdl_w, 900);
+    EXPECT_EQ(sdl_h, 506);
+    EXPECT_EQ(mgr.GetWindow(0)->GetWidth(), 900);
+    EXPECT_EQ(mgr.GetWindow(0)->GetHeight(), 506);
+
+    // Normal mode resize event: width changed to 800 -> height enforced to 450
+    SDL_Event resize_normal{};
+    resize_normal.type = SDL_WINDOWEVENT;
+    resize_normal.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+    resize_normal.window.windowID = SDL_GetWindowID(mgr.GetSdlWindow(0));
+    resize_normal.window.data1 = 800;
+    resize_normal.window.data2 = 506;
+    EXPECT_TRUE(mgr.HandleEvent(resize_normal, /*is_editor_mode=*/false));
+    SDL_GetWindowSize(mgr.GetSdlWindow(0), &sdl_w, &sdl_h);
+    EXPECT_EQ(sdl_w, 800);
+    EXPECT_EQ(sdl_h, 450);
+    EXPECT_EQ(mgr.GetWindow(0)->GetWidth(), 800);
+    EXPECT_EQ(mgr.GetWindow(0)->GetHeight(), 450);
+
+    // Editor mode resize event: height changed to 600 -> width enforced to 1067
+    UIEditorWindow editor(ui);
+    SDL_Event resize_editor{};
+    resize_editor.type = SDL_WINDOWEVENT;
+    resize_editor.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+    resize_editor.window.windowID = SDL_GetWindowID(mgr.GetSdlWindow(0));
+    resize_editor.window.data1 = 800;
+    resize_editor.window.data2 = 600;
+    EXPECT_TRUE(
+        mgr.HandleEvent(resize_editor, /*is_editor_mode=*/true, &editor));
+    SDL_GetWindowSize(mgr.GetSdlWindow(0), &sdl_w, &sdl_h);
+    EXPECT_EQ(sdl_w, 1067);
+    EXPECT_EQ(sdl_h, 600);
+    EXPECT_EQ(ui.windows[0].rect[2], 1067);
+    EXPECT_EQ(ui.windows[0].rect[3], 600);
+
+    // Changing aspect ratio via editor and syncing enforces new ratio (4:3 -> 1067x800)
+    EXPECT_TRUE(editor.SetActiveWindowAspectRatio(4.0f, 3.0f));
+    mgr.SyncWithConfig(ui);
+    SDL_GetWindowSize(mgr.GetSdlWindow(0), &sdl_w, &sdl_h);
+    EXPECT_EQ(sdl_w, 1067);
+    EXPECT_EQ(sdl_h, 800);
+    EXPECT_EQ(mgr.GetWindow(0)->GetWidth(), 1067);
+    EXPECT_EQ(mgr.GetWindow(0)->GetHeight(), 800);
+
+    if (std::filesystem::exists(temp_prefs_path)) {
+        std::filesystem::remove(temp_prefs_path);
     }
 }

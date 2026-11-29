@@ -1,5 +1,6 @@
 #include "live_renderer/windows/ui_editor_window.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <imgui.h>
@@ -89,19 +90,38 @@ std::vector<std::string> UIEditorWindow::GetAvailableElementTypes() const {
 void UIEditorWindow::ClickNewWindow() {
     if (IsEditingTemplate()) return;
     std::snprintf(new_window_title_buf_, sizeof(new_window_title_buf_), "Window %d", GenerateNextWindowId());
+    new_window_enforce_aspect_ratio_ = false;
+    new_window_aspect_w_ = 16.0f;
+    new_window_aspect_h_ = 9.0f;
     show_new_window_modal_ = true;
     pending_open_new_window_ = true;
 }
 
-bool UIEditorWindow::ConfirmNewWindow(const std::string& title) {
+bool UIEditorWindow::ConfirmNewWindow(
+    const std::string& title,
+    float aspect_w,
+    float aspect_h) {
     if (title.empty()) {
         editor_error_message_ = "Window title cannot be empty.";
+        return false;
+    }
+    if ((aspect_w > 0.0f && aspect_h <= 0.0f) ||
+        (aspect_h > 0.0f && aspect_w <= 0.0f) ||
+        aspect_w < 0.0f || aspect_h < 0.0f) {
+        editor_error_message_ = "Aspect ratio values must be positive.";
         return false;
     }
     WindowConfig win;
     win.id = GenerateNextWindowId();
     win.title = title;
     win.rect = {100, 100, 1280, 720};
+    if (aspect_w > 0.0f && aspect_h > 0.0f) {
+        win.aspect_ratio = {aspect_w, aspect_h};
+        const auto enforced = WindowConfig::ComputeAspectRatioSize(
+            win.rect[2], win.rect[3], win.aspect_ratio);
+        win.rect[2] = enforced[0];
+        win.rect[3] = enforced[1];
+    }
     ui_config_.windows.push_back(win);
     SetActiveWindowIndex(static_cast<int>(ui_config_.windows.size()) - 1);
 
@@ -115,6 +135,73 @@ void UIEditorWindow::CancelNewWindow() {
     show_new_window_modal_ = false;
     pending_open_new_window_ = false;
     editor_error_message_.clear();
+}
+
+WindowConfig* UIEditorWindow::GetActiveWindow() {
+    if (active_window_index_ < 0 ||
+        active_window_index_ >= static_cast<int>(ui_config_.windows.size())) {
+        return nullptr;
+    }
+    return &ui_config_.windows[active_window_index_];
+}
+
+const WindowConfig* UIEditorWindow::GetActiveWindow() const {
+    if (active_window_index_ < 0 ||
+        active_window_index_ >= static_cast<int>(ui_config_.windows.size())) {
+        return nullptr;
+    }
+    return &ui_config_.windows[active_window_index_];
+}
+
+bool UIEditorWindow::SetActiveWindowAspectRatio(
+    float width_ratio,
+    float height_ratio) {
+    if (width_ratio <= 0.0f || height_ratio <= 0.0f) {
+        return false;
+    }
+    WindowConfig* win = GetActiveWindow();
+    if (!win) {
+        return false;
+    }
+    win->aspect_ratio = {width_ratio, height_ratio};
+    const auto enforced = WindowConfig::ComputeAspectRatioSize(
+        win->rect[2], win->rect[3], win->aspect_ratio, win->rect[2], win->rect[3]);
+    win->rect[2] = enforced[0];
+    win->rect[3] = enforced[1];
+    return true;
+}
+
+void UIEditorWindow::ClearActiveWindowAspectRatio() {
+    WindowConfig* win = GetActiveWindow();
+    if (win) {
+        win->aspect_ratio = {0.0f, 0.0f};
+    }
+}
+
+std::array<float, 2> UIEditorWindow::GetActiveWindowAspectRatio() const {
+    const WindowConfig* win = GetActiveWindow();
+    if (win) {
+        return win->aspect_ratio;
+    }
+    return {0.0f, 0.0f};
+}
+
+bool UIEditorWindow::IsActiveWindowAspectRatioEnforced() const {
+    const WindowConfig* win = GetActiveWindow();
+    return win ? win->HasAspectRatio() : false;
+}
+
+void UIEditorWindow::UpdateWindowDimensions(
+    int window_id,
+    int width,
+    int height) {
+    for (auto& win : ui_config_.windows) {
+        if (win.id == window_id) {
+            win.rect[2] = std::max(100, width);
+            win.rect[3] = std::max(100, height);
+            break;
+        }
+    }
 }
 
 void UIEditorWindow::ClickNextWindow() {
@@ -491,12 +578,8 @@ void UIEditorWindow::RenderActiveDetails() {
             }
         }
     } else {
-        if (active_window_index_ >= 0 && active_window_index_ < static_cast<int>(ui_config_.windows.size())) {
-            const auto& win = ui_config_.windows[active_window_index_];
-            ImGui::Text("Active Window (%d/%zu): #%d - %s",
-                        active_window_index_ + 1, ui_config_.windows.size(), win.id, win.title.c_str());
-            ImGui::Text("Resolution: %dx%d (at %d,%d) | Elements: %zu",
-                        win.rect[2], win.rect[3], win.rect[0], win.rect[1], win.elements.size());
+        if (WindowConfig* win = GetActiveWindow()) {
+            RenderActiveWindowProperties(*win);
         } else {
             ImGui::TextUnformatted("No windows configured.");
         }
@@ -516,6 +599,91 @@ void UIEditorWindow::RenderActiveDetails() {
     }
 }
 
+void UIEditorWindow::RenderActiveWindowProperties(WindowConfig& win) {
+    ImGui::Text(
+        "Active Window (%d/%zu): #%d - %s",
+        active_window_index_ + 1,
+        ui_config_.windows.size(),
+        win.id,
+        win.title.c_str());
+    ImGui::Text(
+        "Resolution: %dx%d (at %d,%d) | Elements: %zu",
+        win.rect[2],
+        win.rect[3],
+        win.rect[0],
+        win.rect[1],
+        win.elements.size());
+
+    bool enforce_ar = win.HasAspectRatio();
+    if (ImGui::Checkbox("Enforce Aspect Ratio##win_ar_en", &enforce_ar)) {
+        if (enforce_ar) {
+            SetActiveWindowAspectRatio(16.0f, 9.0f);
+        } else {
+            ClearActiveWindowAspectRatio();
+        }
+    }
+
+    if (!win.HasAspectRatio()) {
+        return;
+    }
+
+    struct AspectPreset {
+        const char* label;
+        float w;
+        float h;
+    };
+    static constexpr AspectPreset kPresets[] = {
+        {"16:9", 16.0f, 9.0f},
+        {"4:3", 4.0f, 3.0f},
+        {"16:10", 16.0f, 10.0f},
+        {"21:9", 21.0f, 9.0f},
+        {"1:1", 1.0f, 1.0f},
+        {"9:16", 9.0f, 16.0f},
+    };
+    static constexpr const char* kPresetLabels[] = {
+        "16:9", "4:3", "16:10", "21:9", "1:1", "9:16", "Custom"
+    };
+    constexpr int kNumPresets = 6;
+
+    int current_preset = kNumPresets;
+    for (int p = 0; p < kNumPresets; ++p) {
+        if (std::abs(win.aspect_ratio[0] - kPresets[p].w) < 0.001f &&
+            std::abs(win.aspect_ratio[1] - kPresets[p].h) < 0.001f) {
+            current_preset = p;
+            break;
+        }
+    }
+
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(90.0f);
+    if (ImGui::Combo(
+            "##win_ar_preset", &current_preset, kPresetLabels, kNumPresets + 1)) {
+        if (current_preset >= 0 && current_preset < kNumPresets) {
+            SetActiveWindowAspectRatio(
+                kPresets[current_preset].w, kPresets[current_preset].h);
+        }
+    }
+
+    float ar_w = win.aspect_ratio[0];
+    float ar_h = win.aspect_ratio[1];
+    bool changed = false;
+    ImGui::SetNextItemWidth(80.0f);
+    changed |= ImGui::DragFloat(
+        "##win_ar_w", &ar_w, 0.1f, 0.1f, 100.0f, "%.2f");
+    ImGui::SameLine();
+    ImGui::TextUnformatted(":");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(80.0f);
+    changed |= ImGui::DragFloat(
+        "##win_ar_h", &ar_h, 0.1f, 0.1f, 100.0f, "%.2f");
+    ImGui::SameLine();
+    ImGui::Text("Aspect Ratio (%.2f:1)", win.GetAspectRatioValue());
+    if (changed) {
+        SetActiveWindowAspectRatio(
+            std::max(0.1f, ar_w), std::max(0.1f, ar_h));
+    }
+}
+
 void UIEditorWindow::RenderModals() {
     if (pending_open_new_window_) {
         ImGui::OpenPopup("New Window");
@@ -525,6 +693,24 @@ void UIEditorWindow::RenderModals() {
         ImGui::TextUnformatted("Window Title:");
         ImGui::SetNextItemWidth(300.0f);
         ImGui::InputText("##win_title", new_window_title_buf_, sizeof(new_window_title_buf_));
+
+        ImGui::Spacing();
+        ImGui::Checkbox(
+            "Enforce Aspect Ratio##new_win_ar_en",
+            &new_window_enforce_aspect_ratio_);
+        if (new_window_enforce_aspect_ratio_) {
+            ImGui::SetNextItemWidth(80.0f);
+            ImGui::DragFloat(
+                "##new_win_ar_w", &new_window_aspect_w_, 0.1f, 0.1f, 100.0f, "%.2f");
+            if (new_window_aspect_w_ < 0.1f) new_window_aspect_w_ = 0.1f;
+            ImGui::SameLine();
+            ImGui::TextUnformatted(":");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(80.0f);
+            ImGui::DragFloat(
+                "##new_win_ar_h", &new_window_aspect_h_, 0.1f, 0.1f, 100.0f, "%.2f");
+            if (new_window_aspect_h_ < 0.1f) new_window_aspect_h_ = 0.1f;
+        }
 
         if (!editor_error_message_.empty()) {
             ImGui::Spacing();
@@ -536,7 +722,11 @@ void UIEditorWindow::RenderModals() {
         ImGui::Spacing();
 
         if (ImGui::Button("Create", ImVec2(120.0f, 0.0f))) {
-            if (ConfirmNewWindow(new_window_title_buf_)) {
+            const float ar_w =
+                new_window_enforce_aspect_ratio_ ? new_window_aspect_w_ : 0.0f;
+            const float ar_h =
+                new_window_enforce_aspect_ratio_ ? new_window_aspect_h_ : 0.0f;
+            if (ConfirmNewWindow(new_window_title_buf_, ar_w, ar_h)) {
                 ImGui::CloseCurrentPopup();
             }
         }

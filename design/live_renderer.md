@@ -492,6 +492,9 @@ A list of windows to render. For each one:
 - Window ID (numerical primary key)
 - Window title
 - Window position and size in pixels
+- Window aspect ratio (optional `[width, height]` ratio; when specified, window
+  dimensions are enforced to match this ratio in both UI editor mode and normal
+  mode)
 - Preferred monitor ID, if available (depends on the host OS, and whether
   physical devices have permanent IDs)
 - List of render elements
@@ -658,6 +661,12 @@ templates, the following buttons are disabled: "New window", "next", "previous",
 There is also a list box with all elements in the current window. Selecting them
 highlights them in the window, and shows all their properties and allows them to
 be edited.
+
+For the active window (and optionally when creating a new window), the editor
+also provides an **Enforce Aspect Ratio** option with common presets (such as
+`16:9`, `4:3`, `16:10`, `21:9`, `1:1`, `9:16`) and custom width:height values.
+When specified, the window's dimensions are enforced to maintain that aspect
+ratio both during editing and in normal rendering mode.
 
 ## General code requirements
 

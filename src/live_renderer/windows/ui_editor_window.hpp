@@ -38,7 +38,10 @@ public:
 
     // Editor actions
     void ClickNewWindow();
-    bool ConfirmNewWindow(const std::string& title);
+    bool ConfirmNewWindow(
+        const std::string& title,
+        float aspect_w = 0.0f,
+        float aspect_h = 0.0f);
     void CancelNewWindow();
 
     void ClickNextWindow();
@@ -76,6 +79,13 @@ public:
     // State queries
     int GetActiveWindowIndex() const { return active_window_index_; }
     void SetActiveWindowIndex(int index);
+    WindowConfig* GetActiveWindow();
+    const WindowConfig* GetActiveWindow() const;
+    bool SetActiveWindowAspectRatio(float width_ratio, float height_ratio);
+    void ClearActiveWindowAspectRatio();
+    std::array<float, 2> GetActiveWindowAspectRatio() const;
+    bool IsActiveWindowAspectRatioEnforced() const;
+    void UpdateWindowDimensions(int window_id, int width, int height);
 
     int GetSelectedTemplateId() const { return selected_template_id_; }
     bool IsEditingTemplate() const { return selected_template_id_ >= 0; }
@@ -97,6 +107,7 @@ private:
     void RenderGlobalProperties();
     void RenderTemplatesListBox();
     void RenderActiveDetails();
+    void RenderActiveWindowProperties(WindowConfig& win);
     void RenderElementsListBox();
     void RenderSelectedElementInspector();
     void RenderModals();
@@ -118,6 +129,9 @@ private:
     bool show_new_window_modal_ = false;
     bool pending_open_new_window_ = false;
     char new_window_title_buf_[256]{};
+    bool new_window_enforce_aspect_ratio_ = false;
+    float new_window_aspect_w_ = 16.0f;
+    float new_window_aspect_h_ = 9.0f;
 
     bool show_new_template_modal_ = false;
     bool pending_open_new_template_ = false;

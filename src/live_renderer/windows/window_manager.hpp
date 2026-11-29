@@ -222,14 +222,36 @@ private:
         SDL_GLContext gl_context = nullptr;
         std::unique_ptr<VisualizationWindow> vis_window;
         bool is_minimized = false;
+        void* native_hwnd = nullptr;
     };
 
     void CreateWindowInstance(const WindowConfig& config, const UIConfig& ui_config);
     void DestroyWindowInstance(WindowInstance& instance);
+    void ApplyWindowDimensions(
+        WindowInstance& instance,
+        size_t index,
+        int width,
+        int height,
+        bool resize_sdl);
+    void EnforceInstanceAspectRatio(WindowInstance& instance, size_t index);
     void RenderWindowBatch(
         const WindowInstance& instance,
         const RenderBatch& batch,
         int64_t current_time_ms = 0);
+
+#ifdef _WIN32
+    static void SDLCALL WindowsMessageHook(
+        void* userdata,
+        void* hWnd,
+        unsigned int message,
+        Uint64 wParam,
+        Sint64 lParam);
+    void HandleWindowsSizing(
+        void* hwnd,
+        unsigned int message,
+        Uint64 wParam,
+        Sint64 lParam);
+#endif
 
     const UIConfig& ui_config_;
     SDL_GLContext shared_gl_context_ = nullptr;

@@ -1,10 +1,12 @@
 #ifndef LIVE_RENDERER_CONFIG_UI_CONFIG_HPP_
 #define LIVE_RENDERER_CONFIG_UI_CONFIG_HPP_
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <optional>
 #include <string>
 #include <vector>
-#include <array>
-#include <optional>
 
 namespace live_renderer {
 
@@ -119,6 +121,88 @@ struct WindowConfig {
     std::array<int, 4> rect{100, 100, 1280, 720}; // [x, y, width, height] in screen pixels
     int monitor_id = -1;                          // Preferred monitor (-1 for default/unspecified)
     std::vector<ElementConfig> elements;
+    // Optional enforced aspect ratio [width, height]; <= 0 means unspecified.
+    std::array<float, 2> aspect_ratio{0.0f, 0.0f};
+
+    bool HasAspectRatio() const {
+        return aspect_ratio[0] > 0.0f && aspect_ratio[1] > 0.0f;
+    }
+
+    float GetAspectRatioValue() const {
+        return HasAspectRatio() ? (aspect_ratio[0] / aspect_ratio[1]) : 0.0f;
+    }
+
+    /**
+     * @brief Computes window dimensions constrained to the given aspect ratio.
+     *
+     * Clamps dimensions to at least kMinWindowDim (100px). When prev_w/prev_h
+     * are provided, uses the axis that changed to drive the calculation.
+     */
+    static std::array<int, 2> ComputeAspectRatioSize(
+        int target_w,
+        int target_h,
+        const std::array<float, 2>& ratio_pair,
+        int prev_w = 0,
+        int prev_h = 0) {
+        constexpr int kMinWindowDim = 100;
+        const int clamped_w = std::max(kMinWindowDim, target_w);
+        const int clamped_h = std::max(kMinWindowDim, target_h);
+
+        if (ratio_pair[0] <= 0.0f || ratio_pair[1] <= 0.0f) {
+            return {clamped_w, clamped_h};
+        }
+
+        const double ratio =
+            static_cast<double>(ratio_pair[0]) /
+            static_cast<double>(ratio_pair[1]);
+
+        const int raw_h_for_w = static_cast<int>(std::lround(clamped_w / ratio));
+        const int raw_w_for_h = static_cast<int>(std::lround(clamped_h * ratio));
+        if ((raw_h_for_w >= kMinWindowDim && clamped_h == raw_h_for_w) ||
+            (raw_w_for_h >= kMinWindowDim && clamped_w == raw_w_for_h)) {
+            return {clamped_w, clamped_h};
+        }
+
+        bool drive_by_width = true;
+        if (prev_w > 0 && prev_h > 0) {
+            const bool w_changed = (target_w != prev_w);
+            const bool h_changed = (target_h != prev_h);
+            if (h_changed && !w_changed) {
+                drive_by_width = false;
+            } else if (w_changed && !h_changed) {
+                drive_by_width = true;
+            } else if (w_changed && h_changed) {
+                const double rel_dw =
+                    std::abs(target_w - prev_w) / static_cast<double>(prev_w);
+                const double rel_dh =
+                    std::abs(target_h - prev_h) / static_cast<double>(prev_h);
+                drive_by_width = (rel_dw >= rel_dh);
+            }
+        }
+
+        int out_w = clamped_w;
+        int out_h = clamped_h;
+        if (drive_by_width) {
+            out_w = clamped_w;
+            out_h = static_cast<int>(std::lround(out_w / ratio));
+            if (out_h < kMinWindowDim) {
+                out_h = kMinWindowDim;
+                out_w = std::max(
+                    kMinWindowDim,
+                    static_cast<int>(std::lround(out_h * ratio)));
+            }
+        } else {
+            out_h = clamped_h;
+            out_w = static_cast<int>(std::lround(out_h * ratio));
+            if (out_w < kMinWindowDim) {
+                out_w = kMinWindowDim;
+                out_h = std::max(
+                    kMinWindowDim,
+                    static_cast<int>(std::lround(out_w / ratio)));
+            }
+        }
+        return {out_w, out_h};
+    }
 };
 
 /**

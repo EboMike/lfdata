@@ -7,11 +7,40 @@
 #include <SDL_opengl.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <iostream>
+#include <mutex>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <SDL_syswm.h>
+#endif
 #include "live_renderer/render/render_geometry.hpp"
 #include "live_renderer/windows/ui_editor_window.hpp"
 
 namespace live_renderer {
+
+#ifdef _WIN32
+namespace {
+
+std::mutex g_hook_mutex;
+std::vector<WindowManager*> g_hook_managers;
+
+void* ExtractNativeHwnd(SDL_Window* sdl_win) {
+    if (!sdl_win) return nullptr;
+    SDL_SysWMinfo wm_info;
+    SDL_VERSION(&wm_info.version);
+    if (SDL_GetWindowWMInfo(sdl_win, &wm_info) == SDL_TRUE &&
+        wm_info.subsystem == SDL_SYSWM_WINDOWS) {
+        return static_cast<void*>(wm_info.info.win.window);
+    }
+    return nullptr;
+}
+
+}  // namespace
+#endif
 
 WindowManager::WindowManager(
     const UIConfig& ui_config,
@@ -23,10 +52,28 @@ WindowManager::WindowManager(
       font_renderer_(std::make_unique<FontRenderer>()),
       texture_manager_(std::make_unique<TextureManager>()),
       movie_manager_(std::make_unique<MovieManager>()) {
+#ifdef _WIN32
+    {
+        std::lock_guard<std::mutex> lock(g_hook_mutex);
+        g_hook_managers.push_back(this);
+        SDL_SetWindowsMessageHook(WindowManager::WindowsMessageHook, nullptr);
+    }
+#endif
     SyncWithConfig(ui_config_);
 }
 
 WindowManager::~WindowManager() {
+#ifdef _WIN32
+    {
+        std::lock_guard<std::mutex> lock(g_hook_mutex);
+        g_hook_managers.erase(
+            std::remove(g_hook_managers.begin(), g_hook_managers.end(), this),
+            g_hook_managers.end());
+        if (g_hook_managers.empty()) {
+            SDL_SetWindowsMessageHook(nullptr, nullptr);
+        }
+    }
+#endif
     if (template_instance_) {
         DestroyWindowInstance(*template_instance_);
         template_instance_.reset();
@@ -80,6 +127,13 @@ void WindowManager::CreateWindowInstance(
         }
     }
 
+    if (config.HasAspectRatio()) {
+        const auto enforced = WindowConfig::ComputeAspectRatioSize(
+            w, h, config.aspect_ratio);
+        w = enforced[0];
+        h = enforced[1];
+    }
+
     SDL_WindowFlags flags = static_cast<SDL_WindowFlags>(
         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI);
 
@@ -96,7 +150,8 @@ void WindowManager::CreateWindowInstance(
         return;
     }
 
-    if (preferences_manager_ && !pref) {
+    if (preferences_manager_ &&
+        (!pref || pref->width != w || pref->height != h)) {
         preferences_manager_->CaptureWindow(config.id, sdl_win);
     }
 
@@ -116,10 +171,76 @@ void WindowManager::CreateWindowInstance(
     instance.vis_window =
         std::make_unique<VisualizationWindow>(effective_config, ui_config);
     instance.is_minimized = false;
+#ifdef _WIN32
+    instance.native_hwnd = ExtractNativeHwnd(sdl_win);
+#endif
 
     windows_.push_back(
         std::make_unique<VisualizationWindow>(effective_config, ui_config));
     instances_.push_back(std::move(instance));
+}
+
+void WindowManager::ApplyWindowDimensions(
+    WindowInstance& instance,
+    size_t index,
+    int width,
+    int height,
+    bool resize_sdl) {
+    if (instance.vis_window) {
+        instance.vis_window->SetDimensions(width, height);
+    }
+    if (index < windows_.size() && windows_[index]) {
+        windows_[index]->SetDimensions(width, height);
+    }
+    if (resize_sdl && instance.sdl_window && !instance.is_minimized) {
+        const Uint32 flags = SDL_GetWindowFlags(instance.sdl_window);
+        if ((flags & SDL_WINDOW_MINIMIZED) == 0) {
+            if ((flags & SDL_WINDOW_MAXIMIZED) != 0) {
+                SDL_RestoreWindow(instance.sdl_window);
+            }
+            SDL_SetWindowSize(instance.sdl_window, width, height);
+        }
+    }
+}
+
+void WindowManager::EnforceInstanceAspectRatio(
+    WindowInstance& instance,
+    size_t index) {
+    if (!instance.vis_window) return;
+    const auto& cfg = instance.vis_window->GetConfig();
+    if (!cfg.HasAspectRatio()) return;
+
+    int cur_w = instance.vis_window->GetWidth();
+    int cur_h = instance.vis_window->GetHeight();
+    if (instance.sdl_window && !instance.is_minimized) {
+        const Uint32 flags = SDL_GetWindowFlags(instance.sdl_window);
+        if ((flags & SDL_WINDOW_MINIMIZED) == 0) {
+            int sdl_w = 0;
+            int sdl_h = 0;
+            SDL_GetWindowSize(instance.sdl_window, &sdl_w, &sdl_h);
+            if (sdl_w > 0 && sdl_h > 0) {
+                cur_w = sdl_w;
+                cur_h = sdl_h;
+            }
+        }
+    }
+
+    const auto enforced = WindowConfig::ComputeAspectRatioSize(
+        cur_w, cur_h, cfg.aspect_ratio, cur_w, cur_h);
+    const bool needs_resize =
+        (enforced[0] != cur_w || enforced[1] != cur_h);
+    ApplyWindowDimensions(
+        instance, index, enforced[0], enforced[1], needs_resize);
+    if (needs_resize && !instance.is_minimized && preferences_manager_ &&
+        instance.sdl_window) {
+        int actual_w = 0;
+        int actual_h = 0;
+        SDL_GetWindowSize(instance.sdl_window, &actual_w, &actual_h);
+        if (actual_w == enforced[0] && actual_h == enforced[1]) {
+            preferences_manager_->CaptureWindow(
+                instance.id, instance.sdl_window);
+        }
+    }
 }
 
 void WindowManager::DestroyWindowInstance(WindowInstance& instance) {
@@ -194,8 +315,27 @@ void WindowManager::SyncWithConfig(const UIConfig& ui_config) {
             [&w](const WindowInstance& inst) { return inst.id == w.id; });
 
         if (existing != instances_.end()) {
+            const size_t idx = static_cast<size_t>(
+                std::distance(instances_.begin(), existing));
+            int cur_w = existing->vis_window->GetWidth();
+            int cur_h = existing->vis_window->GetHeight();
+            if (existing->sdl_window && !existing->is_minimized &&
+                (SDL_GetWindowFlags(existing->sdl_window) &
+                 SDL_WINDOW_MINIMIZED) == 0) {
+                int sdl_w = 0;
+                int sdl_h = 0;
+                SDL_GetWindowSize(existing->sdl_window, &sdl_w, &sdl_h);
+                if (sdl_w > 0 && sdl_h > 0) {
+                    cur_w = sdl_w;
+                    cur_h = sdl_h;
+                }
+            }
             existing->vis_window->SetConfig(w);
+            if (cur_w > 0 && cur_h > 0) {
+                existing->vis_window->SetDimensions(cur_w, cur_h);
+            }
             SDL_SetWindowTitle(existing->sdl_window, w.title.c_str());
+            EnforceInstanceAspectRatio(*existing, idx);
         } else {
             CreateWindowInstance(w, ui_config);
         }
@@ -416,7 +556,8 @@ bool WindowManager::HandleEvent(
         }
     }
 
-    for (auto& inst : instances_) {
+    for (size_t idx = 0; idx < instances_.size(); ++idx) {
+        auto& inst = instances_[idx];
         if (!inst.sdl_window || SDL_GetWindowID(inst.sdl_window) != event.window.windowID) {
             continue;
         }
@@ -434,6 +575,7 @@ bool WindowManager::HandleEvent(
 
             case SDL_WINDOWEVENT_RESTORED:
                 inst.is_minimized = false;
+                EnforceInstanceAspectRatio(inst, idx);
                 return true;
 
             case SDL_WINDOWEVENT_MOVED:
@@ -443,12 +585,50 @@ bool WindowManager::HandleEvent(
                 return true;
 
             case SDL_WINDOWEVENT_RESIZED:
-            case SDL_WINDOWEVENT_SIZE_CHANGED:
-                inst.vis_window->SetDimensions(event.window.data1, event.window.data2);
+            case SDL_WINDOWEVENT_SIZE_CHANGED: {
+                const int prev_w = inst.vis_window->GetWidth();
+                const int prev_h = inst.vis_window->GetHeight();
+                const int new_w = event.window.data1;
+                const int new_h = event.window.data2;
+                const auto& cfg = inst.vis_window->GetConfig();
+
+                int target_w = new_w;
+                int target_h = new_h;
+                if (cfg.HasAspectRatio()) {
+                    const auto enforced = WindowConfig::ComputeAspectRatioSize(
+                        new_w, new_h, cfg.aspect_ratio, prev_w, prev_h);
+                    target_w = enforced[0];
+                    target_h = enforced[1];
+                }
+
+                const bool needs_sdl_resize =
+                    cfg.HasAspectRatio() &&
+                    (target_w != new_w || target_h != new_h);
+                ApplyWindowDimensions(
+                    inst, idx, target_w, target_h, needs_sdl_resize);
+
+                if (is_editor_mode && editor_window) {
+                    editor_window->UpdateWindowDimensions(
+                        inst.id, target_w, target_h);
+                }
+
                 if (!inst.is_minimized && preferences_manager_) {
-                    preferences_manager_->CaptureWindow(inst.id, inst.sdl_window);
+                    if (!needs_sdl_resize) {
+                        preferences_manager_->CaptureWindow(
+                            inst.id, inst.sdl_window);
+                    } else {
+                        int actual_w = 0;
+                        int actual_h = 0;
+                        SDL_GetWindowSize(
+                            inst.sdl_window, &actual_w, &actual_h);
+                        if (actual_w == target_w && actual_h == target_h) {
+                            preferences_manager_->CaptureWindow(
+                                inst.id, inst.sdl_window);
+                        }
+                    }
                 }
                 return true;
+            }
 
             default:
                 break;
@@ -614,7 +794,13 @@ void WindowManager::RenderAllWindows(
 
             // Sync config in editor mode to reflect live property edits
             if (i < ui_config_.windows.size()) {
+                const int prev_w = inst.vis_window->GetWidth();
+                const int prev_h = inst.vis_window->GetHeight();
                 inst.vis_window->SetConfig(ui_config_.windows[i]);
+                if (prev_w > 0 && prev_h > 0) {
+                    inst.vis_window->SetDimensions(prev_w, prev_h);
+                }
+                EnforceInstanceAspectRatio(inst, i);
             }
         } else {
             // Normal mode: show window if it was hidden, but don't unminimize
@@ -642,5 +828,111 @@ void WindowManager::RenderAllWindows(
         }
     }
 }
+
+#ifdef _WIN32
+void SDLCALL WindowManager::WindowsMessageHook(
+    void* /*userdata*/,
+    void* hWnd,
+    unsigned int message,
+    Uint64 wParam,
+    Sint64 lParam) {
+    if (message != WM_SIZING) return;
+    std::lock_guard<std::mutex> lock(g_hook_mutex);
+    for (WindowManager* mgr : g_hook_managers) {
+        if (mgr) {
+            mgr->HandleWindowsSizing(hWnd, message, wParam, lParam);
+        }
+    }
+}
+
+void WindowManager::HandleWindowsSizing(
+    void* hwnd,
+    unsigned int message,
+    Uint64 wParam,
+    Sint64 lParam) {
+    if (message != WM_SIZING || !hwnd || !lParam) return;
+
+    WindowInstance* match = nullptr;
+    for (auto& inst : instances_) {
+        if (inst.native_hwnd == hwnd) {
+            match = &inst;
+            break;
+        }
+    }
+    if (!match || !match->vis_window) return;
+
+    const auto& cfg = match->vis_window->GetConfig();
+    if (!cfg.HasAspectRatio()) return;
+
+    HWND native_hwnd = static_cast<HWND>(hwnd);
+    RECT wr{};
+    RECT cr{};
+    if (!GetWindowRect(native_hwnd, &wr) || !GetClientRect(native_hwnd, &cr)) {
+        return;
+    }
+
+    const int nc_w = (wr.right - wr.left) - (cr.right - cr.left);
+    const int nc_h = (wr.bottom - wr.top) - (cr.bottom - cr.top);
+
+    RECT* rect = reinterpret_cast<RECT*>(lParam);
+    constexpr int kMinWindowDim = 100;
+    int cw = std::max(kMinWindowDim, static_cast<int>((rect->right - rect->left) - nc_w));
+    int ch = std::max(kMinWindowDim, static_cast<int>((rect->bottom - rect->top) - nc_h));
+
+    const double ratio =
+        static_cast<double>(cfg.aspect_ratio[0]) /
+        static_cast<double>(cfg.aspect_ratio[1]);
+
+    if (wParam == WMSZ_LEFT || wParam == WMSZ_RIGHT) {
+        ch = static_cast<int>(std::lround(cw / ratio));
+        if (ch < kMinWindowDim) {
+            ch = kMinWindowDim;
+            cw = std::max(
+                kMinWindowDim, static_cast<int>(std::lround(ch * ratio)));
+        }
+        if (wParam == WMSZ_LEFT) {
+            rect->left = rect->right - (cw + nc_w);
+        } else {
+            rect->right = rect->left + (cw + nc_w);
+        }
+        rect->bottom = rect->top + (ch + nc_h);
+        return;
+    }
+
+    if (wParam == WMSZ_TOP || wParam == WMSZ_BOTTOM) {
+        cw = static_cast<int>(std::lround(ch * ratio));
+        if (cw < kMinWindowDim) {
+            cw = kMinWindowDim;
+            ch = std::max(
+                kMinWindowDim, static_cast<int>(std::lround(cw / ratio)));
+        }
+        if (wParam == WMSZ_TOP) {
+            rect->top = rect->bottom - (ch + nc_h);
+        } else {
+            rect->bottom = rect->top + (ch + nc_h);
+        }
+        rect->right = rect->left + (cw + nc_w);
+        return;
+    }
+
+    // Corner sizing: drive from width and anchor opposite corner.
+    ch = static_cast<int>(std::lround(cw / ratio));
+    if (ch < kMinWindowDim) {
+        ch = kMinWindowDim;
+        cw = std::max(
+            kMinWindowDim, static_cast<int>(std::lround(ch * ratio)));
+    }
+    if (wParam == WMSZ_TOPLEFT || wParam == WMSZ_BOTTOMLEFT) {
+        rect->left = rect->right - (cw + nc_w);
+    } else {
+        rect->right = rect->left + (cw + nc_w);
+    }
+    if (wParam == WMSZ_TOPLEFT || wParam == WMSZ_TOPRIGHT) {
+        rect->top = rect->bottom - (ch + nc_h);
+    } else {
+        rect->bottom = rect->top + (ch + nc_h);
+    }
+}
+#endif
 
 }  // namespace live_renderer
