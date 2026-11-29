@@ -121,6 +121,7 @@ data/*.sqlite
 *.sqlite
 
 # Internal assets
+assets/render_wct/
 assets_src/
 
 # Licensed assets
