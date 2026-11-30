@@ -42,6 +42,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     el.rect = {0.0f, 0.0f, 0.5f, 1.0f};
     el.font_size = 22.0f;
     el.alignment = "left";
+    el.vertical_alignment = "bottom";
     tmpl.elements.push_back(el);
     ui.templates.push_back(tmpl);
 
@@ -116,6 +117,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     ASSERT_EQ(loaded.templates[0].elements.size(), 1);
     EXPECT_EQ(loaded.templates[0].elements[0].type, "player_name");
     EXPECT_EQ(loaded.templates[0].elements[0].font, "arial");
+    EXPECT_EQ(loaded.templates[0].elements[0].vertical_alignment, "bottom");
 
     ASSERT_EQ(loaded.windows.size(), 1);
     EXPECT_EQ(loaded.windows[0].title, "Arena 1");

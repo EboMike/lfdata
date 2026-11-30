@@ -27,6 +27,7 @@ A schedule game has the following data points at all times:
 - Names of each team playing. NOTE that this might not always map to a team in
   the "Teams" list. Some competition have games where each side comprises
   multiple teams.
+- Short names of each team playing. This is typically a 3 or 4 letter code.
 - Logos for each team playing
 - Scheduled start timestamp
 - Scheduled end timestamp

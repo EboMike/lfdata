@@ -223,6 +223,9 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["color"]) el.color = node["color"].as<std::string>();
     if (node["font_size"]) el.font_size = node["font_size"].as<float>();
     if (node["alignment"]) el.alignment = node["alignment"].as<std::string>();
+    if (node["vertical_alignment"]) {
+        el.vertical_alignment = node["vertical_alignment"].as<std::string>();
+    }
     if (node["timer_mode"]) el.timer_mode = node["timer_mode"].as<std::string>();
     if (node["image_file"]) el.image_file = node["image_file"].as<std::string>();
     if (node["movie_file"]) el.movie_file = node["movie_file"].as<std::string>();
@@ -388,6 +391,10 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     if (!el.color.empty()) out << YAML::Key << "color" << YAML::Value << el.color;
     out << YAML::Key << "font_size" << YAML::Value << el.font_size;
     out << YAML::Key << "alignment" << YAML::Value << el.alignment;
+    if (!el.vertical_alignment.empty() && el.vertical_alignment != "middle") {
+        out << YAML::Key << "vertical_alignment" << YAML::Value
+            << el.vertical_alignment;
+    }
     if (!el.image_file.empty()) out << YAML::Key << "image_file" << YAML::Value << el.image_file;
     if (!el.movie_file.empty()) out << YAML::Key << "movie_file" << YAML::Value << el.movie_file;
     if (!el.fit.empty() && el.fit != "stretch") {

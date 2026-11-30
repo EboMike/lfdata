@@ -128,6 +128,14 @@ public:
     bool HasPlayer(const std::string& player) const;
 
     /**
+     * Derives a 3-4 character uppercase short name from a team's display name.
+     *
+     * @param name Full team display name.
+     * @return Derived short name (e.g. "TIG" or "HVS").
+     */
+    static std::string DeriveShortName(const std::string& name);
+
+    /**
      * Checks equality with another CompetitionTeam.
      * @param other The other CompetitionTeam to compare against.
      * @return True if all fields match, false otherwise.

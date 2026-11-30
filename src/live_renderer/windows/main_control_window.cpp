@@ -274,6 +274,15 @@ void MainControlWindow::LoadCompetitionDetails(const std::string& slug) {
                 state_store_.UpdateCompetitionPlayerDetails(updates);
             }
         });
+    stats_fetcher_->FetchCompetitionTeamsAsync(
+        slug,
+        [this, alive](const std::vector<CompetitionTeam>& teams,
+                      const std::string& error) {
+            if (!alive || !*alive) return;
+            if (error.empty()) {
+                state_store_.SetCompetitionTeams(teams);
+            }
+        });
     FetchTournamentSchedule(slug);
 }
 

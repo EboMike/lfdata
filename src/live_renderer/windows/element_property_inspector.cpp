@@ -45,6 +45,7 @@ std::string RgbaToHex(const float rgba[4]) {
 }
 
 const char* const kAlignments[] = {"left", "center", "right"};
+const char* const kVerticalAlignments[] = {"top", "middle", "bottom"};
 const char* const kOrientations[] = {"vertical", "horizontal"};
 const char* const kSortOrders[] = {"ranking", "index"};
 const char* const kFitModes[] = {"stretch", "scale", "crop"};
@@ -272,6 +273,16 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
                 "Alignment", &align_idx, kAlignments,
                 IM_ARRAYSIZE(kAlignments))) {
             element.alignment = kAlignments[align_idx];
+        }
+
+        int v_align_idx = 1;
+        if (element.vertical_alignment == "top") v_align_idx = 0;
+        else if (element.vertical_alignment == "bottom") v_align_idx = 2;
+
+        if (ImGui::Combo(
+                "Vertical Alignment", &v_align_idx, kVerticalAlignments,
+                IM_ARRAYSIZE(kVerticalAlignments))) {
+            element.vertical_alignment = kVerticalAlignments[v_align_idx];
         }
 
         float rgba[4]{};
@@ -850,6 +861,10 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Name of team 1 in the current scheduled competition game."},
         {"{competition_team_2_name}", "Game",
          "Name of team 2 in the current scheduled competition game."},
+        {"{competition_team_1_short_name}", "Game",
+         "Short name of team 1 in the current scheduled competition game."},
+        {"{competition_team_2_short_name}", "Game",
+         "Short name of team 2 in the current scheduled competition game."},
         {"{next_scheduled_game_team_1_name}", "Game",
          "Name of team 1 in the next scheduled game, or empty if none."},
         {"{next_scheduled_game_team_2_name}", "Game",

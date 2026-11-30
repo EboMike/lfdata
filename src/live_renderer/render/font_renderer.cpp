@@ -828,8 +828,12 @@ void FontRenderer::RenderText(
         x += std::max(0.0f, cmd.pixel_rect[2] - total_w);
     }
 
-    const float y = cmd.pixel_rect[1] +
-        std::max(0.0f, (cmd.pixel_rect[3] - cmd.font_size_px) * 0.5f);
+    float y = cmd.pixel_rect[1];
+    if (cmd.vertical_alignment == "bottom") {
+        y += std::max(0.0f, cmd.pixel_rect[3] - cmd.font_size_px);
+    } else if (cmd.vertical_alignment != "top") {
+        y += std::max(0.0f, (cmd.pixel_rect[3] - cmd.font_size_px) * 0.5f);
+    }
 
     auto DrawTextVariant = [&](float dx_offset, float dy_offset,
                                const float color[4],

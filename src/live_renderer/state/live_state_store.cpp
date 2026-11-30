@@ -466,6 +466,7 @@ void LiveStateStore::SetCompetition(
     std::lock_guard<std::mutex> lock(mutex_);
     competition_name_ = name;
     competition_schedule_ = schedule;
+    competition_teams_.clear();
     current_match_override_.reset();
     next_match_override_.reset();
     RecomputeCompetitionValuesLocked();
@@ -487,10 +488,19 @@ void LiveStateStore::SetCompetitionSchedule(
     BumpVersionLocked();
 }
 
+void LiveStateStore::SetCompetitionTeams(
+    const std::vector<CompetitionTeam>& teams) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    competition_teams_ = teams;
+    RecomputeCompetitionValuesLocked();
+    BumpVersionLocked();
+}
+
 void LiveStateStore::ClearCompetition() {
     std::lock_guard<std::mutex> lock(mutex_);
     competition_name_.clear();
     competition_schedule_.clear();
+    competition_teams_.clear();
     current_match_override_.reset();
     next_match_override_.reset();
     RecomputeCompetitionValuesLocked();
@@ -549,6 +559,25 @@ std::vector<ScheduledGame> LiveStateStore::GetSortedScheduleLocked() const {
     return sorted_schedule;
 }
 
+std::string LiveStateStore::ResolveTeamShortNameLocked(
+    const ScheduledGame& game, size_t index) const {
+    const auto& team_names = game.GetTeamNames();
+    if (index >= team_names.size() || team_names[index].empty()) {
+        return "";
+    }
+    const auto& short_names = game.GetTeamShortNames();
+    if (index < short_names.size() && !short_names[index].empty()) {
+        return short_names[index];
+    }
+    const std::string& team_name = team_names[index];
+    for (const auto& team : competition_teams_) {
+        if (team.GetName() == team_name && !team.GetShortName().empty()) {
+            return team.GetShortName();
+        }
+    }
+    return CompetitionTeam::DeriveShortName(team_name);
+}
+
 void LiveStateStore::RecomputeCompetitionValuesLocked() {
     state_.competition_name = competition_name_;
     state_.competition_schedule = competition_schedule_;
@@ -558,6 +587,8 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         effective_next_match_index_ = -1;
         state_.competition_team_1_name.clear();
         state_.competition_team_2_name.clear();
+        state_.competition_team_1_short_name.clear();
+        state_.competition_team_2_short_name.clear();
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
         state_.current_competition_short_game_name.clear();
@@ -594,6 +625,10 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             cur_teams.size() > 0 ? cur_teams[0] : "";
         state_.competition_team_2_name =
             cur_teams.size() > 1 ? cur_teams[1] : "";
+        state_.competition_team_1_short_name =
+            ResolveTeamShortNameLocked(current_game, 0);
+        state_.competition_team_2_short_name =
+            ResolveTeamShortNameLocked(current_game, 1);
         state_.current_competition_short_game_name =
             current_game.GetShortGameName();
         state_.current_competition_long_game_name =
@@ -601,6 +636,8 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
     } else {
         state_.competition_team_1_name.clear();
         state_.competition_team_2_name.clear();
+        state_.competition_team_1_short_name.clear();
+        state_.competition_team_2_short_name.clear();
         state_.current_competition_short_game_name.clear();
         state_.current_competition_long_game_name.clear();
     }

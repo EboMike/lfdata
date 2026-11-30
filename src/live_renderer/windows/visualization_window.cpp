@@ -592,6 +592,9 @@ void VisualizationWindow::GenerateGameTimerCommands(
     cmd.hex_color = element.color.empty() ? "#ffffff" : element.color;
     cmd.font_size_px = font_size_px;
     cmd.alignment = element.alignment.empty() ? "center" : element.alignment;
+    cmd.vertical_alignment = element.vertical_alignment.empty()
+        ? "middle"
+        : element.vertical_alignment;
     cmd.black_outline = true;
     batch.commands.push_back(cmd);
 }

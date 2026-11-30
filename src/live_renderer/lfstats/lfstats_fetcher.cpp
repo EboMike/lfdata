@@ -308,6 +308,19 @@ ScheduledGame ConvertNodeToScheduledGame(const YAML::Node& item) {
             : "";
     std::vector<std::string> team_logos = {team1_logo, team2_logo};
 
+    std::string team1_short_name;
+    if (item["team1ShortName"] && !item["team1ShortName"].IsNull()) {
+        team1_short_name = item["team1ShortName"].as<std::string>();
+    } else if (item["team1_short_name"] && !item["team1_short_name"].IsNull()) {
+        team1_short_name = item["team1_short_name"].as<std::string>();
+    }
+    std::string team2_short_name;
+    if (item["team2ShortName"] && !item["team2ShortName"].IsNull()) {
+        team2_short_name = item["team2ShortName"].as<std::string>();
+    } else if (item["team2_short_name"] && !item["team2_short_name"].IsNull()) {
+        team2_short_name = item["team2_short_name"].as<std::string>();
+    }
+
     std::optional<std::vector<int>> team_scores;
     if (item["team1Score"] && !item["team1Score"].IsNull() &&
         item["team2Score"] && !item["team2Score"].IsNull()) {
@@ -317,10 +330,14 @@ ScheduledGame ConvertNodeToScheduledGame(const YAML::Node& item) {
         };
     }
 
-    return ScheduledGame(
+    ScheduledGame game(
         game_name, team_names, team_logos,
         start_ms, end_ms, round_num, match_num, game_num, stage,
         team_scores, actual_start_ms);
+    if (!team1_short_name.empty() || !team2_short_name.empty()) {
+        game.SetTeamShortNames({team1_short_name, team2_short_name});
+    }
+    return game;
 }
 
 std::string SlugifyTeamName(const std::string& name) {
@@ -336,38 +353,6 @@ std::string SlugifyTeamName(const std::string& name) {
         result.pop_back();
     }
     return result.empty() ? "team" : result;
-}
-
-std::string DeriveTeamShortName(const std::string& name) {
-    std::vector<std::string> words;
-    std::string current;
-    for (char c : name) {
-        if (std::isalnum(static_cast<unsigned char>(c))) {
-            current += c;
-        } else if (!current.empty()) {
-            words.push_back(current);
-            current.clear();
-        }
-    }
-    if (!current.empty()) {
-        words.push_back(current);
-    }
-    if (words.size() >= 2) {
-        std::string initials;
-        for (const auto& w : words) {
-            initials += static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));
-            if (initials.size() == 4) break;
-        }
-        return initials;
-    }
-    std::string alpha;
-    for (char c : name) {
-        if (std::isalnum(static_cast<unsigned char>(c))) {
-            alpha += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            if (alpha.size() == 4) break;
-        }
-    }
-    return alpha.empty() ? "TEAM" : alpha;
 }
 
 std::vector<CompetitionTeam> ConvertNodeToCompetitionTeams(
@@ -389,6 +374,7 @@ std::vector<CompetitionTeam> ConvertNodeToCompetitionTeams(
 
     struct TeamData {
         std::string team_name;
+        std::string short_name;
         std::string logo_url;
         std::vector<std::string> players;
     };
@@ -415,11 +401,21 @@ std::vector<CompetitionTeam> ConvertNodeToCompetitionTeams(
             team_logo_url = TrimWhitespace(item["team_logo_url"].as<std::string>());
         }
 
+        std::string short_name;
+        if (item["team_short_name"] && !item["team_short_name"].IsNull()) {
+            short_name = TrimWhitespace(item["team_short_name"].as<std::string>());
+        } else if (item["short_name"] && !item["short_name"].IsNull()) {
+            short_name = TrimWhitespace(item["short_name"].as<std::string>());
+        } else if (item["shortName"] && !item["shortName"].IsNull()) {
+            short_name = TrimWhitespace(item["shortName"].as<std::string>());
+        }
+
         auto it = std::find(team_order.begin(), team_order.end(), team_name);
         if (it == team_order.end()) {
             team_order.push_back(team_name);
             TeamData td;
             td.team_name = team_name;
+            td.short_name = short_name;
             td.logo_url = team_logo_url;
             if (!player_name.empty()) {
                 td.players.push_back(player_name);
@@ -427,6 +423,9 @@ std::vector<CompetitionTeam> ConvertNodeToCompetitionTeams(
             teams.push_back(std::move(td));
         } else {
             size_t idx = std::distance(team_order.begin(), it);
+            if (teams[idx].short_name.empty() && !short_name.empty()) {
+                teams[idx].short_name = short_name;
+            }
             if (teams[idx].logo_url.empty() && !team_logo_url.empty()) {
                 teams[idx].logo_url = team_logo_url;
             }
@@ -443,7 +442,9 @@ std::vector<CompetitionTeam> ConvertNodeToCompetitionTeams(
     result.reserve(teams.size());
     for (const auto& td : teams) {
         std::string slug = SlugifyTeamName(td.team_name);
-        std::string short_name = DeriveTeamShortName(td.team_name);
+        std::string short_name = td.short_name.empty()
+            ? CompetitionTeam::DeriveShortName(td.team_name)
+            : td.short_name;
         result.emplace_back(slug, td.team_name, short_name, td.logo_url, td.players);
     }
     return result;

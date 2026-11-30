@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "live_renderer/model/competition_team.hpp"
 #include "live_renderer/state/game_state_snapshot.hpp"
 
 namespace live_renderer {
@@ -103,6 +104,7 @@ public:
         const std::vector<ScheduledGame>& schedule);
     void SetCompetitionName(const std::string& name);
     void SetCompetitionSchedule(const std::vector<ScheduledGame>& schedule);
+    void SetCompetitionTeams(const std::vector<CompetitionTeam>& teams);
     void ClearCompetition();
 
     void SetCurrentMatchOverride(std::optional<int> match_index);
@@ -116,6 +118,8 @@ public:
 private:
     void BumpVersionLocked();
     void RecomputeCompetitionValuesLocked();
+    std::string ResolveTeamShortNameLocked(
+        const ScheduledGame& game, size_t index) const;
     std::vector<ScheduledGame> GetSortedScheduleLocked() const;
     const PlayerDetailsUpdate* FindPlayerDetailsLocked(
         const std::string& entity_id, const std::string& name) const;
@@ -125,6 +129,7 @@ private:
     std::string default_profile_picture_url_;
     std::string competition_name_;
     std::vector<ScheduledGame> competition_schedule_;
+    std::vector<CompetitionTeam> competition_teams_;
     std::optional<int> current_match_override_;
     std::optional<int> next_match_override_;
     int effective_current_match_index_{-1};

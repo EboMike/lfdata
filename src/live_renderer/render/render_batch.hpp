@@ -28,6 +28,7 @@ struct RenderCommand {
     std::string hex_color = "#ffffff";
     float font_size_px = 20.0f;
     std::string alignment = "left"; // "left", "center", "right"
+    std::string vertical_alignment = "middle"; // "top", "middle", "bottom"
     bool black_outline = true;
     bool rapid_fire_effect = false;
 

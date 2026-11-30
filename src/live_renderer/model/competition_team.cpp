@@ -11,6 +11,7 @@
  */
 
 #include "live_renderer/model/competition_team.hpp"
+#include <cctype>
 
 #include <algorithm>
 
@@ -98,6 +99,40 @@ bool CompetitionTeam::operator==(const CompetitionTeam& other) const {
 
 bool CompetitionTeam::operator!=(const CompetitionTeam& other) const {
     return !(*this == other);
+}
+
+std::string CompetitionTeam::DeriveShortName(const std::string& name) {
+    std::vector<std::string> words;
+    std::string current;
+    for (char c : name) {
+        if (std::isalnum(static_cast<unsigned char>(c))) {
+            current += c;
+        } else if (!current.empty()) {
+            words.push_back(current);
+            current.clear();
+        }
+    }
+    if (!current.empty()) {
+        words.push_back(current);
+    }
+    if (words.size() >= 2) {
+        std::string initials;
+        for (const auto& w : words) {
+            initials += static_cast<char>(
+                std::toupper(static_cast<unsigned char>(w[0])));
+            if (initials.size() == 4) break;
+        }
+        return initials;
+    }
+    std::string alpha;
+    for (char c : name) {
+        if (std::isalnum(static_cast<unsigned char>(c))) {
+            alpha += static_cast<char>(
+                std::toupper(static_cast<unsigned char>(c)));
+            if (alpha.size() == 4) break;
+        }
+    }
+    return alpha.empty() ? "TEAM" : alpha;
 }
 
 }  // namespace live_renderer

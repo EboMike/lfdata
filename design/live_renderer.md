@@ -61,8 +61,12 @@ Strings also support placeholders. These are:
   play in the next game as team 2. Empty string if there is none.
 - **{competition_team_1_name}**: Name of the first team in the current game, if
   the current game is a scheduled competition game.
-- **{competition_team_2_name}**: Name of the first team in the current game, if
+- **{competition_team_2_name}**: Name of the second team in the current game, if
   the current game is a scheduled competition game.
+- **{competition_team_1_short_name}**: Short name of the first team in the
+  current scheduled competition game, or empty string if none.
+- **{competition_team_2_short_name}**: Short name of the second team in the
+  current scheduled competition game, or empty string if none.
 - **{competition_name}**: Name of the current competition, or empty string if
   none is selected.
 - **{current_competition_short_game_name}**: Short game name for the current
@@ -113,6 +117,8 @@ Parameters:
   1/40 of the image's height of a window that is 800 pixels high.
 - **Alignment**: Horizontal alignment relative to container dimensions. Left,
   center, right.
+- **Vertical alignment**: Vertical alignment relative to container dimensions.
+  Top, middle, bottom (defaults to middle).
 - **Vertical spacing**: Extra spacing between lines. This scales proportionally
   with the window height (relative to an 800-pixel-high window), ensuring line
   spacing scales consistently when a window is resized.

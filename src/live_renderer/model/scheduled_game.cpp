@@ -94,6 +94,19 @@ void ScheduledGame::AddTeamName(const std::string& team_name) {
     team_names_.push_back(team_name);
 }
 
+const std::vector<std::string>& ScheduledGame::GetTeamShortNames() const {
+    return team_short_names_;
+}
+
+void ScheduledGame::SetTeamShortNames(
+    const std::vector<std::string>& team_short_names) {
+    team_short_names_ = team_short_names;
+}
+
+void ScheduledGame::AddTeamShortName(const std::string& team_short_name) {
+    team_short_names_.push_back(team_short_name);
+}
+
 const std::vector<std::string>& ScheduledGame::GetTeamLogos() const {
     return team_logos_;
 }
@@ -254,6 +267,7 @@ void ScheduledGame::ParseGameName(
 bool ScheduledGame::operator==(const ScheduledGame& other) const {
     return game_name_ == other.game_name_ &&
            team_names_ == other.team_names_ &&
+           team_short_names_ == other.team_short_names_ &&
            team_logos_ == other.team_logos_ &&
            scheduled_start_time_ms_ == other.scheduled_start_time_ms_ &&
            scheduled_end_time_ms_ == other.scheduled_end_time_ms_ &&

@@ -501,6 +501,39 @@ TEST(CompetitionTest, LiveStateStoreCurrentAndNextMatchOverrides) {
     EXPECT_EQ(store.GetEffectiveNextMatchIndex(), 2);
 }
 
+TEST(LiveStateStoreCompetitionTest, ResolvesTeamShortNames) {
+    LiveStateStore store;
+    ScheduledGame g1(
+        "R1 M1 G1", {"Thunder Tigers", "Utah Heatseekers"}, {}, 1000LL, 2000LL,
+        1, 1, 1, "G", std::nullopt);
+    ScheduledGame g2(
+        "R1 M2 G1", {"Solar", "Lunar"}, {}, 3000LL, 4000LL,
+        1, 2, 1, "G", std::nullopt);
+    g2.SetTeamShortNames({"SLR", "LNR"});
+
+    store.SetCompetition("Cup 2026", {g1, g2});
+    store.SetCompetitionTeams({
+        CompetitionTeam("thunder_tigers", "Thunder Tigers", "TIG"),
+    });
+
+    // Team 1 comes from CompetitionTeam; Team 2 falls back to DeriveShortName
+    auto s1 = store.GetSnapshot();
+    EXPECT_EQ(s1.competition_team_1_short_name, "TIG");
+    EXPECT_EQ(s1.competition_team_2_short_name, "UH");
+
+    // Switching to game 2 uses explicit ScheduledGame short names
+    store.SetCurrentMatchOverride(1);
+    auto s2 = store.GetSnapshot();
+    EXPECT_EQ(s2.competition_team_1_short_name, "SLR");
+    EXPECT_EQ(s2.competition_team_2_short_name, "LNR");
+
+    // Clearing competition clears short names
+    store.ClearCompetition();
+    auto s3 = store.GetSnapshot();
+    EXPECT_TRUE(s3.competition_team_1_short_name.empty());
+    EXPECT_TRUE(s3.competition_team_2_short_name.empty());
+}
+
 }  // namespace
 }  // namespace live_renderer
 

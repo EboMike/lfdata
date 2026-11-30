@@ -405,9 +405,11 @@ TEST(TextComponentTest, MultilineTextWithVerticalSpacing) {
     EXPECT_EQ(batch.commands[1].text, "Line 2");
     EXPECT_EQ(batch.commands[2].text, "Line 3");
 
-    EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 100.0f);
-    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[1], 125.0f);
-    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[1], 150.0f);
+    // Default vertical_alignment is "middle": total_h = 3*20 + 2*5 = 70,
+    // offset = (100 - 70) * 0.5 = 15 -> 115, 140, 165.
+    EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 115.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[1], 140.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[1], 165.0f);
 }
 
 TEST(TextComponentTest,
@@ -478,6 +480,63 @@ TEST(TextComponentTest, MultiRunSegmentsAlignWithFontMetrics) {
     EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[0], 50.0f + w_playera);
     EXPECT_FLOAT_EQ(
         batch.commands[2].pixel_rect[0], 50.0f + w_playera + w_zaps);
+}
+
+TEST(TextComponentTest, VerticalAlignmentSingleAndMultiLine) {
+    ElementConfig el;
+    el.type = "user_text";
+    el.font = "Anton-Regular";
+    el.font_size = 20.0f;
+    el.vertical_spacing = 0.0f;
+
+    // Single-line propagates vertical_alignment to RenderCommand
+    el.vertical_alignment = "top";
+    RenderBatch top_batch;
+    TextComponent::GenerateCommands(
+        el, "Hello", {0.0f, 100.0f, 200.0f, 80.0f}, "#ffffff", false, 800.0f,
+        top_batch);
+    ASSERT_EQ(top_batch.commands.size(), 1u);
+    EXPECT_EQ(top_batch.commands[0].vertical_alignment, "top");
+
+    // Multi-line top/middle/bottom shifts line block Y within container
+    el.vertical_alignment = "top";
+    RenderBatch multi_top;
+    TextComponent::GenerateCommands(
+        el, "Line1\nLine2", {0.0f, 100.0f, 200.0f, 80.0f}, "#ffffff", false,
+        800.0f, multi_top);
+    ASSERT_EQ(multi_top.commands.size(), 2u);
+    EXPECT_FLOAT_EQ(multi_top.commands[0].pixel_rect[1], 100.0f);
+    EXPECT_FLOAT_EQ(multi_top.commands[1].pixel_rect[1], 120.0f);
+
+    el.vertical_alignment = "middle";
+    RenderBatch multi_mid;
+    TextComponent::GenerateCommands(
+        el, "Line1\nLine2", {0.0f, 100.0f, 200.0f, 80.0f}, "#ffffff", false,
+        800.0f, multi_mid);
+    ASSERT_EQ(multi_mid.commands.size(), 2u);
+    // total_h = 40 -> (80 - 40) * 0.5 = 20 -> 120, 140
+    EXPECT_FLOAT_EQ(multi_mid.commands[0].pixel_rect[1], 120.0f);
+    EXPECT_FLOAT_EQ(multi_mid.commands[1].pixel_rect[1], 140.0f);
+
+    el.vertical_alignment = "bottom";
+    RenderBatch multi_bot;
+    TextComponent::GenerateCommands(
+        el, "Line1\nLine2", {0.0f, 100.0f, 200.0f, 80.0f}, "#ffffff", false,
+        800.0f, multi_bot);
+    ASSERT_EQ(multi_bot.commands.size(), 2u);
+    // 100 + (80 - 40) = 140 -> 140, 160
+    EXPECT_FLOAT_EQ(multi_bot.commands[0].pixel_rect[1], 140.0f);
+    EXPECT_FLOAT_EQ(multi_bot.commands[1].pixel_rect[1], 160.0f);
+
+    // Multi-run with inline image respects vertical_alignment
+    el.vertical_alignment = "bottom";
+    RenderBatch img_bot;
+    TextComponent::GenerateCommands(
+        el, "Hi [img:assets/sm5/scout.png]", {0.0f, 100.0f, 200.0f, 80.0f},
+        "#ffffff", false, 800.0f, img_bot);
+    ASSERT_EQ(img_bot.commands.size(), 2u);
+    EXPECT_EQ(img_bot.commands[0].vertical_alignment, "bottom");
+    EXPECT_FLOAT_EQ(img_bot.commands[1].pixel_rect[1], 160.0f);
 }
 
 

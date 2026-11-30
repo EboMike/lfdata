@@ -107,6 +107,24 @@ public:
     void AddTeamName(const std::string& team_name);
 
     /**
+     * Gets the list of short names for teams playing in this game.
+     * @return Vector of team short name strings.
+     */
+    const std::vector<std::string>& GetTeamShortNames() const;
+
+    /**
+     * Sets the list of short names for teams playing in this game.
+     * @param team_short_names Vector of team short name strings.
+     */
+    void SetTeamShortNames(const std::vector<std::string>& team_short_names);
+
+    /**
+     * Adds a team short name to the game.
+     * @param team_short_name Team short name string.
+     */
+    void AddTeamShortName(const std::string& team_short_name);
+
+    /**
      * Gets the list of logo URLs for teams playing in this game.
      * @return Vector of logo URL strings.
      */
@@ -282,6 +300,7 @@ public:
 private:
     std::string game_name_;
     std::vector<std::string> team_names_;
+    std::vector<std::string> team_short_names_;
     std::vector<std::string> team_logos_;
     std::optional<int64_t> scheduled_start_time_ms_;
     std::optional<int64_t> scheduled_end_time_ms_;

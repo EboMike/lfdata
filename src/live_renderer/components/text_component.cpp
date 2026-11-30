@@ -165,6 +165,20 @@ void TextComponent::GenerateCommands(
             RichTextLayout::ComputePixelVerticalSpacing(
                 element.vertical_spacing, window_height);
         const float step_y = line_h + scaled_spacing;
+        const size_t num_lines =
+            static_cast<size_t>(std::count(raw_text.begin(), raw_text.end(), '\n')) +
+            1;
+        const float total_h =
+            (static_cast<float>(num_lines) * line_h) +
+            (static_cast<float>(num_lines > 0 ? num_lines - 1 : 0) *
+             scaled_spacing);
+        float block_start_y = pixel_rect[1];
+        if (element.vertical_alignment == "bottom") {
+            block_start_y += std::max(0.0f, pixel_rect[3] - total_h);
+        } else if (element.vertical_alignment != "top") {
+            block_start_y += std::max(0.0f, (pixel_rect[3] - total_h) * 0.5f);
+        }
+
         size_t start = 0;
         size_t line_idx = 0;
         while (start <= raw_text.size()) {
@@ -175,7 +189,7 @@ void TextComponent::GenerateCommands(
 
             std::array<float, 4> line_rect{
                 pixel_rect[0],
-                pixel_rect[1] + (static_cast<float>(line_idx) * step_y),
+                block_start_y + (static_cast<float>(line_idx) * step_y),
                 pixel_rect[2],
                 line_h
             };
@@ -214,6 +228,9 @@ void TextComponent::GenerateCommands(
         cmd.hex_color = runs[0].hex_color;
         cmd.font_size_px = font_size_px;
         cmd.alignment = element.alignment.empty() ? "left" : element.alignment;
+        cmd.vertical_alignment = element.vertical_alignment.empty()
+            ? "middle"
+            : element.vertical_alignment;
         cmd.black_outline = true;
         cmd.rapid_fire_effect = rapid_fire;
         cmd.opacity = element.opacity;
@@ -243,10 +260,19 @@ void TextComponent::GenerateCommands(
     float cur_x = pixel_rect[0];
     const std::string align =
         element.alignment.empty() ? "left" : element.alignment;
+    const std::string v_align =
+        element.vertical_alignment.empty() ? "middle" : element.vertical_alignment;
     if (align == "center") {
         cur_x += std::max(0.0f, (pixel_rect[2] - total_width) * 0.5f);
     } else if (align == "right") {
         cur_x += std::max(0.0f, pixel_rect[2] - total_width);
+    }
+
+    float img_y = pixel_rect[1];
+    if (v_align == "bottom") {
+        img_y += std::max(0.0f, pixel_rect[3] - font_size_px);
+    } else if (v_align != "top") {
+        img_y += std::max(0.0f, (pixel_rect[3] - font_size_px) * 0.5f);
     }
 
     for (size_t i = 0; i < runs.size(); ++i) {
@@ -258,7 +284,7 @@ void TextComponent::GenerateCommands(
             icmd.type = RenderCommand::Type::TexturedQuad;
             icmd.pixel_rect = {
                 cur_x,
-                pixel_rect[1] + (pixel_rect[3] - font_size_px) * 0.5f,
+                img_y,
                 font_size_px,
                 font_size_px
             };
@@ -277,6 +303,7 @@ void TextComponent::GenerateCommands(
             tcmd.hex_color = run.hex_color;
             tcmd.font_size_px = font_size_px;
             tcmd.alignment = "left";
+            tcmd.vertical_alignment = v_align;
             tcmd.black_outline = true;
             tcmd.rapid_fire_effect = rapid_fire;
             tcmd.opacity = element.opacity;
