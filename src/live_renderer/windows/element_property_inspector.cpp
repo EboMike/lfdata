@@ -6,6 +6,7 @@
 #include <sstream>
 #include <vector>
 #include <imgui.h>
+#include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/widgets/file_dialog.hpp"
 #include "live_renderer/widgets/font_dialog.hpp"
 #include "live_renderer/widgets/slider_float_with_input.hpp"
@@ -92,6 +93,8 @@ void ElementPropertyInspector::Render(
     RenderGeometryControls(element);
     ImGui::Spacing();
     RenderBorderControls(element);
+    ImGui::Spacing();
+    RenderCounterControls(element);
     ImGui::Spacing();
     RenderTextControls(element);
     ImGui::Spacing();
@@ -298,6 +301,32 @@ void ElementPropertyInspector::RenderTemplateBoxControls(
     }
     RenderBorderConfigControls(tmpl.border, "_tmpl");
     RenderBackgroundSection("Background##tmpl_bg_hdr", "##tmpl_bg", tmpl.background);
+}
+
+void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
+    if (!CounterComponent::IsBoundedNumericElement(element.type)) {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader(
+            "Counter Display", ImGuiTreeNodeFlags_DefaultOpen)) {
+        static constexpr const char* const kRenderModeLabels[] = {
+            "Number",
+            "Circle"
+        };
+        static constexpr const char* const kRenderModeValues[] = {
+            "number",
+            "circle"
+        };
+        int mode_idx = CounterComponent::IsCircleMode(element) ? 1 : 0;
+        if (ImGui::Combo(
+                "Render Mode",
+                &mode_idx,
+                kRenderModeLabels,
+                IM_ARRAYSIZE(kRenderModeLabels))) {
+            element.render_mode = kRenderModeValues[mode_idx];
+        }
+    }
 }
 
 void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
@@ -1074,6 +1103,8 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Alias for {ammo}; player's remaining shots."},
         {"{missiles}", "Player",
          "Player's remaining missiles."},
+        {"{hitpoints}", "Player",
+         "Player's remaining hitpoints (shields)."},
         {"{special_points}", "Player",
          "Player's special points."},
         {"{role}", "Player",

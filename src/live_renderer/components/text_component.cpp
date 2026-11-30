@@ -1,5 +1,6 @@
 #include "live_renderer/components/text_component.hpp"
 #include <algorithm>
+#include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 
@@ -36,6 +37,9 @@ std::string TextComponent::ResolvePlayerText(
     }
     if (element_type == "player_missiles") {
         return std::to_string(player.missiles);
+    }
+    if (element_type == "player_hitpoints") {
+        return std::to_string(player.hitpoints);
     }
     if (element_type == "player_special_points") {
         return std::to_string(player.special_points);
@@ -117,6 +121,7 @@ std::string TextComponent::ResolvePlayerText(
         ReplaceAll(res, "{ammo}", std::to_string(player.shots));
         ReplaceAll(res, "{shots}", std::to_string(player.shots));
         ReplaceAll(res, "{missiles}", std::to_string(player.missiles));
+        ReplaceAll(res, "{hitpoints}", std::to_string(player.hitpoints));
         ReplaceAll(res, "{special_points}", std::to_string(player.special_points));
         ReplaceAll(res, "{role}", player.role);
         ReplaceAll(res, "{goals}", std::to_string(player.goals));
@@ -409,6 +414,14 @@ void TextComponent::GeneratePlayerElementCommands(
             batch.commands.push_back(cmd);
             return;
         }
+    }
+
+    if (!player.is_dummy &&
+        CounterComponent::IsBoundedNumericElement(element.type) &&
+        CounterComponent::IsCircleMode(element)) {
+        CounterComponent::GenerateCommands(
+            element, player, pixel_rect, window_height, batch);
+        return;
     }
 
     const std::string text =

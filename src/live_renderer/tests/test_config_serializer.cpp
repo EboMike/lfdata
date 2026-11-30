@@ -513,4 +513,39 @@ TEST(ConfigSerializerTest, RoundTripTemplateBoxProperties) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripElementRenderMode) {
+    const std::string ui_path = "test_render_mode_ui.yaml";
+    UIConfig ui;
+    TemplateConfig tmpl;
+    tmpl.id = 1;
+    tmpl.name = "Profile";
+    tmpl.type = "player_profile";
+
+    ElementConfig lives_el;
+    lives_el.type = "player_lives";
+    lives_el.render_mode = "circle";
+    tmpl.elements.push_back(lives_el);
+
+    ElementConfig ammo_el;
+    ammo_el.type = "player_ammo";
+    ammo_el.render_mode = "number";
+    tmpl.elements.push_back(ammo_el);
+
+    ui.templates.push_back(tmpl);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.templates.size(), 1u);
+    ASSERT_EQ(loaded.templates[0].elements.size(), 2u);
+    EXPECT_EQ(loaded.templates[0].elements[0].render_mode, "circle");
+    EXPECT_EQ(loaded.templates[0].elements[1].render_mode, "number");
+
+    std::filesystem::remove(ui_path);
+}
+
+
+
 

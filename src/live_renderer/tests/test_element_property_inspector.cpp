@@ -78,6 +78,7 @@ TEST_F(
     EXPECT_TRUE(has_placeholder("{ammo}"));
     EXPECT_TRUE(has_placeholder("{shots}"));
     EXPECT_TRUE(has_placeholder("{missiles}"));
+    EXPECT_TRUE(has_placeholder("{hitpoints}"));
     EXPECT_TRUE(has_placeholder("{special_points}"));
     EXPECT_TRUE(has_placeholder("{role}"));
     EXPECT_TRUE(has_placeholder("{goals}"));
@@ -223,4 +224,34 @@ TEST_F(ElementPropertyInspectorTest, RgbaToHexPreservesAlpha) {
 
     float full_alpha[4] = {1.0f, 0.0f, 0.0f, 1.0f};
     EXPECT_EQ(ElementPropertyInspector::RgbaToHex(full_alpha), "#ff0000");
+}
+
+TEST_F(
+    ElementPropertyInspectorTest,
+    RenderBoundedNumericElementsWithRenderModeWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+
+    const char* bounded_types[] = {
+        "player_lives",
+        "player_ammo",
+        "player_missiles",
+        "player_hitpoints",
+        "player_special_points"
+    };
+
+    for (const char* t : bounded_types) {
+        ElementConfig el;
+        el.type = t;
+        el.render_mode = "circle";
+
+        ImGui::NewFrame();
+        if (ImGui::Begin("InspectorHost")) {
+            inspector.Render(el, ui_config);
+        }
+        ImGui::End();
+        ImGui::Render();
+
+        EXPECT_EQ(el.render_mode, "circle");
+    }
 }

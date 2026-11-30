@@ -1808,6 +1808,67 @@ TEST(VisualizationWindowTest, ScorecardRowTemplateSolidBackgroundTintsTeamColor)
     EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[2], 0.0f);
 }
 
+TEST(VisualizationWindowTest, PlayerProfileCircleCounterAndDimWhileDown) {
+    UIConfig ui;
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 7;
+    prof_tmpl.type = "player_profile";
+    prof_tmpl.size = {0.2f, 0.2f};
+    prof_tmpl.dim_while_down = 0.5f;
+
+    ElementConfig sp_el;
+    sp_el.type = "player_special_points";
+    sp_el.render_mode = "circle";
+    sp_el.rect = {0.0f, 0.0f, 0.8f, 0.4f};
+    sp_el.font_size = 18.0f;
+    prof_tmpl.elements.push_back(sp_el);
+    ui.templates.push_back(prof_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1600, 900};
+
+    ElementConfig roster;
+    roster.type = "team_roster";
+    roster.team_index = 0;
+    roster.player_profile_template_id = 7;
+    roster.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    wcfg.elements.push_back(roster);
+
+    GameStateSnapshot state;
+    TeamSnapshot team;
+    team.id = 1;
+    team.rgb = "#ff0000";
+    team.player_ids = {1};
+    state.teams[1] = team;
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1};
+
+    PlayerSnapshot p;
+    p.id = 1;
+    p.name = "Alpha";
+    p.team_id = 1;
+    p.role = "Commander";
+    p.lives = 10;
+    p.special_points = 45;
+    p.state = 3; // Down -> dim_while_down 0.5 applies
+    state.players[1] = p;
+
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    // 3 Arcs + 1 TexturedQuad + 1 Text = 5 commands
+    ASSERT_EQ(batch.commands.size(), 5u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Arc);
+    // Green (#4caf50 -> g=175/255) dimmed by 50%
+    EXPECT_NEAR(batch.commands[0].color_rgba[1], (175.0f / 255.0f) * 0.5f, 0.02f);
+    EXPECT_EQ(batch.commands[3].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_NEAR(batch.commands[3].color_rgba[0], 0.5f, 0.01f);
+    EXPECT_EQ(batch.commands[4].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[4].text, "45/99");
+    EXPECT_EQ(batch.commands[4].hex_color, "#265828");
+}
+
 
 
 

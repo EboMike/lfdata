@@ -539,4 +539,49 @@ TEST(TextComponentTest, VerticalAlignmentSingleAndMultiLine) {
     EXPECT_FLOAT_EQ(img_bot.commands[1].pixel_rect[1], 160.0f);
 }
 
+TEST(TextComponentTest, PlayerHitpointsAndCircleModeDelegation) {
+    PlayerSnapshot p;
+    p.name = "CommanderAlpha";
+    p.role = "Commander";
+    p.lives = 12;
+    p.hitpoints = 2;
+
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_hitpoints", p), "2");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("custom", p, "HP: {hitpoints}"),
+        "HP: 2");
+
+    // Circle mode delegates to CounterComponent (Arc + TexturedQuad + Text)
+    ElementConfig circle_el;
+    circle_el.type = "player_hitpoints";
+    circle_el.render_mode = "circle";
+    circle_el.font_size = 18.0f;
+
+    RenderBatch circle_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        circle_el, p, "#ff0000", {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        circle_batch);
+    // Commander HP 2/3 with interval 1 -> 2 Arcs + 1 Icon + 1 Text = 4
+    ASSERT_EQ(circle_batch.commands.size(), 4u);
+    EXPECT_EQ(circle_batch.commands[0].type, RenderCommand::Type::Arc);
+    EXPECT_EQ(circle_batch.commands[1].type, RenderCommand::Type::Arc);
+    EXPECT_EQ(
+        circle_batch.commands[2].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(circle_batch.commands[2].texture_asset, "assets/shields.png");
+    EXPECT_EQ(circle_batch.commands[3].type, RenderCommand::Type::Text);
+    EXPECT_EQ(circle_batch.commands[3].text, "2/3");
+
+    // Dummy totals row falls back to plain number even in Circle mode
+    PlayerSnapshot dummy;
+    dummy.is_dummy = true;
+    dummy.hitpoints = 8;
+    RenderBatch dummy_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        circle_el, dummy, "#ff0000", {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        dummy_batch);
+    ASSERT_EQ(dummy_batch.commands.size(), 1u);
+    EXPECT_EQ(dummy_batch.commands[0].type, RenderCommand::Type::Text);
+    EXPECT_EQ(dummy_batch.commands[0].text, "8");
+}
+
 

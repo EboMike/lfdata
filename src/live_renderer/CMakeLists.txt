@@ -101,6 +101,7 @@ set(CORE_SOURCES
     render/rich_text_layout.cpp
     render/font_renderer.cpp
     components/game_timer_element.cpp
+    components/counter_component.cpp
     components/scorecard_helper.cpp
     components/text_component.cpp
     windows/element_property_inspector.cpp
@@ -158,6 +159,7 @@ add_executable(live_renderer_tests
     tests/test_config_serializer.cpp
     tests/test_env_loader.cpp
     tests/test_rich_text_layout.cpp
+    tests/test_counter_component.cpp
     tests/test_text_component.cpp
     tests/test_scorecard_sorting.cpp
     tests/test_main_control_window.cpp

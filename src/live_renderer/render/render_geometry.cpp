@@ -228,5 +228,59 @@ void RenderGeometry::DrawBorder(
     emit_band(core_half, base_alpha, half_t, 0.0f);
 }
 
+void RenderGeometry::DrawArc(
+    const std::array<float, 4>& pixel_rect,
+    const std::array<float, 4>& color_rgba,
+    float start_deg,
+    float end_deg,
+    float thickness_px) {
+    const float w = pixel_rect[2];
+    const float h = pixel_rect[3];
+    if (w <= 0.0f || h <= 0.0f || thickness_px <= 0.0f ||
+        color_rgba[3] <= 0.0f || end_deg <= start_deg) {
+        return;
+    }
+
+    const float diameter = std::min(w, h);
+    const float cx = pixel_rect[0] + w * 0.5f;
+    const float cy = pixel_rect[1] + h * 0.5f;
+    const float outer_r = diameter * 0.5f;
+    const float inner_r = std::max(0.0f, outer_r - thickness_px);
+
+    const float span_deg = end_deg - start_deg;
+    const int steps = std::max(4, static_cast<int>(std::ceil(span_deg / 3.0f)));
+    constexpr float kDegToRad = kPi / 180.0f;
+
+    std::vector<std::array<float, 2>> dirs;
+    dirs.reserve(static_cast<size_t>(steps) + 1);
+    for (int i = 0; i <= steps; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(steps);
+        const float rad = (start_deg + t * span_deg) * kDegToRad;
+        dirs.push_back({std::cos(rad), std::sin(rad)});
+    }
+
+    auto emit_ring_band = [&](float r0, float a0, float r1, float a1) {
+        glBegin(GL_TRIANGLE_STRIP);
+        for (const auto& d : dirs) {
+            glColor4f(color_rgba[0], color_rgba[1], color_rgba[2], a0);
+            glVertex2f(cx + r0 * d[0], cy + r0 * d[1]);
+            glColor4f(color_rgba[0], color_rgba[1], color_rgba[2], a1);
+            glVertex2f(cx + r1 * d[0], cy + r1 * d[1]);
+        }
+        glEnd();
+    };
+
+    const float base_alpha = color_rgba[3];
+    constexpr float kAaWidth = 0.75f;
+    if (thickness_px > 2.5f && inner_r > kAaWidth) {
+        emit_ring_band(inner_r, 0.0f, inner_r + kAaWidth, base_alpha);
+        emit_ring_band(
+            inner_r + kAaWidth, base_alpha, outer_r - kAaWidth, base_alpha);
+        emit_ring_band(outer_r - kAaWidth, base_alpha, outer_r, 0.0f);
+    } else {
+        emit_ring_band(inner_r, base_alpha, outer_r, base_alpha);
+    }
+}
+
 }  // namespace live_renderer
 

@@ -16,7 +16,8 @@ struct RenderCommand {
         Text,
         SolidQuad,
         TexturedQuad,
-        Border
+        Border,
+        Arc
     };
 
     Type type = Type::Text;
@@ -50,6 +51,11 @@ struct RenderCommand {
     float corner_radius = 0.0f;
     float border_thickness_px = 0.0f;
     float border_hardness = 1.0f;
+
+    // Arc properties (angles in degrees clockwise from 3 o'clock)
+    float arc_start_deg = 0.0f;
+    float arc_end_deg = 0.0f;
+    float arc_thickness_px = 0.0f;
 };
 
 /**

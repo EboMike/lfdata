@@ -61,3 +61,46 @@ TEST(RenderGeometryTest, ValidDimensionsExecuteWithoutCrash) {
             12.0f));
 }
 
+TEST(RenderGeometryTest, DrawArcHandlesDegenerateAndValidInputs) {
+    // Degenerate dimensions / zero span / zero thickness return safely
+    EXPECT_NO_THROW(
+        RenderGeometry::DrawArc(
+            {0.0f, 0.0f, 0.0f, 50.0f},
+            {1.0f, 0.0f, 0.0f, 1.0f},
+            135.0f,
+            315.0f,
+            4.0f));
+    EXPECT_NO_THROW(
+        RenderGeometry::DrawArc(
+            {0.0f, 0.0f, 50.0f, 50.0f},
+            {1.0f, 0.0f, 0.0f, 1.0f},
+            200.0f,
+            200.0f,
+            4.0f));
+    EXPECT_NO_THROW(
+        RenderGeometry::DrawArc(
+            {0.0f, 0.0f, 50.0f, 50.0f},
+            {1.0f, 0.0f, 0.0f, 1.0f},
+            135.0f,
+            270.0f,
+            0.0f));
+
+    // Valid partial arc with anti-aliased thickness (> 2.5px)
+    EXPECT_NO_THROW(
+        RenderGeometry::DrawArc(
+            {10.0f, 20.0f, 60.0f, 60.0f},
+            {0.3f, 0.7f, 0.3f, 1.0f},
+            135.0f,
+            315.0f,
+            6.0f));
+
+    // Valid full circle with thin stroke (<= 2.5px)
+    EXPECT_NO_THROW(
+        RenderGeometry::DrawArc(
+            {10.0f, 20.0f, 40.0f, 40.0f},
+            {1.0f, 0.9f, 0.2f, 1.0f},
+            135.0f,
+            495.0f,
+            2.0f));
+}
+

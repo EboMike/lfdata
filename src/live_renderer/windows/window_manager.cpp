@@ -846,6 +846,13 @@ void WindowManager::RenderWindowBatch(
                 cmd.border_thickness_px,
                 cmd.border_hardness,
                 cmd.corner_radius);
+        } else if (cmd.type == RenderCommand::Type::Arc) {
+            RenderGeometry::DrawArc(
+                cmd.pixel_rect,
+                cmd.color_rgba,
+                cmd.arc_start_deg,
+                cmd.arc_end_deg,
+                cmd.arc_thickness_px);
         } else if (cmd.type == RenderCommand::Type::TexturedQuad) {
             if (cmd.is_feed) {
                 RenderFeedQuad(cmd);

@@ -129,10 +129,13 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
     editor.SelectTemplateForEditing(1);
     auto tmpl_types = editor.GetAvailableElementTypes();
     bool has_player_lives = false;
+    bool has_player_hitpoints = false;
     for (const auto& t : tmpl_types) {
         if (t == "player_lives") has_player_lives = true;
+        if (t == "player_hitpoints") has_player_hitpoints = true;
     }
     EXPECT_TRUE(has_player_lives);
+    EXPECT_TRUE(has_player_hitpoints);
 
     editor.ClickAddElement();
     EXPECT_TRUE(editor.ConfirmAddElement("player_lives"));

@@ -95,6 +95,7 @@ Some placeholders exist in the context of a template that involves one player
 - **{player_lives}**: The player's number of lives
 - **{player_ammo}**: The player's current number of shots left
 - **{player_missiles}**: The player's number of missiles
+- **{hitpoints}**: The player's remaining hitpoints (shields)
 - **{player_special_points}**: The player's number of special points
 - **{player_goals}**: The player's number of goals
 - **{player_assists}**: The player's number of assists
@@ -354,19 +355,36 @@ A text component with the player's current score.
 
 ### Player lives
 
-A text component with the player's current lives.
+A bounded numeric element with the player's current lives. Supports `render_mode`
+(`number` or `circle`).
 
 ### Player ammo
 
-A text component with the player's current ammo.
+A bounded numeric element with the player's current ammo. Supports `render_mode`
+(`number` or `circle`).
 
 ### Player missiles
 
-A text component with the player's current missiles.
+A bounded numeric element with the player's current missiles. Supports
+`render_mode` (`number` or `circle`).
+
+### Player hitpoints
+
+A bounded numeric element with the player's current hitpoints (shields).
+Supports `render_mode` (`number` or `circle`).
 
 ### Player special points
 
-A text component with the player's current special points.
+A bounded numeric element with the player's current special points. Supports
+`render_mode` (`number` or `circle`).
+
+In `number` mode, bounded numeric elements render as plain numbers. In `circle`
+mode, they render like `lfdata` counters: an arc starting in the bottom-left
+quadrant (invisible at 0, complete circle at max) with role-based maximums and
+interval gaps (1 for missiles/hitpoints; 20 Commander, 15 Scout/Ammo, 10 Medic,
+none Heavy for special points), a centered icon, and `current/max` text to the
+right using the `lfdata` color schema (red < 20%, yellow < 50%, green >= 50%;
+always green for special points).
 
 ### Player profile picture
 
@@ -400,6 +418,7 @@ elements:
 - Player lives
 - Player ammo
 - Player missiles
+- Player hitpoints
 - Player special points
 - Player goals
 - Player assists
@@ -452,6 +471,7 @@ elements:
 - Player lives
 - Player ammo
 - Player missiles
+- Player hitpoints
 - Player special points
 - Player profile picture
 - Team logo

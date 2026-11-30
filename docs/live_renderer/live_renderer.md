@@ -111,7 +111,12 @@ the window.
   opens controls to **Move Up**, **Move Down**, **Delete Element**, and edit
   geometry (`X`, `Y`, `Width`, `Height`, `Z Position`, `Padding`, `Margin`),
   border settings (`Color`, `Thickness`, `Hardness`, `Roundness` drawn between
-  margin and padding), typography/timer settings (including `Alignment`, `Vertical Alignment`
+  margin and padding), **Counter Display** (`Render Mode` dropdown with
+  `Number` or `Circle` for bounded numeric elements: `player_lives`,
+  `player_ammo`, `player_missiles`, `player_hitpoints`,
+  `player_special_points`, where `Circle` renders an `lfdata`-style circular
+  arc with interval gaps, centered icon, and `current/max` readout),
+  typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert

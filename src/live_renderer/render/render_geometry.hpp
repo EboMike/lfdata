@@ -64,6 +64,25 @@ class RenderGeometry {
         float thickness_px,
         float hardness = 1.0f,
         float corner_radius = 0.0f);
+
+    /**
+     * @brief Draws a circular annular arc inside pixel_rect.
+     *
+     * Angles are in degrees clockwise from 3 o'clock (positive X axis in
+     * screen coordinates where +Y points downward).
+     *
+     * @param pixel_rect Bounding square [x, y, w, h] in screen pixels.
+     * @param color_rgba Fill color [r, g, b, a].
+     * @param start_deg Starting angle in degrees.
+     * @param end_deg Ending angle in degrees.
+     * @param thickness_px Stroke thickness in pixels.
+     */
+    static void DrawArc(
+        const std::array<float, 4>& pixel_rect,
+        const std::array<float, 4>& color_rgba,
+        float start_deg,
+        float end_deg,
+        float thickness_px);
 };
 
 }  // namespace live_renderer
