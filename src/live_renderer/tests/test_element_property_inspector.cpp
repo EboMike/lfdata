@@ -208,3 +208,19 @@ TEST_F(ElementPropertyInspectorTest, RenderElementBorderControlsWithoutCrashing)
     EXPECT_FLOAT_EQ(el.border.hardness, 0.4f);
     EXPECT_FLOAT_EQ(el.border.roundness, 0.02f);
 }
+
+TEST_F(ElementPropertyInspectorTest, RgbaToHexPreservesAlpha) {
+    float half_alpha[4] = {1.0f, 0.5f, 0.0f, 0.5f};
+    std::string hex = ElementPropertyInspector::RgbaToHex(half_alpha);
+    EXPECT_EQ(hex, "#ff800080");
+
+    float parsed[4]{};
+    ElementPropertyInspector::ParseHexToRgba(hex, parsed);
+    EXPECT_NEAR(parsed[0], 1.0f, 0.01f);
+    EXPECT_NEAR(parsed[1], 128.0f / 255.0f, 0.01f);
+    EXPECT_NEAR(parsed[2], 0.0f, 0.01f);
+    EXPECT_NEAR(parsed[3], 128.0f / 255.0f, 0.01f);
+
+    float full_alpha[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+    EXPECT_EQ(ElementPropertyInspector::RgbaToHex(full_alpha), "#ff0000");
+}

@@ -14,36 +14,6 @@ namespace live_renderer {
 
 namespace {
 
-void ParseHexToRgba(const std::string& hex, float rgba[4]) {
-    rgba[0] = 1.0f;
-    rgba[1] = 1.0f;
-    rgba[2] = 1.0f;
-    rgba[3] = 1.0f;
-    if (hex.size() >= 7 && hex[0] == '#') {
-        try {
-            int r = std::stoi(hex.substr(1, 2), nullptr, 16);
-            int g = std::stoi(hex.substr(3, 2), nullptr, 16);
-            int b = std::stoi(hex.substr(5, 2), nullptr, 16);
-            rgba[0] = r / 255.0f;
-            rgba[1] = g / 255.0f;
-            rgba[2] = b / 255.0f;
-            if (hex.size() >= 9) {
-                int a = std::stoi(hex.substr(7, 2), nullptr, 16);
-                rgba[3] = a / 255.0f;
-            }
-        } catch (...) {}
-    }
-}
-
-std::string RgbaToHex(const float rgba[4]) {
-    char buf[16];
-    int r = std::clamp(static_cast<int>(rgba[0] * 255.0f + 0.5f), 0, 255);
-    int g = std::clamp(static_cast<int>(rgba[1] * 255.0f + 0.5f), 0, 255);
-    int b = std::clamp(static_cast<int>(rgba[2] * 255.0f + 0.5f), 0, 255);
-    std::snprintf(buf, sizeof(buf), "#%02x%02x%02x", r, g, b);
-    return std::string(buf);
-}
-
 const char* const kAlignments[] = {"left", "center", "right"};
 const char* const kVerticalAlignments[] = {"top", "middle", "bottom"};
 const char* const kOrientations[] = {"vertical", "horizontal"};
@@ -74,6 +44,43 @@ bool RenderInfoIconButton(const char* id, float size) {
 }
 
 }  // namespace
+
+void ElementPropertyInspector::ParseHexToRgba(
+    const std::string& hex,
+    float rgba[4]) {
+    rgba[0] = 1.0f;
+    rgba[1] = 1.0f;
+    rgba[2] = 1.0f;
+    rgba[3] = 1.0f;
+    if (hex.size() >= 7 && hex[0] == '#') {
+        try {
+            int r = std::stoi(hex.substr(1, 2), nullptr, 16);
+            int g = std::stoi(hex.substr(3, 2), nullptr, 16);
+            int b = std::stoi(hex.substr(5, 2), nullptr, 16);
+            rgba[0] = r / 255.0f;
+            rgba[1] = g / 255.0f;
+            rgba[2] = b / 255.0f;
+            if (hex.size() >= 9) {
+                int a = std::stoi(hex.substr(7, 2), nullptr, 16);
+                rgba[3] = a / 255.0f;
+            }
+        } catch (...) {}
+    }
+}
+
+std::string ElementPropertyInspector::RgbaToHex(const float rgba[4]) {
+    char buf[16];
+    int r = std::clamp(static_cast<int>(rgba[0] * 255.0f + 0.5f), 0, 255);
+    int g = std::clamp(static_cast<int>(rgba[1] * 255.0f + 0.5f), 0, 255);
+    int b = std::clamp(static_cast<int>(rgba[2] * 255.0f + 0.5f), 0, 255);
+    int a = std::clamp(static_cast<int>(rgba[3] * 255.0f + 0.5f), 0, 255);
+    if (a < 255) {
+        std::snprintf(buf, sizeof(buf), "#%02x%02x%02x%02x", r, g, b, a);
+    } else {
+        std::snprintf(buf, sizeof(buf), "#%02x%02x%02x", r, g, b);
+    }
+    return std::string(buf);
+}
 
 void ElementPropertyInspector::Render(
     ElementConfig& element,

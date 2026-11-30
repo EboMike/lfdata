@@ -91,6 +91,16 @@ public:
      */
     static const std::vector<TemplateArgumentInfo>& GetTemplateArguments();
 
+    /**
+     * @brief Parses a #RRGGBB or #RRGGBBAA hex string into normalized RGBA floats.
+     */
+    static void ParseHexToRgba(const std::string& hex, float rgba[4]);
+
+    /**
+     * @brief Formats normalized RGBA floats into #RRGGBB (or #RRGGBBAA when alpha < 255).
+     */
+    static std::string RgbaToHex(const float rgba[4]);
+
 private:
     void RenderHeaderAndActions(
         const ElementConfig& element,
