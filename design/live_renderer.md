@@ -530,6 +530,7 @@ Underneath, it has buttons with the following options:
 - **Reconnect**: Reconnect to the lflive data server if the connection is lost.
   If there is an active connection, it will reload the connection, which should
   cause the server to resend the current game state.
+- **Tournament**: Opens the tournament settings dialog, described below.
 - **UI Editor**: Begins the UI editor mode, described below.
 - **Feeds**: Opens a window with the feed manager, described below.
 - **Latency**: Opens a window with the latency adjustments, described below.
@@ -551,10 +552,11 @@ be disabled, and if it has text, it should display "Loading...". If data could
 not be loaded (for example, the server is unreachable), the element should
 remain disabled and say "ERROR".
 
-Selecting a competition from the dropdown automatically loads the competition
-details and updates player metadata (such as profile picture URLs matched by
-player entity ID) in the live state store. If a player does not have a picture
-URL in the competition data, the configured default profile picture URL is used.
+Selecting a tournament in the Tournament Settings dialog automatically loads the
+competition details and updates player metadata (such as profile picture URLs
+matched by player entity ID) in the live state store. If a player does not have
+a picture URL in the competition data, the configured default profile picture
+URL is used.
 
 ## Feed Manager
 
@@ -582,15 +584,16 @@ is identical to the "add new feed" dialog.
 
 ## Latency
 
-The latency window shows the current latency in milliseconds. It allows for adjusting it through a textfield.
+The latency window shows the current latency in milliseconds. It allows for
+adjusting it through a textfield.
 
 Changes to the latency setting will be immediate.
 
 Underneath are two buttons:
 
-*   Automatic latency (RTMP)
+- Automatic latency (RTMP)
 
-*   Manual latency measurement
+- Manual latency measurement
 
 If either of the buttons is pressed, a latency measurement system will begin:
 
@@ -633,6 +636,28 @@ Once detected, the screen will now show the millisecond latency, and the latency
 setting will be updated to this value.
 
 Nothing else will happen after this point and the window can be closed.
+
+## Tournament Settings
+
+This dialog shows a few options.
+
+Note that some of them are marked "Overridable". This means that these options
+are automatically determined and their setting cannot be changed, but there is a
+checkbox next to them labeled "Override". If checked, it allows the user to
+change the setting.
+
+- **Tournament**: A dropdown with all tournaments. Shows the currently
+  tournament. There is also the option "Social", which implies that no
+  tournament is selected. This is the default if no tournament had been
+  previously selected.
+- **Current match**: (Overridable) A dropdown showing the game that is currently
+  being played. This is chronologically the next game in the tournament schedule
+  that doesn't have results yet. If all games have results, the displayed value
+  is "(tournament over)", and its value is the same as "not set".
+- **Next match**: (Overridable) A dropdown showing the game that chronologically
+  immediately follows the one set in "Current match". If there is no game after
+  the one in "Current match", the displayed value is "(no more games)", and its
+  value is the same as "not set".
 
 ## UI Editor Mode
 

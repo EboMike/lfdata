@@ -44,16 +44,31 @@ assignments are persisted automatically in the local preferences file.
 ### Controls
 
 * **Connection Status**: Shows live connection state to the `lflive` server.
-* **Competition**: Dropdown populated from LFstats (displays `Loading...` while
-  fetching or `ERROR` on failure). Selecting a competition loads player profile
-  pictures, team logos, and the tournament schedule for competition
-  placeholders.
 * **Reconnect**: Reconnects to the `lflive` server and requests a fresh game
   state.
+* **Tournament**: Opens the **Tournament Settings** dialog.
 * **UI Editor**: Switches the Control window into **UI Editor Mode**.
 * **Feeds**: Opens the **Feed Manager** window.
 * **Latency**: Opens the **Latency** adjustment and measurement window.
 * **Quit**: Opens a confirmation dialog to exit the application.
+
+## Tournament Settings
+
+Click **Tournament** in the Control window to configure the active tournament
+and scheduled matches:
+
+* **Tournament**: Dropdown populated from LFstats (displays `Loading...` while
+  fetching or `ERROR` on failure). Defaults to **Social** (no tournament
+  selected). Selecting a tournament loads player profile pictures, team logos,
+  and the tournament schedule.
+* **Current match** *(Overridable)*: Displays the chronologically next scheduled
+  game without results yet, or `(tournament over)` if all games have results.
+  Check **Override** next to the dropdown to manually select a different match
+  or `(not set)`.
+* **Next match** *(Overridable)*: Displays the game immediately following
+  **Current match** in chronological order, or `(no more games)` if none
+  follows. Check **Override** next to the dropdown to manually select a
+  different match or `(not set)`.
 
 ## UI Editor Mode
 

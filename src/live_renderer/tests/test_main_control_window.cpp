@@ -211,7 +211,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.57");
+        MainControlWindow::GetApplicationVersion(), "0.1.58");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -257,9 +257,9 @@ TEST(MainControlWindowTest, CompetitionFetchStartupInTestMode) {
     EXPECT_EQ(competitions[1].GetName(), "Internationals 2026");
     EXPECT_EQ(competitions[1].GetSlug(), "internationals_2026");
 
-    // Initially none selected
+    // Initially none selected ("Social")
     EXPECT_EQ(win.GetSelectedCompetitionIndex(), -1);
-    EXPECT_EQ(win.GetCompetitionDropdownText(), "-- Select Competition --");
+    EXPECT_EQ(win.GetCompetitionDropdownText(), "Social");
     EXPECT_EQ(win.GetSelectedCompetition(), nullptr);
 
     // Select first competition
@@ -269,6 +269,7 @@ TEST(MainControlWindowTest, CompetitionFetchStartupInTestMode) {
     EXPECT_EQ(win.GetSelectedCompetition()->GetName(), "Syracuse Trios 2026");
     EXPECT_EQ(win.GetSelectedCompetitionSlug(), "syracuse_trios_2026");
     EXPECT_EQ(win.GetCompetitionDropdownText(), "Syracuse Trios 2026");
+    EXPECT_TRUE(win.WaitForCompetitionDetails());
 
     // Select second competition by slug
     EXPECT_TRUE(win.SelectCompetitionBySlug("internationals_2026"));
@@ -277,15 +278,16 @@ TEST(MainControlWindowTest, CompetitionFetchStartupInTestMode) {
     EXPECT_EQ(win.GetSelectedCompetition()->GetName(), "Internationals 2026");
     EXPECT_EQ(win.GetSelectedCompetitionSlug(), "internationals_2026");
     EXPECT_EQ(win.GetCompetitionDropdownText(), "Internationals 2026");
+    EXPECT_TRUE(win.WaitForCompetitionDetails());
 
     // Select invalid slug fails and leaves current selection
     EXPECT_FALSE(win.SelectCompetitionBySlug("non_existent_comp"));
     EXPECT_EQ(win.GetSelectedCompetitionIndex(), 1);
 
-    // Deselect with index -1
+    // Deselect with index -1 ("Social")
     win.SelectCompetition(-1);
     EXPECT_EQ(win.GetSelectedCompetitionIndex(), -1);
-    EXPECT_EQ(win.GetCompetitionDropdownText(), "-- Select Competition --");
+    EXPECT_EQ(win.GetCompetitionDropdownText(), "Social");
 }
 
 TEST(MainControlWindowTest, CompetitionSelectionInvokesCallback) {
@@ -377,16 +379,18 @@ TEST(MainControlWindowTest, RenderImGuiWithCompetitionDropdownStates) {
     EXPECT_EQ(win.GetCompetitionDropdownText(), "ERROR");
     EXPECT_EQ(win.GetCompetitionErrorMessage(), "Network timeout connecting to server");
 
-    // Frame 3: Loaded state with competitions
+    // Frame 3: Loaded state with competitions (default is Social)
     std::vector<CompetitionInfo> test_comps = {
         CompetitionInfo("Loveland Nationals 2026", "loveland_nationals_2026"),
         CompetitionInfo("Brisbane League 2026", "brisbane_league_2026")
     };
     win.SetCompetitionsForTesting(test_comps);
+    win.ClickTournament();
+    EXPECT_TRUE(win.IsTournamentDialogOpen());
     ImGui::NewFrame();
     win.RenderImGui();
     ImGui::Render();
-    EXPECT_EQ(win.GetCompetitionDropdownText(), "-- Select Competition --");
+    EXPECT_EQ(win.GetCompetitionDropdownText(), "Social");
 
     // Frame 4: Select competition and render
     win.SelectCompetition(0);
@@ -394,6 +398,8 @@ TEST(MainControlWindowTest, RenderImGuiWithCompetitionDropdownStates) {
     win.RenderImGui();
     ImGui::Render();
     EXPECT_EQ(win.GetCompetitionDropdownText(), "Loveland Nationals 2026");
+    win.CloseTournamentDialog();
+    EXPECT_FALSE(win.IsTournamentDialogOpen());
 
     ImGui::DestroyContext(ctx);
 }
@@ -479,4 +485,138 @@ TEST(MainControlWindowTest, SettingsDialogUpdatesDefaultProfilePictureUrl) {
         global_cfg.default_profile_picture_url, "https://custom.example.com/fallback.png");
 
     std::filesystem::remove("test_settings_pic.yaml");
+}
+
+TEST(MainControlWindowTest, TournamentDialogMatchSelectionAndOverrides) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    auto fetcher = std::make_shared<LFStatsFetcher>(
+        true, "tests/fixtures/lfstats");
+    MainControlWindow win(
+        "test_tourn_dlg.yaml", global_cfg, ui_cfg, store, client, fetcher);
+    ASSERT_TRUE(win.WaitForCompetitionFetch(3000));
+
+    // Default Social state
+    EXPECT_EQ(win.GetCompetitionDropdownText(), "Social");
+    EXPECT_EQ(win.GetCurrentMatchDropdownText(), "(not set)");
+    EXPECT_EQ(win.GetNextMatchDropdownText(), "(not set)");
+    EXPECT_FALSE(win.IsCurrentMatchOverridden());
+    EXPECT_FALSE(win.IsNextMatchOverridden());
+
+    // Open and close dialog
+    win.ClickTournament();
+    EXPECT_TRUE(win.IsTournamentDialogOpen());
+    win.CloseTournamentDialog();
+    EXPECT_FALSE(win.IsTournamentDialogOpen());
+
+    // Select Syracuse fixture (all 5 games in fixture already have scores)
+    ASSERT_TRUE(win.SelectCompetitionBySlug("syracuse_trios_2026"));
+    ASSERT_TRUE(win.WaitForCompetitionDetails(3000));
+    EXPECT_EQ(win.GetCurrentMatchDropdownText(), "(tournament over)");
+    EXPECT_EQ(win.GetNextMatchDropdownText(), "(no more games)");
+    EXPECT_TRUE(store.GetSnapshot().competition_team_1_name.empty());
+    EXPECT_TRUE(store.GetSnapshot().next_scheduled_game_team_1_name.empty());
+
+    // Enable override on Current match -> starts at "(not set)" since
+    // tournament was over, then select game 0 -> Next match automatically
+    // becomes game 1
+    win.SetCurrentMatchOverrideEnabled(true);
+    EXPECT_TRUE(win.IsCurrentMatchOverridden());
+    EXPECT_EQ(win.GetCurrentMatchDropdownText(), "(not set)");
+
+    win.SelectCurrentMatchOverride(0);
+    const auto sorted = win.GetSortedSchedule();
+    ASSERT_GE(sorted.size(), 2u);
+    EXPECT_EQ(
+        win.GetCurrentMatchDropdownText(),
+        MainControlWindow::FormatScheduledGameLabel(sorted[0]));
+    EXPECT_EQ(
+        win.GetNextMatchDropdownText(),
+        MainControlWindow::FormatScheduledGameLabel(sorted[1]));
+    EXPECT_EQ(
+        store.GetSnapshot().competition_team_1_name,
+        sorted[0].GetTeamNames()[0]);
+    EXPECT_EQ(
+        store.GetSnapshot().next_scheduled_game_team_1_name,
+        sorted[1].GetTeamNames()[0]);
+
+    // Override Next match to game 3, then set to "not set" (-1)
+    win.SetNextMatchOverrideEnabled(true);
+    EXPECT_TRUE(win.IsNextMatchOverridden());
+    win.SelectNextMatchOverride(3);
+    EXPECT_EQ(
+        win.GetNextMatchDropdownText(),
+        MainControlWindow::FormatScheduledGameLabel(sorted[3]));
+    EXPECT_EQ(
+        store.GetSnapshot().next_scheduled_game_team_1_name,
+        sorted[3].GetTeamNames()[0]);
+
+    win.SelectNextMatchOverride(-1);
+    EXPECT_EQ(win.GetNextMatchDropdownText(), "(not set)");
+    EXPECT_TRUE(store.GetSnapshot().next_scheduled_game_team_1_name.empty());
+
+    // Disable Next match override -> reverts to game 1 (following game 0)
+    win.SetNextMatchOverrideEnabled(false);
+    EXPECT_FALSE(win.IsNextMatchOverridden());
+    EXPECT_EQ(
+        win.GetNextMatchDropdownText(),
+        MainControlWindow::FormatScheduledGameLabel(sorted[1]));
+
+    // Disable Current match override -> reverts to "(tournament over)"
+    win.SetCurrentMatchOverrideEnabled(false);
+    EXPECT_FALSE(win.IsCurrentMatchOverridden());
+    EXPECT_EQ(win.GetCurrentMatchDropdownText(), "(tournament over)");
+    EXPECT_EQ(win.GetNextMatchDropdownText(), "(no more games)");
+
+    // Switch back to Social -> clears competition and match values
+    win.SelectCompetition(-1);
+    EXPECT_EQ(win.GetCompetitionDropdownText(), "Social");
+    EXPECT_EQ(win.GetCurrentMatchDropdownText(), "(not set)");
+    EXPECT_EQ(win.GetNextMatchDropdownText(), "(not set)");
+    EXPECT_TRUE(store.GetSnapshot().competition_name.empty());
+
+    std::filesystem::remove("test_tourn_dlg.yaml");
+}
+
+TEST(MainControlWindowTest, TournamentDialogRendersAllMatchStatesInImGui) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(600.0f, 500.0f);
+
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    auto fetcher = std::make_shared<LFStatsFetcher>(
+        true, "tests/fixtures/lfstats");
+    MainControlWindow win(
+        "test_tourn_imgui.yaml", global_cfg, ui_cfg, store, client, fetcher);
+    ASSERT_TRUE(win.WaitForCompetitionFetch(3000));
+    ASSERT_TRUE(win.SelectCompetitionBySlug("syracuse_trios_2026"));
+    ASSERT_TRUE(win.WaitForCompetitionDetails(3000));
+
+    win.OpenTournamentDialog();
+    win.SetCurrentMatchOverrideEnabled(true);
+    win.SelectCurrentMatchOverride(1);
+    win.SetNextMatchOverrideEnabled(true);
+    win.SelectNextMatchOverride(2);
+
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+
+    ImGui::DestroyContext(ctx);
+    std::filesystem::remove("test_tourn_imgui.yaml");
 }

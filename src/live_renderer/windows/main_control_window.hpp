@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,8 +30,8 @@ enum class CompetitionLoadingState {
 
 /**
  * @brief Main control window managing connection status, primary control buttons,
- *        competition dropdown, menus (File -> Open configuration / Settings,
- *        Help -> About), and modal dialogs.
+ *        tournament settings dialog, menus (File -> Open configuration /
+ *        Settings, Help -> About), and modal dialogs.
  */
 class MainControlWindow {
 public:
@@ -91,8 +92,27 @@ public:
     // Schedule access & fetch
     void FetchTournamentSchedule(const std::string& tournament_slug);
     std::vector<ScheduledGame> GetSchedule() const;
+    std::vector<ScheduledGame> GetSortedSchedule() const;
     bool HasSchedule() const;
+    bool IsScheduleLoading() const { return schedule_loading_; }
+    std::string GetScheduleErrorMessage() const;
     bool WaitForSchedule(int timeout_ms = 2000);
+
+    // Tournament Settings dialog & match override helpers
+    void ClickTournament();
+    void OpenTournamentDialog();
+    void CloseTournamentDialog();
+    bool IsTournamentDialogOpen() const { return show_tournament_modal_; }
+
+    std::string GetCurrentMatchDropdownText() const;
+    std::string GetNextMatchDropdownText() const;
+    void SetCurrentMatchOverrideEnabled(bool enabled);
+    void SetNextMatchOverrideEnabled(bool enabled);
+    bool IsCurrentMatchOverridden() const;
+    bool IsNextMatchOverridden() const;
+    void SelectCurrentMatchOverride(int sorted_match_index);
+    void SelectNextMatchOverride(int sorted_match_index);
+    static std::string FormatScheduledGameLabel(const ScheduledGame& game);
 
     // Mock/Testing helpers
     void SetCompetitionsForTesting(const std::vector<CompetitionInfo>& competitions);
@@ -147,9 +167,22 @@ public:
 private:
     void RenderMenuBar();
     void RenderStatusSection();
-    void RenderCompetitionSection();
     void RenderMainButtons();
     void RenderModals();
+    void RenderTournamentModal();
+    void RenderTournamentMatchSelector(
+        const char* label,
+        const char* combo_id,
+        const char* override_id,
+        const std::string& preview_text,
+        bool has_tournament,
+        bool is_loading,
+        const std::string& load_error,
+        bool is_overridden,
+        int effective_index,
+        const std::vector<ScheduledGame>& sorted_schedule,
+        const std::function<void(bool)>& on_toggle_override,
+        const std::function<void(int)>& on_select_match);
     static std::string BrowseYamlFileDialog(const char* dialog_title);
 
     std::string GetCompetitionDropdownTextLocked() const;
@@ -190,7 +223,11 @@ private:
 
     mutable std::mutex schedule_mutex_;
     std::vector<ScheduledGame> schedule_;
+    std::string schedule_error_message_;
     std::atomic<bool> schedule_loading_{false};
+
+    bool show_tournament_modal_ = false;
+    bool pending_open_tournament_modal_ = false;
 
     bool show_about_modal_ = false;
     bool pending_open_about_modal_ = false;

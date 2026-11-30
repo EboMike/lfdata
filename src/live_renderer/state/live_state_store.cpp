@@ -466,6 +466,8 @@ void LiveStateStore::SetCompetition(
     std::lock_guard<std::mutex> lock(mutex_);
     competition_name_ = name;
     competition_schedule_ = schedule;
+    current_match_override_.reset();
+    next_match_override_.reset();
     RecomputeCompetitionValuesLocked();
     BumpVersionLocked();
 }
@@ -489,22 +491,52 @@ void LiveStateStore::ClearCompetition() {
     std::lock_guard<std::mutex> lock(mutex_);
     competition_name_.clear();
     competition_schedule_.clear();
+    current_match_override_.reset();
+    next_match_override_.reset();
     RecomputeCompetitionValuesLocked();
     BumpVersionLocked();
 }
 
-void LiveStateStore::RecomputeCompetitionValuesLocked() {
-    state_.competition_name = competition_name_;
-    state_.competition_schedule = competition_schedule_;
+void LiveStateStore::SetCurrentMatchOverride(std::optional<int> match_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    current_match_override_ = match_index;
+    RecomputeCompetitionValuesLocked();
+    BumpVersionLocked();
+}
 
-    if (competition_schedule_.empty()) {
-        state_.competition_team_1_name.clear();
-        state_.competition_team_2_name.clear();
-        state_.next_scheduled_game_team_1_name.clear();
-        state_.next_scheduled_game_team_2_name.clear();
-        return;
-    }
+void LiveStateStore::SetNextMatchOverride(std::optional<int> match_index) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    next_match_override_ = match_index;
+    RecomputeCompetitionValuesLocked();
+    BumpVersionLocked();
+}
 
+std::optional<int> LiveStateStore::GetCurrentMatchOverride() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return current_match_override_;
+}
+
+std::optional<int> LiveStateStore::GetNextMatchOverride() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return next_match_override_;
+}
+
+int LiveStateStore::GetEffectiveCurrentMatchIndex() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return effective_current_match_index_;
+}
+
+int LiveStateStore::GetEffectiveNextMatchIndex() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return effective_next_match_index_;
+}
+
+std::vector<ScheduledGame> LiveStateStore::GetSortedSchedule() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return GetSortedScheduleLocked();
+}
+
+std::vector<ScheduledGame> LiveStateStore::GetSortedScheduleLocked() const {
     auto sorted_schedule = competition_schedule_;
     std::stable_sort(
         sorted_schedule.begin(),
@@ -514,37 +546,77 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             int64_t b_time = b.GetScheduledStartTimeMs().value_or(0);
             return a_time < b_time;
         });
+    return sorted_schedule;
+}
 
-    size_t current_idx = static_cast<size_t>(-1);
-    for (size_t i = 0; i < sorted_schedule.size(); ++i) {
+void LiveStateStore::RecomputeCompetitionValuesLocked() {
+    state_.competition_name = competition_name_;
+    state_.competition_schedule = competition_schedule_;
+
+    if (competition_schedule_.empty()) {
+        effective_current_match_index_ = -1;
+        effective_next_match_index_ = -1;
+        state_.competition_team_1_name.clear();
+        state_.competition_team_2_name.clear();
+        state_.next_scheduled_game_team_1_name.clear();
+        state_.next_scheduled_game_team_2_name.clear();
+        return;
+    }
+
+    auto sorted_schedule = GetSortedScheduleLocked();
+    const int total_games = static_cast<int>(sorted_schedule.size());
+
+    int auto_current_idx = -1;
+    for (int i = 0; i < total_games; ++i) {
         if (!sorted_schedule[i].IsComplete()) {
-            current_idx = i;
+            auto_current_idx = i;
             break;
         }
     }
 
-    if (current_idx != static_cast<size_t>(-1)) {
-        const auto& current_game = sorted_schedule[current_idx];
+    if (current_match_override_.has_value()) {
+        const int idx = *current_match_override_;
+        effective_current_match_index_ =
+            (idx >= 0 && idx < total_games) ? idx : -1;
+    } else {
+        effective_current_match_index_ = auto_current_idx;
+    }
+
+    if (effective_current_match_index_ >= 0) {
+        const auto& current_game =
+            sorted_schedule[effective_current_match_index_];
         const auto& cur_teams = current_game.GetTeamNames();
         state_.competition_team_1_name =
             cur_teams.size() > 0 ? cur_teams[0] : "";
         state_.competition_team_2_name =
             cur_teams.size() > 1 ? cur_teams[1] : "";
-
-        if (current_idx + 1 < sorted_schedule.size()) {
-            const auto& next_game = sorted_schedule[current_idx + 1];
-            const auto& next_teams = next_game.GetTeamNames();
-            state_.next_scheduled_game_team_1_name =
-                next_teams.size() > 0 ? next_teams[0] : "";
-            state_.next_scheduled_game_team_2_name =
-                next_teams.size() > 1 ? next_teams[1] : "";
-        } else {
-            state_.next_scheduled_game_team_1_name.clear();
-            state_.next_scheduled_game_team_2_name.clear();
-        }
     } else {
         state_.competition_team_1_name.clear();
         state_.competition_team_2_name.clear();
+    }
+
+    int auto_next_idx = -1;
+    if (effective_current_match_index_ >= 0 &&
+        effective_current_match_index_ + 1 < total_games) {
+        auto_next_idx = effective_current_match_index_ + 1;
+    }
+
+    if (next_match_override_.has_value()) {
+        const int idx = *next_match_override_;
+        effective_next_match_index_ =
+            (idx >= 0 && idx < total_games) ? idx : -1;
+    } else {
+        effective_next_match_index_ = auto_next_idx;
+    }
+
+    if (effective_next_match_index_ >= 0) {
+        const auto& next_game = sorted_schedule[effective_next_match_index_];
+        const auto& next_teams = next_game.GetTeamNames();
+        state_.next_scheduled_game_team_1_name =
+            next_teams.size() > 0 ? next_teams[0] : "";
+        state_.next_scheduled_game_team_2_name =
+            next_teams.size() > 1 ? next_teams[1] : "";
+    } else {
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
     }

@@ -429,6 +429,66 @@ TEST(CompetitionTest, LiveStateStoreComputesCurrentAndNextGamePlaceholders) {
     EXPECT_TRUE(s_cleared.competition_team_1_name.empty());
 }
 
+TEST(CompetitionTest, LiveStateStoreCurrentAndNextMatchOverrides) {
+    LiveStateStore store;
+
+    ScheduledGame g1(
+        "R1 M1 G1", {"Alpha", "Bravo"}, {}, 1000LL, 2000LL,
+        1, 1, 1, "G", std::vector<int>{15000, 12000});
+    ScheduledGame g2(
+        "R1 M1 G2", {"Charlie", "Delta"}, {}, 3000LL, 4000LL,
+        1, 1, 2, "G", std::nullopt);
+    ScheduledGame g3(
+        "R1 M2 G1", {"Echo", "Foxtrot"}, {}, 5000LL, 6000LL,
+        1, 2, 1, "G", std::nullopt);
+
+    store.SetCompetition("Cup 2026", {g3, g1, g2});
+    EXPECT_EQ(store.GetEffectiveCurrentMatchIndex(), 1);
+    EXPECT_EQ(store.GetEffectiveNextMatchIndex(), 2);
+
+    // Override current match to index 0 (Alpha vs Bravo); next automatically
+    // follows to index 1 (Charlie vs Delta)
+    store.SetCurrentMatchOverride(0);
+    EXPECT_EQ(store.GetEffectiveCurrentMatchIndex(), 0);
+    EXPECT_EQ(store.GetEffectiveNextMatchIndex(), 1);
+    auto s1 = store.GetSnapshot();
+    EXPECT_EQ(s1.competition_team_1_name, "Alpha");
+    EXPECT_EQ(s1.competition_team_2_name, "Bravo");
+    EXPECT_EQ(s1.next_scheduled_game_team_1_name, "Charlie");
+    EXPECT_EQ(s1.next_scheduled_game_team_2_name, "Delta");
+
+    // Override current match to last game (index 2); next has no more games
+    store.SetCurrentMatchOverride(2);
+    EXPECT_EQ(store.GetEffectiveCurrentMatchIndex(), 2);
+    EXPECT_EQ(store.GetEffectiveNextMatchIndex(), -1);
+    auto s2 = store.GetSnapshot();
+    EXPECT_EQ(s2.competition_team_1_name, "Echo");
+    EXPECT_TRUE(s2.next_scheduled_game_team_1_name.empty());
+
+    // Override next match independently
+    store.SetNextMatchOverride(0);
+    EXPECT_EQ(store.GetEffectiveNextMatchIndex(), 0);
+    auto s3 = store.GetSnapshot();
+    EXPECT_EQ(s3.next_scheduled_game_team_1_name, "Alpha");
+    EXPECT_EQ(s3.next_scheduled_game_team_2_name, "Bravo");
+
+    // Overrides survive ResetSession
+    store.ResetSession();
+    EXPECT_EQ(store.GetEffectiveCurrentMatchIndex(), 2);
+    EXPECT_EQ(store.GetEffectiveNextMatchIndex(), 0);
+
+    // Override current match to "not set" (-1)
+    store.SetCurrentMatchOverride(-1);
+    EXPECT_EQ(store.GetEffectiveCurrentMatchIndex(), -1);
+    EXPECT_TRUE(store.GetSnapshot().competition_team_1_name.empty());
+
+    // Clear overrides restores automatic behavior
+    store.SetCurrentMatchOverride(std::nullopt);
+    store.SetNextMatchOverride(std::nullopt);
+    EXPECT_EQ(store.GetEffectiveCurrentMatchIndex(), 1);
+    EXPECT_EQ(store.GetEffectiveNextMatchIndex(), 2);
+}
+
 }  // namespace
 }  // namespace live_renderer
 

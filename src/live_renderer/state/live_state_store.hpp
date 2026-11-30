@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -104,9 +105,18 @@ public:
     void SetCompetitionSchedule(const std::vector<ScheduledGame>& schedule);
     void ClearCompetition();
 
+    void SetCurrentMatchOverride(std::optional<int> match_index);
+    void SetNextMatchOverride(std::optional<int> match_index);
+    std::optional<int> GetCurrentMatchOverride() const;
+    std::optional<int> GetNextMatchOverride() const;
+    int GetEffectiveCurrentMatchIndex() const;
+    int GetEffectiveNextMatchIndex() const;
+    std::vector<ScheduledGame> GetSortedSchedule() const;
+
 private:
     void BumpVersionLocked();
     void RecomputeCompetitionValuesLocked();
+    std::vector<ScheduledGame> GetSortedScheduleLocked() const;
     const PlayerDetailsUpdate* FindPlayerDetailsLocked(
         const std::string& entity_id, const std::string& name) const;
 
@@ -115,6 +125,10 @@ private:
     std::string default_profile_picture_url_;
     std::string competition_name_;
     std::vector<ScheduledGame> competition_schedule_;
+    std::optional<int> current_match_override_;
+    std::optional<int> next_match_override_;
+    int effective_current_match_index_{-1};
+    int effective_next_match_index_{-1};
     std::unordered_map<std::string, PlayerDetailsUpdate>
         competition_player_details_;
     std::unordered_map<std::string, PlayerDetailsUpdate>

@@ -143,7 +143,7 @@ std::string MainControlWindow::GetCompetitionDropdownTextLocked() const {
                 selected_competition_index_ < static_cast<int>(competitions_.size())) {
                 return competitions_[selected_competition_index_].GetName();
             }
-            return competitions_.empty() ? "-- No Competitions --" : "-- Select Competition --";
+            return "Social";
     }
 }
 
@@ -196,11 +196,22 @@ void MainControlWindow::SelectCompetition(int index) {
             notify = true;
         } else if (index < 0) {
             selected_competition_index_ = -1;
+            {
+                std::lock_guard<std::mutex> sched_lock(schedule_mutex_);
+                schedule_.clear();
+                schedule_error_message_.clear();
+            }
+            schedule_loading_ = false;
             state_store_.ClearCompetition();
         }
     }
     if (notify) {
-        state_store_.SetCompetitionName(comp_to_notify.GetName());
+        {
+            std::lock_guard<std::mutex> sched_lock(schedule_mutex_);
+            schedule_.clear();
+            schedule_error_message_.clear();
+        }
+        state_store_.SetCompetition(comp_to_notify.GetName(), {});
         LoadCompetitionDetails(comp_to_notify.GetSlug());
         if (callbacks_.on_competition_selected) {
             callbacks_.on_competition_selected(comp_to_notify);
@@ -223,7 +234,12 @@ bool MainControlWindow::SelectCompetitionBySlug(const std::string& slug) {
         }
     }
     if (notify) {
-        state_store_.SetCompetitionName(comp_to_notify.GetName());
+        {
+            std::lock_guard<std::mutex> sched_lock(schedule_mutex_);
+            schedule_.clear();
+            schedule_error_message_.clear();
+        }
+        state_store_.SetCompetition(comp_to_notify.GetName(), {});
         LoadCompetitionDetails(comp_to_notify.GetSlug());
         if (callbacks_.on_competition_selected) {
             callbacks_.on_competition_selected(comp_to_notify);
@@ -264,6 +280,10 @@ void MainControlWindow::LoadCompetitionDetails(const std::string& slug) {
 void MainControlWindow::FetchTournamentSchedule(
     const std::string& tournament_slug) {
     if (tournament_slug.empty() || !stats_fetcher_) return;
+    {
+        std::lock_guard<std::mutex> lock(schedule_mutex_);
+        schedule_error_message_.clear();
+    }
     schedule_loading_ = true;
     auto alive = is_alive_;
     stats_fetcher_->FetchTournamentScheduleAsync(
@@ -275,12 +295,16 @@ void MainControlWindow::FetchTournamentSchedule(
                 std::lock_guard<std::mutex> lock(schedule_mutex_);
                 if (error.empty()) {
                     schedule_ = games;
+                    schedule_error_message_.clear();
                 } else {
                     schedule_.clear();
+                    schedule_error_message_ = error;
                 }
             }
             if (error.empty()) {
                 state_store_.SetCompetitionSchedule(games);
+            } else {
+                state_store_.SetCompetitionSchedule({});
             }
             schedule_loading_ = false;
             if (error.empty() && callbacks_.on_schedule_loaded) {
@@ -294,9 +318,18 @@ std::vector<ScheduledGame> MainControlWindow::GetSchedule() const {
     return schedule_;
 }
 
+std::vector<ScheduledGame> MainControlWindow::GetSortedSchedule() const {
+    return state_store_.GetSortedSchedule();
+}
+
 bool MainControlWindow::HasSchedule() const {
     std::lock_guard<std::mutex> lock(schedule_mutex_);
     return !schedule_.empty();
+}
+
+std::string MainControlWindow::GetScheduleErrorMessage() const {
+    std::lock_guard<std::mutex> lock(schedule_mutex_);
+    return schedule_error_message_;
 }
 
 bool MainControlWindow::WaitForSchedule(int timeout_ms) {
@@ -566,6 +599,127 @@ void MainControlWindow::CloseAboutDialog() {
     pending_open_about_modal_ = false;
 }
 
+void MainControlWindow::ClickTournament() {
+    OpenTournamentDialog();
+}
+
+void MainControlWindow::OpenTournamentDialog() {
+    show_tournament_modal_ = true;
+    pending_open_tournament_modal_ = true;
+}
+
+void MainControlWindow::CloseTournamentDialog() {
+    show_tournament_modal_ = false;
+    pending_open_tournament_modal_ = false;
+}
+
+std::string MainControlWindow::FormatScheduledGameLabel(
+    const ScheduledGame& game) {
+    const auto& teams = game.GetTeamNames();
+    std::string teams_str;
+    for (size_t i = 0; i < teams.size(); ++i) {
+        if (i > 0) {
+            teams_str += " vs ";
+        }
+        teams_str += teams[i];
+    }
+    const std::string& name = game.GetGameName();
+    if (!name.empty() && !teams_str.empty()) {
+        return name + ": " + teams_str;
+    }
+    if (!name.empty()) {
+        return name;
+    }
+    if (!teams_str.empty()) {
+        return teams_str;
+    }
+    return "(unnamed game)";
+}
+
+std::string MainControlWindow::GetCurrentMatchDropdownText() const {
+    if (GetSelectedCompetitionIndex() < 0) {
+        return "(not set)";
+    }
+    if (schedule_loading_) {
+        return "Loading...";
+    }
+    {
+        std::lock_guard<std::mutex> lock(schedule_mutex_);
+        if (!schedule_error_message_.empty()) {
+            return "ERROR";
+        }
+    }
+    const auto sorted_schedule = state_store_.GetSortedSchedule();
+    const int idx = state_store_.GetEffectiveCurrentMatchIndex();
+    if (idx >= 0 && idx < static_cast<int>(sorted_schedule.size())) {
+        return FormatScheduledGameLabel(sorted_schedule[idx]);
+    }
+    return state_store_.GetCurrentMatchOverride().has_value()
+        ? "(not set)"
+        : "(tournament over)";
+}
+
+std::string MainControlWindow::GetNextMatchDropdownText() const {
+    if (GetSelectedCompetitionIndex() < 0) {
+        return "(not set)";
+    }
+    if (schedule_loading_) {
+        return "Loading...";
+    }
+    {
+        std::lock_guard<std::mutex> lock(schedule_mutex_);
+        if (!schedule_error_message_.empty()) {
+            return "ERROR";
+        }
+    }
+    const auto sorted_schedule = state_store_.GetSortedSchedule();
+    const int idx = state_store_.GetEffectiveNextMatchIndex();
+    if (idx >= 0 && idx < static_cast<int>(sorted_schedule.size())) {
+        return FormatScheduledGameLabel(sorted_schedule[idx]);
+    }
+    return state_store_.GetNextMatchOverride().has_value()
+        ? "(not set)"
+        : "(no more games)";
+}
+
+void MainControlWindow::SetCurrentMatchOverrideEnabled(bool enabled) {
+    if (enabled) {
+        if (!state_store_.GetCurrentMatchOverride().has_value()) {
+            state_store_.SetCurrentMatchOverride(
+                state_store_.GetEffectiveCurrentMatchIndex());
+        }
+    } else {
+        state_store_.SetCurrentMatchOverride(std::nullopt);
+    }
+}
+
+void MainControlWindow::SetNextMatchOverrideEnabled(bool enabled) {
+    if (enabled) {
+        if (!state_store_.GetNextMatchOverride().has_value()) {
+            state_store_.SetNextMatchOverride(
+                state_store_.GetEffectiveNextMatchIndex());
+        }
+    } else {
+        state_store_.SetNextMatchOverride(std::nullopt);
+    }
+}
+
+bool MainControlWindow::IsCurrentMatchOverridden() const {
+    return state_store_.GetCurrentMatchOverride().has_value();
+}
+
+bool MainControlWindow::IsNextMatchOverridden() const {
+    return state_store_.GetNextMatchOverride().has_value();
+}
+
+void MainControlWindow::SelectCurrentMatchOverride(int sorted_match_index) {
+    state_store_.SetCurrentMatchOverride(sorted_match_index);
+}
+
+void MainControlWindow::SelectNextMatchOverride(int sorted_match_index) {
+    state_store_.SetNextMatchOverride(sorted_match_index);
+}
+
 std::string MainControlWindow::BrowseYamlFileDialog(const char* dialog_title) {
     static const char kFilter[] =
         "YAML Configuration (*.yaml;*.yml)\0"
@@ -590,10 +744,6 @@ void MainControlWindow::RenderImGui() {
     if (ImGui::Begin("LF Live Renderer Control", nullptr, kWindowFlags)) {
         ImGui::Spacing();
         RenderStatusSection();
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        RenderCompetitionSection();
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
@@ -646,62 +796,6 @@ void MainControlWindow::RenderStatusSection() {
     ImGui::TextColored(ImVec4(color[0], color[1], color[2], color[3]), "%s", status_text.c_str());
 }
 
-void MainControlWindow::RenderCompetitionSection() {
-    CompetitionInfo selected_to_notify;
-    bool notify = false;
-
-    {
-        std::lock_guard<std::mutex> lock(competitions_mutex_);
-
-        ImGui::TextUnformatted("Competition:");
-
-        const std::string preview = GetCompetitionDropdownTextLocked();
-        const bool is_disabled =
-            (competition_state_ != CompetitionLoadingState::kLoaded) ||
-            competitions_.empty();
-
-        if (is_disabled) {
-            ImGui::BeginDisabled(true);
-        }
-
-        ImGui::SetNextItemWidth(-1.0f);
-        if (ImGui::BeginCombo("##CompetitionDropdown", preview.c_str())) {
-            for (size_t i = 0; i < competitions_.size(); ++i) {
-                const bool is_selected =
-                    (selected_competition_index_ == static_cast<int>(i));
-                if (ImGui::Selectable(competitions_[i].GetName().c_str(), is_selected)) {
-                    selected_competition_index_ = static_cast<int>(i);
-                    selected_to_notify = competitions_[i];
-                    notify = true;
-                }
-                if (is_selected) {
-                    ImGui::SetItemDefaultFocus();
-                }
-            }
-            ImGui::EndCombo();
-        }
-
-        if (is_disabled) {
-            ImGui::EndDisabled();
-        }
-
-        if (competition_state_ == CompetitionLoadingState::kError &&
-            !competition_error_message_.empty()) {
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip("%s", competition_error_message_.c_str());
-            }
-        }
-    }
-
-    if (notify) {
-        state_store_.SetCompetitionName(selected_to_notify.GetName());
-        LoadCompetitionDetails(selected_to_notify.GetSlug());
-        if (callbacks_.on_competition_selected) {
-            callbacks_.on_competition_selected(selected_to_notify);
-        }
-    }
-}
-
 void MainControlWindow::ClickFeeds() {
     if (callbacks_.on_open_feeds) {
         callbacks_.on_open_feeds();
@@ -720,6 +814,11 @@ void MainControlWindow::RenderMainButtons() {
 
     if (ImGui::Button("Reconnect", button_size)) {
         ClickReconnect();
+    }
+    ImGui::Spacing();
+
+    if (ImGui::Button("Tournament", button_size)) {
+        ClickTournament();
     }
     ImGui::Spacing();
 
@@ -930,6 +1029,196 @@ void MainControlWindow::RenderModals() {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
+    }
+
+    RenderTournamentModal();
+}
+
+void MainControlWindow::RenderTournamentMatchSelector(
+    const char* label,
+    const char* combo_id,
+    const char* override_id,
+    const std::string& preview_text,
+    bool has_tournament,
+    bool is_loading,
+    const std::string& load_error,
+    bool is_overridden,
+    int effective_index,
+    const std::vector<ScheduledGame>& sorted_schedule,
+    const std::function<void(bool)>& on_toggle_override,
+    const std::function<void(int)>& on_select_match) {
+    ImGui::TextUnformatted(label);
+
+    const bool schedule_ready =
+        has_tournament && !is_loading && load_error.empty();
+    const bool combo_disabled = !schedule_ready || !is_overridden;
+
+    if (combo_disabled) {
+        ImGui::BeginDisabled(true);
+    }
+
+    ImGui::SetNextItemWidth(340.0f);
+    if (ImGui::BeginCombo(combo_id, preview_text.c_str())) {
+        if (ImGui::Selectable("(not set)", effective_index < 0)) {
+            on_select_match(-1);
+        }
+        if (effective_index < 0) {
+            ImGui::SetItemDefaultFocus();
+        }
+        for (int i = 0; i < static_cast<int>(sorted_schedule.size()); ++i) {
+            const bool is_selected = (effective_index == i);
+            const std::string item_label =
+                FormatScheduledGameLabel(sorted_schedule[i]);
+            ImGui::PushID(i);
+            if (ImGui::Selectable(item_label.c_str(), is_selected)) {
+                on_select_match(i);
+            }
+            if (is_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+
+    if (combo_disabled) {
+        ImGui::EndDisabled();
+    }
+
+    if (!load_error.empty() &&
+        ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+        ImGui::SetTooltip("%s", load_error.c_str());
+    }
+
+    ImGui::SameLine();
+    if (!schedule_ready) {
+        ImGui::BeginDisabled(true);
+    }
+    bool override_checked = is_overridden;
+    if (ImGui::Checkbox(override_id, &override_checked)) {
+        on_toggle_override(override_checked);
+    }
+    if (!schedule_ready) {
+        ImGui::EndDisabled();
+    }
+}
+
+void MainControlWindow::RenderTournamentModal() {
+    if (pending_open_tournament_modal_) {
+        ImGui::OpenPopup("Tournament Settings");
+        pending_open_tournament_modal_ = false;
+    }
+
+    bool modal_open = show_tournament_modal_;
+    if (ImGui::BeginPopupModal(
+            "Tournament Settings",
+            &modal_open,
+            ImGuiWindowFlags_AlwaysAutoResize)) {
+        // 1. Tournament dropdown
+        ImGui::TextUnformatted("Tournament:");
+        int selected_to_apply = -2;  // -2 = unchanged, -1 = Social, >=0 = index
+        {
+            std::lock_guard<std::mutex> lock(competitions_mutex_);
+            const std::string preview = GetCompetitionDropdownTextLocked();
+            const bool is_disabled =
+                (competition_state_ != CompetitionLoadingState::kLoaded);
+
+            if (is_disabled) {
+                ImGui::BeginDisabled(true);
+            }
+
+            ImGui::SetNextItemWidth(340.0f);
+            if (ImGui::BeginCombo("##TournamentDropdown", preview.c_str())) {
+                const bool is_social = (selected_competition_index_ < 0);
+                if (ImGui::Selectable("Social", is_social)) {
+                    selected_to_apply = -1;
+                }
+                if (is_social) {
+                    ImGui::SetItemDefaultFocus();
+                }
+
+                for (size_t i = 0; i < competitions_.size(); ++i) {
+                    const bool is_selected =
+                        (selected_competition_index_ == static_cast<int>(i));
+                    ImGui::PushID(static_cast<int>(i));
+                    if (ImGui::Selectable(
+                            competitions_[i].GetName().c_str(), is_selected)) {
+                        selected_to_apply = static_cast<int>(i);
+                    }
+                    if (is_selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+
+            if (is_disabled) {
+                ImGui::EndDisabled();
+            }
+
+            if (competition_state_ == CompetitionLoadingState::kError &&
+                !competition_error_message_.empty() &&
+                ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("%s", competition_error_message_.c_str());
+            }
+        }
+
+        if (selected_to_apply != -2) {
+            SelectCompetition(selected_to_apply);
+        }
+
+        ImGui::Spacing();
+
+        const bool has_tournament = (GetSelectedCompetitionIndex() >= 0);
+        const bool is_sched_loading = schedule_loading_;
+        const std::string sched_error = GetScheduleErrorMessage();
+        const auto sorted_schedule = state_store_.GetSortedSchedule();
+
+        // 2. Current match (Overridable)
+        RenderTournamentMatchSelector(
+            "Current match:",
+            "##CurrentMatchDropdown",
+            "Override##CurrentMatchOverride",
+            GetCurrentMatchDropdownText(),
+            has_tournament,
+            is_sched_loading,
+            sched_error,
+            IsCurrentMatchOverridden(),
+            state_store_.GetEffectiveCurrentMatchIndex(),
+            sorted_schedule,
+            [this](bool enabled) { SetCurrentMatchOverrideEnabled(enabled); },
+            [this](int idx) { SelectCurrentMatchOverride(idx); });
+
+        ImGui::Spacing();
+
+        // 3. Next match (Overridable)
+        RenderTournamentMatchSelector(
+            "Next match:",
+            "##NextMatchDropdown",
+            "Override##NextMatchOverride",
+            GetNextMatchDropdownText(),
+            has_tournament,
+            is_sched_loading,
+            sched_error,
+            IsNextMatchOverridden(),
+            state_store_.GetEffectiveNextMatchIndex(),
+            sorted_schedule,
+            [this](bool enabled) { SetNextMatchOverrideEnabled(enabled); },
+            [this](int idx) { SelectNextMatchOverride(idx); });
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f))) {
+            CloseTournamentDialog();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!modal_open && show_tournament_modal_) {
+        CloseTournamentDialog();
     }
 }
 
