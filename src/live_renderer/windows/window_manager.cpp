@@ -128,11 +128,24 @@ void WindowManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
 }
 
 void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
+    auto draw_black_fallback = [&]() {
+        RenderGeometry::DrawSolidQuad(
+            cmd.pixel_rect,
+            {0.0f, 0.0f, 0.0f, cmd.opacity},
+            cmd.corner_radius);
+    };
+
+    if (cmd.texture_asset.empty()) {
+        draw_black_fallback();
+        return;
+    }
+
     const auto cfg_it = std::find_if(
         feeds_.begin(),
         feeds_.end(),
         [&](const FeedConfig& f) { return f.name == cmd.texture_asset; });
     if (cfg_it == feeds_.end() || cfg_it->url.empty()) {
+        draw_black_fallback();
         return;
     }
 
@@ -189,7 +202,9 @@ void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
-    if (slot.texture_id == 0 || slot.width <= 0 || slot.height <= 0) {
+    if (slot.reader->GetState() != FeedConnectionState::kConnected ||
+        slot.texture_id == 0 || slot.width <= 0 || slot.height <= 0) {
+        draw_black_fallback();
         return;
     }
 

@@ -1642,6 +1642,40 @@ TEST(VisualizationWindowTest, ElementBorderEmitsCommandBetweenPaddingAndMargin) 
     EXPECT_FLOAT_EQ(border_cmd->color_rgba[3], 1.0f);
 }
 
+TEST(VisualizationWindowTest, FeedWithoutSelectionStillEmitsCommandAndClipsToBorder) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1600, 1000};
+
+    ElementConfig feed_el;
+    feed_el.type = "feed";
+    feed_el.feed_name = "";
+    feed_el.rect = {0.1f, 0.1f, 0.4f, 0.4f};
+    feed_el.background.enabled = true;
+    feed_el.background.color = "#224466";
+    feed_el.background.corner_radius = 0.0f;
+    feed_el.border.thickness = 0.01f;
+    feed_el.border.roundness = 0.03f;
+    wcfg.elements.push_back(feed_el);
+
+    GameStateSnapshot state;
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    ASSERT_EQ(batch.commands.size(), 3u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::SolidQuad);
+    EXPECT_FLOAT_EQ(batch.commands[0].corner_radius, 30.0f);
+
+    EXPECT_EQ(batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_TRUE(batch.commands[1].is_feed);
+    EXPECT_TRUE(batch.commands[1].texture_asset.empty());
+    EXPECT_FLOAT_EQ(batch.commands[1].corner_radius, 30.0f);
+
+    EXPECT_EQ(batch.commands[2].type, RenderCommand::Type::Border);
+    EXPECT_FLOAT_EQ(batch.commands[2].corner_radius, 30.0f);
+}
+
 
 
 

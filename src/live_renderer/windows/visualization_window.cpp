@@ -285,8 +285,14 @@ void VisualizationWindow::GenerateElementCommands(
     const auto content_px_rect = RelativeToPixelRect(resolved_el.rect);
     const auto pad_px_rect = ComputePaddingPixelRect(
         resolved_el, content_px_rect);
+    const float win_h = static_cast<float>(GetHeight());
+    const float ref_h = (template_extents_[0] > 0.0f &&
+                         template_extents_[1] > 0.0f)
+        ? (template_extents_[1] * win_h)
+        : win_h;
+    const size_t cmd_start_idx = batch.commands.size();
     const float font_size_px = RichTextLayout::ComputePixelFontSize(
-        resolved_el.font_size, static_cast<float>(GetHeight()));
+        resolved_el.font_size, win_h);
 
     if (resolved_el.type != "team_scorecard" &&
         resolved_el.type != "game_scorecard" &&
@@ -358,16 +364,14 @@ void VisualizationWindow::GenerateElementCommands(
             batch.commands.push_back(cmd);
         }
     } else if (resolved_el.type == "feed") {
-        if (!resolved_el.feed_name.empty()) {
-            RenderCommand cmd;
-            cmd.type = RenderCommand::Type::TexturedQuad;
-            cmd.pixel_rect = content_px_rect;
-            cmd.texture_asset = resolved_el.feed_name;
-            cmd.opacity = resolved_el.opacity;
-            cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
-            cmd.is_feed = true;
-            batch.commands.push_back(cmd);
-        }
+        RenderCommand cmd;
+        cmd.type = RenderCommand::Type::TexturedQuad;
+        cmd.pixel_rect = content_px_rect;
+        cmd.texture_asset = resolved_el.feed_name;
+        cmd.opacity = resolved_el.opacity;
+        cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+        cmd.is_feed = true;
+        batch.commands.push_back(cmd);
     } else if (resolved_el.type == "team_scorecard") {
         int team_id = resolved_el.team_index;
         if (team_id <= 0) {
@@ -510,6 +514,47 @@ void VisualizationWindow::GenerateElementCommands(
             content_px_rect,
             static_cast<float>(GetHeight()),
             batch);
+    }
+
+    if (resolved_el.border.IsEnabled()) {
+        const float border_radius_px =
+            std::max(0.0f, resolved_el.border.roundness * ref_h);
+        const float px_l = pad_px_rect[0];
+        const float px_t = pad_px_rect[1];
+        const float px_r = pad_px_rect[0] + pad_px_rect[2];
+        const float px_b = pad_px_rect[1] + pad_px_rect[3];
+        for (size_t i = cmd_start_idx; i < batch.commands.size(); ++i) {
+            auto& cmd = batch.commands[i];
+            if (cmd.type != RenderCommand::Type::SolidQuad &&
+                cmd.type != RenderCommand::Type::TexturedQuad) {
+                continue;
+            }
+            const float cl = std::max(px_l, cmd.pixel_rect[0]);
+            const float ct = std::max(px_t, cmd.pixel_rect[1]);
+            const float cr =
+                std::min(px_r, cmd.pixel_rect[0] + cmd.pixel_rect[2]);
+            const float cb =
+                std::min(px_b, cmd.pixel_rect[1] + cmd.pixel_rect[3]);
+            cmd.pixel_rect = {
+                cl,
+                ct,
+                std::max(0.0f, cr - cl),
+                std::max(0.0f, cb - ct)
+            };
+            if (border_radius_px > 0.0f) {
+                const float min_inset = std::max(
+                    0.0f,
+                    std::min({
+                        cmd.pixel_rect[0] - px_l,
+                        px_r - (cmd.pixel_rect[0] + cmd.pixel_rect[2]),
+                        cmd.pixel_rect[1] - px_t,
+                        px_b - (cmd.pixel_rect[1] + cmd.pixel_rect[3])
+                    }));
+                cmd.corner_radius = std::max(
+                    cmd.corner_radius,
+                    std::max(0.0f, border_radius_px - min_inset));
+            }
+        }
     }
 
     GenerateBorderCommands(resolved_el.border, pad_px_rect, batch);
