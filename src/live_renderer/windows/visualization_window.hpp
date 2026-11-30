@@ -156,6 +156,11 @@ private:
         const GameStateSnapshot& state,
         RenderBatch& batch) const;
 
+    void GenerateBorderCommands(
+        const BorderConfig& border,
+        const std::array<float, 4>& pixel_rect,
+        RenderBatch& batch) const;
+
     const TemplateConfig* FindTemplate(int template_id) const;
     ElementConfig ResolveElementFont(const ElementConfig& element) const;
     float ComputeTeamScorecardHeightPx(

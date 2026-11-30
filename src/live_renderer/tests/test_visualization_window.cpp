@@ -1591,6 +1591,57 @@ TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
     EXPECT_FLOAT_EQ(cmd.opacity, 0.9f);
 }
 
+TEST(VisualizationWindowTest, ElementBorderEmitsCommandBetweenPaddingAndMargin) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    // unit_w = 1000 * 16 / 9, ref_h = 1000
+    wcfg.rect = {0, 0, 1600, 1000};
+
+    ElementConfig el;
+    el.type = "user_text";
+    el.text = "Test";
+    el.rect = {0.1f, 0.2f, 0.3f, 0.2f};
+    el.padding = {0.01f, 0.02f, 0.03f, 0.04f};
+    el.margin = {0.05f, 0.05f, 0.05f, 0.05f};
+    el.border.color = "#ff0000";
+    el.border.thickness = 0.01f;
+    el.border.hardness = 0.35f;
+    el.border.roundness = 0.02f;
+    wcfg.elements.push_back(el);
+
+    GameStateSnapshot state;
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    const RenderCommand* border_cmd = nullptr;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::Border) {
+            border_cmd = &cmd;
+            break;
+        }
+    }
+    ASSERT_NE(border_cmd, nullptr);
+
+    const float unit_w = 1000.0f * 16.0f / 9.0f;
+    const float expected_x = 0.1f * unit_w - 0.01f * unit_w;
+    const float expected_y = 0.2f * 1000.0f - 0.03f * 1000.0f;
+    const float expected_w = 0.3f * unit_w + (0.01f + 0.02f) * unit_w;
+    const float expected_h = 0.2f * 1000.0f + (0.03f + 0.04f) * 1000.0f;
+
+    EXPECT_NEAR(border_cmd->pixel_rect[0], expected_x, 0.1f);
+    EXPECT_NEAR(border_cmd->pixel_rect[1], expected_y, 0.1f);
+    EXPECT_NEAR(border_cmd->pixel_rect[2], expected_w, 0.1f);
+    EXPECT_NEAR(border_cmd->pixel_rect[3], expected_h, 0.1f);
+    EXPECT_FLOAT_EQ(border_cmd->border_thickness_px, 10.0f);
+    EXPECT_FLOAT_EQ(border_cmd->border_hardness, 0.35f);
+    EXPECT_FLOAT_EQ(border_cmd->corner_radius, 20.0f);
+    EXPECT_FLOAT_EQ(border_cmd->color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(border_cmd->color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(border_cmd->color_rgba[2], 0.0f);
+    EXPECT_FLOAT_EQ(border_cmd->color_rgba[3], 1.0f);
+}
+
 
 
 

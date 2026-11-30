@@ -217,6 +217,22 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     }
     ParseInsetsNode(node["padding"], el.padding);
     ParseInsetsNode(node["margin"], el.margin);
+    if (node["border"] && node["border"].IsMap()) {
+        const auto& bnode = node["border"];
+        if (bnode["color"]) el.border.color = bnode["color"].as<std::string>();
+        if (bnode["thickness"]) {
+            el.border.thickness =
+                std::max(0.0f, bnode["thickness"].as<float>());
+        }
+        if (bnode["hardness"]) {
+            el.border.hardness =
+                std::clamp(bnode["hardness"].as<float>(), 0.0f, 1.0f);
+        }
+        if (bnode["roundness"]) {
+            el.border.roundness =
+                std::max(0.0f, bnode["roundness"].as<float>());
+        }
+    }
     if (node["z_position"]) el.z_position = node["z_position"].as<int>();
     if (node["text"]) el.text = node["text"].as<std::string>();
     if (node["font"]) el.font = node["font"].as<std::string>();
@@ -387,6 +403,16 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
         << el.rect[0] << el.rect[1] << el.rect[2] << el.rect[3] << YAML::EndSeq;
     EmitInsetsNode(out, "padding", el.padding);
     EmitInsetsNode(out, "margin", el.margin);
+    if (el.border.IsEnabled() || el.border.hardness != 1.0f ||
+        el.border.roundness > 0.0f ||
+        (!el.border.color.empty() && el.border.color != "#ffffff")) {
+        out << YAML::Key << "border" << YAML::Value << YAML::BeginMap;
+        out << YAML::Key << "color" << YAML::Value << el.border.color;
+        out << YAML::Key << "thickness" << YAML::Value << el.border.thickness;
+        out << YAML::Key << "hardness" << YAML::Value << el.border.hardness;
+        out << YAML::Key << "roundness" << YAML::Value << el.border.roundness;
+        out << YAML::EndMap;
+    }
     if (el.z_position != 0) out << YAML::Key << "z_position" << YAML::Value << el.z_position;
     if (!el.text.empty()) out << YAML::Key << "text" << YAML::Value << el.text;
     if (!el.font.empty() && el.font != "default") {

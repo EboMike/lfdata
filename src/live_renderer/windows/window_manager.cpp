@@ -822,6 +822,13 @@ void WindowManager::RenderWindowBatch(
             if (font_renderer_) {
                 font_renderer_->RenderText(cmd, current_time_ms);
             }
+        } else if (cmd.type == RenderCommand::Type::Border) {
+            RenderGeometry::DrawBorder(
+                cmd.pixel_rect,
+                cmd.color_rgba,
+                cmd.border_thickness_px,
+                cmd.border_hardness,
+                cmd.corner_radius);
         } else if (cmd.type == RenderCommand::Type::TexturedQuad) {
             if (cmd.is_feed) {
                 RenderFeedQuad(cmd);

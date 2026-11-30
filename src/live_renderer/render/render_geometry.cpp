@@ -6,6 +6,7 @@
 #include "live_renderer/render/render_geometry.hpp"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 #include <SDL_opengl.h>
 
 namespace live_renderer {
@@ -138,6 +139,93 @@ void RenderGeometry::DrawTexturedQuad(
         v0 + ((py0 - y) / h) * (v1 - v0));
     glVertex2f(px0, py0);
     glEnd();
+}
+
+void RenderGeometry::DrawBorder(
+    const std::array<float, 4>& pixel_rect,
+    const std::array<float, 4>& color_rgba,
+    float thickness_px,
+    float hardness,
+    float corner_radius) {
+    const float x = pixel_rect[0];
+    const float y = pixel_rect[1];
+    const float w = pixel_rect[2];
+    const float h = pixel_rect[3];
+    if (w <= 0.0f || h <= 0.0f || thickness_px <= 0.0f ||
+        color_rgba[3] <= 0.0f) {
+        return;
+    }
+
+    const float half_t = thickness_px * 0.5f;
+    const float clamped_hardness = std::clamp(hardness, 0.0f, 1.0f);
+    const float r = std::clamp(corner_radius, 0.0f, std::min(w, h) * 0.5f);
+
+    struct PerimeterPoint {
+        float x;
+        float y;
+        float nx;
+        float ny;
+    };
+
+    std::vector<PerimeterPoint> loop;
+    if (r <= 0.0f) {
+        loop = {
+            {x + w, y, 1.0f, -1.0f},
+            {x, y, -1.0f, -1.0f},
+            {x, y + h, -1.0f, 1.0f},
+            {x + w, y + h, 1.0f, 1.0f},
+            {x + w, y, 1.0f, -1.0f}
+        };
+    } else {
+        const CornerInfo corners[4] = {
+            {x + w - r, y + r, 0.0f, kPi * 0.5f},
+            {x + r, y + r, kPi * 0.5f, kPi},
+            {x + r, y + h - r, kPi, kPi * 1.5f},
+            {x + w - r, y + h - r, kPi * 1.5f, kPi * 2.0f}
+        };
+        loop.reserve(4 * (kSegmentsPerCorner + 1) + 1);
+        for (int c = 0; c < 4; ++c) {
+            for (int i = 0; i <= kSegmentsPerCorner; ++i) {
+                const float t = static_cast<float>(i) /
+                    static_cast<float>(kSegmentsPerCorner);
+                const float angle =
+                    corners[c].a0 + t * (corners[c].a1 - corners[c].a0);
+                const float nx = std::cos(angle);
+                const float ny = -std::sin(angle);
+                loop.push_back({
+                    corners[c].cx + r * nx,
+                    corners[c].cy + r * ny,
+                    nx,
+                    ny
+                });
+            }
+        }
+        loop.push_back(loop.front());
+    }
+
+    auto emit_band = [&](float off0, float a0, float off1, float a1) {
+        glBegin(GL_TRIANGLE_STRIP);
+        for (const auto& pt : loop) {
+            glColor4f(color_rgba[0], color_rgba[1], color_rgba[2], a0);
+            glVertex2f(pt.x + pt.nx * off0, pt.y + pt.ny * off0);
+            glColor4f(color_rgba[0], color_rgba[1], color_rgba[2], a1);
+            glVertex2f(pt.x + pt.nx * off1, pt.y + pt.ny * off1);
+        }
+        glEnd();
+    };
+
+    const float base_alpha = color_rgba[3];
+    if (clamped_hardness >= 0.999f) {
+        emit_band(-half_t, base_alpha, half_t, base_alpha);
+        return;
+    }
+
+    const float core_half = half_t * clamped_hardness;
+    emit_band(-half_t, 0.0f, -core_half, base_alpha);
+    if (clamped_hardness > 0.001f) {
+        emit_band(-core_half, base_alpha, core_half, base_alpha);
+    }
+    emit_band(core_half, base_alpha, half_t, 0.0f);
 }
 
 }  // namespace live_renderer

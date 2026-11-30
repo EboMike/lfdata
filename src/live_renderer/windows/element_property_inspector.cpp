@@ -84,6 +84,8 @@ void ElementPropertyInspector::Render(
     ImGui::Spacing();
     RenderGeometryControls(element);
     ImGui::Spacing();
+    RenderBorderControls(element);
+    ImGui::Spacing();
     RenderTextControls(element);
     ImGui::Spacing();
     RenderImageControls(element);
@@ -191,6 +193,51 @@ void ElementPropertyInspector::RenderGeometryControls(
         element.margin.right = std::max(0.0f, element.margin.right);
         element.margin.up = std::max(0.0f, element.margin.up);
         element.margin.down = std::max(0.0f, element.margin.down);
+    }
+}
+
+void ElementPropertyInspector::RenderBorderControls(ElementConfig& element) {
+    if (ImGui::CollapsingHeader("Border")) {
+        float rgba[4]{};
+        ParseHexToRgba(element.border.color, rgba);
+        if (ImGui::ColorEdit4("Color##border_color", rgba)) {
+            element.border.color = RgbaToHex(rgba);
+        }
+
+        char hex_buf[32]{};
+        std::snprintf(
+            hex_buf, sizeof(hex_buf), "%s", element.border.color.c_str());
+        if (ImGui::InputText(
+                "Hex Color##border_hex", hex_buf, sizeof(hex_buf))) {
+            element.border.color = hex_buf;
+        }
+
+        ImGui::DragFloat(
+            "Thickness (rel)##border_thickness",
+            &element.border.thickness,
+            0.001f,
+            0.0f,
+            1.0f,
+            "%.3f");
+        element.border.thickness = std::max(0.0f, element.border.thickness);
+
+        ImGui::SliderFloat(
+            "Hardness##border_hardness",
+            &element.border.hardness,
+            0.0f,
+            1.0f,
+            "%.2f");
+        element.border.hardness =
+            std::clamp(element.border.hardness, 0.0f, 1.0f);
+
+        ImGui::DragFloat(
+            "Roundness (rel)##border_roundness",
+            &element.border.roundness,
+            0.002f,
+            0.0f,
+            1.0f,
+            "%.3f");
+        element.border.roundness = std::max(0.0f, element.border.roundness);
     }
 }
 

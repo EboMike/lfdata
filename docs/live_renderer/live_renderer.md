@@ -109,7 +109,8 @@ the window.
   window or template. Selecting an element highlights it in the preview and
   opens controls to **Move Up**, **Move Down**, **Delete Element**, and edit
   geometry (`X`, `Y`, `Width`, `Height`, `Z Position`, `Padding`, `Margin`),
-  typography/timer settings (including `Alignment`, `Vertical Alignment`
+  border settings (`Color`, `Thickness`, `Hardness`, `Roundness` drawn between
+  margin and padding), typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert

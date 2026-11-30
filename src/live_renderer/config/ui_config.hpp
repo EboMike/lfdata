@@ -52,6 +52,20 @@ struct ShakeConfig {
 };
 
 /**
+ * @brief Configuration for an element's border between margin and padding.
+ */
+struct BorderConfig {
+    std::string color = "#ffffff";    // Hex color (#RRGGBB or #RRGGBBAA)
+    float thickness = 0.0f;           // Relative thickness (0.0 = disabled)
+    float hardness = 1.0f;            // 1.0 = uniform alpha, 0.0 = linear fade
+    float roundness = 0.0f;           // Relative corner radius (0.0 = sharp)
+
+    bool IsEnabled() const {
+        return thickness > 0.0f;
+    }
+};
+
+/**
  * @brief Representation of an individual render element inside a template or window.
  */
 struct ElementConfig {
@@ -59,6 +73,7 @@ struct ElementConfig {
     std::array<float, 4> rect{0.0f, 0.0f, 1.0f, 1.0f}; // [x, y, width, height] relative (0.0 to 1.0)
     InsetsConfig padding;                         // Padding: left/right/up/down
     InsetsConfig margin;                          // Margin: left/right/up/down
+    BorderConfig border;                          // Border between margin and padding
     int z_position = 0;                           // Z-order: higher renders on top
     std::string text;                             // For user_text or placeholder strings
     std::string font = "default";                 // Font family or asset path

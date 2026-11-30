@@ -511,6 +511,33 @@ void VisualizationWindow::GenerateElementCommands(
             static_cast<float>(GetHeight()),
             batch);
     }
+
+    GenerateBorderCommands(resolved_el.border, pad_px_rect, batch);
+}
+
+void VisualizationWindow::GenerateBorderCommands(
+    const BorderConfig& border,
+    const std::array<float, 4>& pixel_rect,
+    RenderBatch& batch) const {
+    if (!border.IsEnabled()) {
+        return;
+    }
+
+    const float win_h = static_cast<float>(GetHeight());
+    const float ref_h = (template_extents_[0] > 0.0f &&
+                         template_extents_[1] > 0.0f)
+        ? (template_extents_[1] * win_h)
+        : win_h;
+
+    RenderCommand cmd;
+    cmd.type = RenderCommand::Type::Border;
+    cmd.pixel_rect = pixel_rect;
+    cmd.color_rgba = ScorecardHelper::ParseHexColor(
+        border.color.empty() ? "#ffffff" : border.color, 1.0f);
+    cmd.border_thickness_px = std::max(0.0f, border.thickness * ref_h);
+    cmd.border_hardness = std::clamp(border.hardness, 0.0f, 1.0f);
+    cmd.corner_radius = std::max(0.0f, border.roundness * ref_h);
+    batch.commands.push_back(cmd);
 }
 
 void VisualizationWindow::GenerateBackgroundCommands(

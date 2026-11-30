@@ -47,6 +47,23 @@ class RenderGeometry {
         const std::array<float, 4>& pixel_rect,
         const std::array<float, 4>& uv_rect,
         float corner_radius = 0.0f);
+
+    /**
+     * @brief Draws a rectangular or rounded border centered on pixel_rect.
+     *
+     * @param pixel_rect Centerline bounding box [x, y, w, h] in screen pixels.
+     * @param color_rgba Border color [r, g, b, a].
+     * @param thickness_px Total stroke thickness in pixels.
+     * @param hardness Edge hardness in [0.0, 1.0] (1.0 = solid, 0.0 = linear
+     *        fade from center to outer edges).
+     * @param corner_radius Corner radius in pixels (<= 0 for sharp corners).
+     */
+    static void DrawBorder(
+        const std::array<float, 4>& pixel_rect,
+        const std::array<float, 4>& color_rgba,
+        float thickness_px,
+        float hardness = 1.0f,
+        float corner_radius = 0.0f);
 };
 
 }  // namespace live_renderer

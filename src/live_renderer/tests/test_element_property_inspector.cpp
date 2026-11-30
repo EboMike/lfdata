@@ -184,3 +184,27 @@ TEST_F(ElementPropertyInspectorTest, RenderFeedElementWithoutCrashing) {
     EXPECT_EQ(el.feed_name, "Cam 1");
     EXPECT_EQ(el.feed_container_name, "PrimaryFeed");
 }
+
+TEST_F(ElementPropertyInspectorTest, RenderElementBorderControlsWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    ElementConfig el;
+    el.type = "user_text";
+    el.text = "Bordered";
+    el.border.color = "#00ff88";
+    el.border.thickness = 0.01f;
+    el.border.hardness = 0.4f;
+    el.border.roundness = 0.02f;
+    UIConfig ui_config;
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_EQ(el.border.color, "#00ff88");
+    EXPECT_FLOAT_EQ(el.border.thickness, 0.01f);
+    EXPECT_FLOAT_EQ(el.border.hardness, 0.4f);
+    EXPECT_FLOAT_EQ(el.border.roundness, 0.02f);
+}

@@ -432,4 +432,38 @@ TEST(ConfigSerializerTest, RoundTripFeedElement) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
+    const std::string ui_path = "test_border_ui.yaml";
+    UIConfig ui;
+    WindowConfig win;
+    win.id = 1;
+    win.title = "Border Window";
+    win.rect = {0, 0, 1280, 720};
+
+    ElementConfig el;
+    el.type = "user_text";
+    el.text = "Hello";
+    el.border.color = "#ff8800";
+    el.border.thickness = 0.015f;
+    el.border.hardness = 0.25f;
+    el.border.roundness = 0.03f;
+    win.elements.push_back(el);
+    ui.windows.push_back(win);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.windows.size(), 1u);
+    ASSERT_EQ(loaded.windows[0].elements.size(), 1u);
+    const auto& b = loaded.windows[0].elements[0].border;
+    EXPECT_EQ(b.color, "#ff8800");
+    EXPECT_FLOAT_EQ(b.thickness, 0.015f);
+    EXPECT_FLOAT_EQ(b.hardness, 0.25f);
+    EXPECT_FLOAT_EQ(b.roundness, 0.03f);
+
+    std::filesystem::remove(ui_path);
+}
+
 

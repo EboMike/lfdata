@@ -15,7 +15,8 @@ struct RenderCommand {
     enum class Type {
         Text,
         SolidQuad,
-        TexturedQuad
+        TexturedQuad,
+        Border
     };
 
     Type type = Type::Text;
@@ -47,6 +48,8 @@ struct RenderCommand {
     bool is_feed = false;
     float playback_speed = 1.0f;
     float corner_radius = 0.0f;
+    float border_thickness_px = 0.0f;
+    float border_hardness = 1.0f;
 };
 
 /**

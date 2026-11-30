@@ -90,6 +90,7 @@ private:
         const Callbacks& callbacks);
 
     void RenderGeometryControls(ElementConfig& element);
+    void RenderBorderControls(ElementConfig& element);
     void RenderTextControls(ElementConfig& element);
     void RenderImageControls(ElementConfig& element);
     void RenderMovieControls(ElementConfig& element);
