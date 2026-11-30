@@ -114,6 +114,9 @@ public:
     void SelectNextMatchOverride(int sorted_match_index);
     static std::string FormatScheduledGameLabel(const ScheduledGame& game);
 
+    void SetPreferredCompetitionSlug(const std::string& slug);
+    std::string GetPreferredCompetitionSlug() const;
+
     // Mock/Testing helpers
     void SetCompetitionsForTesting(const std::vector<CompetitionInfo>& competitions);
     void SetCompetitionErrorForTesting(const std::string& error_message);
@@ -200,6 +203,7 @@ private:
     CompetitionLoadingState competition_state_{CompetitionLoadingState::kLoading};
     std::vector<CompetitionInfo> competitions_;
     int selected_competition_index_{-1};
+    std::string preferred_competition_slug_;
     std::string competition_error_message_;
 
     bool in_ui_editor_mode_ = false;

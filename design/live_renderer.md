@@ -533,7 +533,8 @@ The global configuration YAML file has these settings:
 ## Command line options
 
 - **--config**: Path to global configuration YAML file.
-- **--preferences**: Path to local preferences YAML file.
+- **--preferences**: Path to local preferences YAML file (persists window
+  positions/monitors and the currently selected tournament slug).
 - **--default-profile-picture-url**: Default fallback URL for player profile
   pictures. Can also be set via `DEFAULT_PROFILE_PICTURE_URL` in a local `.env`
   file.

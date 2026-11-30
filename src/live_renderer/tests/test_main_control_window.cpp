@@ -221,7 +221,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.65");
+        MainControlWindow::GetApplicationVersion(), "0.1.66");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -629,4 +629,37 @@ TEST(MainControlWindowTest, TournamentDialogRendersAllMatchStatesInImGui) {
 
     ImGui::DestroyContext(ctx);
     std::filesystem::remove("test_tourn_imgui.yaml");
+}
+
+TEST(MainControlWindowTest, PreferredCompetitionAutoSelectsOnFetchAndClears) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    auto fetcher = std::make_shared<LFStatsFetcher>(
+        true, "tests/fixtures/lfstats");
+    MainControlWindow win(
+        "test_pref_comp.yaml", global_cfg, ui_cfg, store, client, fetcher);
+    win.SetPreferredCompetitionSlug("internationals_2026");
+    EXPECT_EQ(win.GetPreferredCompetitionSlug(), "internationals_2026");
+
+    ASSERT_TRUE(win.WaitForCompetitionFetch(3000));
+    EXPECT_EQ(win.GetSelectedCompetitionSlug(), "internationals_2026");
+
+    CompetitionInfo last_comp;
+    int callback_count = 0;
+    MainControlWindow::Callbacks cbs;
+    cbs.on_competition_selected = [&](const CompetitionInfo& comp) {
+        last_comp = comp;
+        callback_count++;
+    };
+    win.SetCallbacks(cbs);
+
+    win.SelectCompetition(-1);
+    EXPECT_EQ(callback_count, 1);
+    EXPECT_TRUE(last_comp.GetSlug().empty());
+    EXPECT_TRUE(win.GetSelectedCompetitionSlug().empty());
+    EXPECT_TRUE(win.GetPreferredCompetitionSlug().empty());
 }

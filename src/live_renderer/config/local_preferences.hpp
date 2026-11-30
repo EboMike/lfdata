@@ -55,6 +55,7 @@ struct WindowPreference {
 struct LocalPreferences {
     std::optional<WindowPreference> main_control_window;
     std::vector<WindowPreference> windows;
+    std::string selected_competition_slug;
 
     /**
      * @brief Finds a window preference by its numerical ID.

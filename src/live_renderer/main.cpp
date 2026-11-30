@@ -264,13 +264,24 @@ int main(int argc, char* argv[]) {
         .on_save_settings = [&](const live_renderer::GlobalConfig&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
             pref_manager.SetPath(global_cfg.preferences_file);
+            control_window.SetPreferredCompetitionSlug(
+                pref_manager.GetPreferences().selected_competition_slug);
             window_manager.SyncWithConfig(ui_cfg);
         },
-        .on_competition_selected = [](const live_renderer::CompetitionInfo& comp) {
-            std::cout << "[live_renderer] Selected competition: " << comp.GetName()
-                      << " (" << comp.GetSlug() << ")\n";
+        .on_competition_selected = [&](const live_renderer::CompetitionInfo& comp) {
+            pref_manager.GetPreferences().selected_competition_slug =
+                comp.GetSlug();
+            pref_manager.Save();
+            if (!comp.GetSlug().empty()) {
+                std::cout << "[live_renderer] Selected competition: "
+                          << comp.GetName() << " (" << comp.GetSlug() << ")\n";
+            } else {
+                std::cout << "[live_renderer] Selected competition: Social\n";
+            }
         }
     });
+    control_window.SetPreferredCompetitionSlug(
+        pref_manager.GetPreferences().selected_competition_slug);
 
     feed_manager_window.SetCallbacks({
         .on_feeds_changed = [&](const std::vector<live_renderer::FeedConfig>&) {

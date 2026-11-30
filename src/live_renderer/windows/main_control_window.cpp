@@ -94,19 +94,30 @@ void MainControlWindow::StartFetchCompetitions() {
             if (!*alive) {
                 return;
             }
-            std::lock_guard<std::mutex> lock(competitions_mutex_);
-            if (!error.empty()) {
-                competition_state_ = CompetitionLoadingState::kError;
-                competition_error_message_ = error;
-                competitions_.clear();
-                selected_competition_index_ = -1;
-            } else {
-                competition_state_ = CompetitionLoadingState::kLoaded;
-                competitions_ = comps;
-                competition_error_message_.clear();
-                if (selected_competition_index_ >= static_cast<int>(competitions_.size())) {
+            std::string auto_select_slug;
+            {
+                std::lock_guard<std::mutex> lock(competitions_mutex_);
+                if (!error.empty()) {
+                    competition_state_ = CompetitionLoadingState::kError;
+                    competition_error_message_ = error;
+                    competitions_.clear();
                     selected_competition_index_ = -1;
+                } else {
+                    competition_state_ = CompetitionLoadingState::kLoaded;
+                    competitions_ = comps;
+                    competition_error_message_.clear();
+                    if (selected_competition_index_ >=
+                        static_cast<int>(competitions_.size())) {
+                        selected_competition_index_ = -1;
+                    }
+                    if (selected_competition_index_ < 0 &&
+                        !preferred_competition_slug_.empty()) {
+                        auto_select_slug = preferred_competition_slug_;
+                    }
                 }
+            }
+            if (!auto_select_slug.empty()) {
+                SelectCompetitionBySlug(auto_select_slug);
             }
         });
 }
@@ -188,14 +199,17 @@ std::string MainControlWindow::GetCompetitionErrorMessage() const {
 void MainControlWindow::SelectCompetition(int index) {
     CompetitionInfo comp_to_notify;
     bool notify = false;
+    bool notify_cleared = false;
     {
         std::lock_guard<std::mutex> lock(competitions_mutex_);
         if (index >= 0 && index < static_cast<int>(competitions_.size())) {
             selected_competition_index_ = index;
             comp_to_notify = competitions_[index];
+            preferred_competition_slug_ = comp_to_notify.GetSlug();
             notify = true;
         } else if (index < 0) {
             selected_competition_index_ = -1;
+            preferred_competition_slug_.clear();
             {
                 std::lock_guard<std::mutex> sched_lock(schedule_mutex_);
                 schedule_.clear();
@@ -203,6 +217,7 @@ void MainControlWindow::SelectCompetition(int index) {
             }
             schedule_loading_ = false;
             state_store_.ClearCompetition();
+            notify_cleared = true;
         }
     }
     if (notify) {
@@ -216,10 +231,16 @@ void MainControlWindow::SelectCompetition(int index) {
         if (callbacks_.on_competition_selected) {
             callbacks_.on_competition_selected(comp_to_notify);
         }
+    } else if (notify_cleared && callbacks_.on_competition_selected) {
+        callbacks_.on_competition_selected(CompetitionInfo{});
     }
 }
 
 bool MainControlWindow::SelectCompetitionBySlug(const std::string& slug) {
+    if (slug.empty()) {
+        SelectCompetition(-1);
+        return true;
+    }
     CompetitionInfo comp_to_notify;
     bool notify = false;
     {
@@ -228,6 +249,7 @@ bool MainControlWindow::SelectCompetitionBySlug(const std::string& slug) {
             if (competitions_[i].GetSlug() == slug) {
                 selected_competition_index_ = static_cast<int>(i);
                 comp_to_notify = competitions_[i];
+                preferred_competition_slug_ = slug;
                 notify = true;
                 break;
             }
@@ -247,6 +269,23 @@ bool MainControlWindow::SelectCompetitionBySlug(const std::string& slug) {
         return true;
     }
     return false;
+}
+
+void MainControlWindow::SetPreferredCompetitionSlug(const std::string& slug) {
+    bool is_loaded = false;
+    {
+        std::lock_guard<std::mutex> lock(competitions_mutex_);
+        preferred_competition_slug_ = slug;
+        is_loaded = (competition_state_ == CompetitionLoadingState::kLoaded);
+    }
+    if (is_loaded && !slug.empty()) {
+        SelectCompetitionBySlug(slug);
+    }
+}
+
+std::string MainControlWindow::GetPreferredCompetitionSlug() const {
+    std::lock_guard<std::mutex> lock(competitions_mutex_);
+    return preferred_competition_slug_;
 }
 
 void MainControlWindow::LoadCompetitionDetails(const std::string& slug) {

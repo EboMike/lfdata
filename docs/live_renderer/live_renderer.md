@@ -28,8 +28,9 @@ live_renderer [options]
 When launched, `live_renderer` opens the **LF Live Renderer - Control** window
 alongside all configured visualization windows. Closing a visualization window
 minimizes it rather than quitting; closing the Control window (or clicking
-**Quit**) prompts to exit the program. Window positions, sizes, and monitor
-assignments are persisted automatically in the local preferences file.
+**Quit**) prompts to exit the program. Window positions, sizes, monitor
+assignments, and the selected tournament are persisted automatically in the
+local preferences file.
 
 ### Menu Bar
 

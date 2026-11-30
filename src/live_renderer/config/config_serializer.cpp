@@ -728,10 +728,17 @@ bool ConfigSerializer::LoadPreferences(
         YAML::Node doc = YAML::LoadFile(path);
         out_preferences.windows.clear();
         out_preferences.main_control_window.reset();
+        out_preferences.selected_competition_slug.clear();
 
         if (doc["main_control_window"]) {
             out_preferences.main_control_window = ParseWindowPreference(
                 doc["main_control_window"]);
+        }
+
+        if (doc["selected_competition_slug"] &&
+            !doc["selected_competition_slug"].IsNull()) {
+            out_preferences.selected_competition_slug =
+                doc["selected_competition_slug"].as<std::string>();
         }
 
         if (doc["windows"] && doc["windows"].IsSequence()) {
@@ -766,6 +773,11 @@ bool ConfigSerializer::SavePreferences(
         if (preferences.main_control_window.has_value()) {
             out << YAML::Key << "main_control_window" << YAML::Value;
             EmitWindowPreference(out, *preferences.main_control_window, false);
+        }
+
+        if (!preferences.selected_competition_slug.empty()) {
+            out << YAML::Key << "selected_competition_slug" << YAML::Value
+                << preferences.selected_competition_slug;
         }
 
         out << YAML::Key << "windows" << YAML::Value << YAML::BeginSeq;

@@ -379,4 +379,23 @@ TEST(ConfigSerializerTest, ReportsMissingAndMalformedConfigsToConsoleAndOutError
     std::filesystem::remove(bad_pref_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripSelectedCompetitionSlugInPreferences) {
+    const std::string pref_path = "test_prefs_comp_slug.yaml";
+    LocalPreferences prefs;
+    prefs.selected_competition_slug = "syracuse_trios_2026";
+    ASSERT_TRUE(ConfigSerializer::SavePreferences(pref_path, prefs));
+
+    LocalPreferences loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadPreferences(pref_path, loaded, &err));
+    EXPECT_EQ(loaded.selected_competition_slug, "syracuse_trios_2026");
+
+    prefs.selected_competition_slug.clear();
+    ASSERT_TRUE(ConfigSerializer::SavePreferences(pref_path, prefs));
+    ASSERT_TRUE(ConfigSerializer::LoadPreferences(pref_path, loaded, &err));
+    EXPECT_TRUE(loaded.selected_competition_slug.empty());
+
+    std::filesystem::remove(pref_path);
+}
+
 
