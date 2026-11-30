@@ -832,6 +832,25 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         }
                         batch.commands.push_back(cmd);
                     }
+                } else if (rel.type == "player_profile_picture") {
+                    if (!player.is_dummy) {
+                        RenderCommand cmd;
+                        cmd.type = RenderCommand::Type::TexturedQuad;
+                        cmd.pixel_rect = rpx_rect;
+                        std::string pic = !player.picture_url.empty()
+                            ? player.picture_url
+                            : (!rel.image_file.empty()
+                                   ? rel.image_file
+                                   : kDefaultProfilePictureAsset);
+                        cmd.texture_asset = pic;
+                        cmd.opacity = rel.opacity;
+                        cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        if (rel.tint_team_color > 0.0f) {
+                            cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
+                                team.rgb, rel.tint_team_color);
+                        }
+                        batch.commands.push_back(cmd);
+                    }
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),

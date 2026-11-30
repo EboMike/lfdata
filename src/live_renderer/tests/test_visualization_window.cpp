@@ -1492,6 +1492,77 @@ TEST(VisualizationWindowTest, PlayerProfileShakeOnDownHierarchical) {
     }
 }
 
+TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 10;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.05f};
+
+    ElementConfig pic_el;
+    pic_el.type = "player_profile_picture";
+    pic_el.rect = {0.0f, 0.0f, 0.1f, 1.0f};
+    pic_el.fit = "crop";
+    row_tmpl.elements.push_back(pic_el);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1000, 1000};
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 1;
+    sc_el.row_template_id = 10;
+    sc_el.add_totals = true;
+    sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
+    wcfg.elements.push_back(sc_el);
+
+    GameStateSnapshot state;
+    TeamSnapshot team;
+    team.id = 1;
+    team.rgb = "#ff0000";
+    team.dummy_player_id = 99;
+    team.player_ids = {1, 2};
+    state.teams[1] = team;
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1, 2};
+
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.picture_url = "https://example.com/alpha.png";
+    state.players[1] = p1;
+
+    PlayerSnapshot p2;
+    p2.id = 2;
+    p2.name = "Bravo";
+    p2.team_id = 1;
+    p2.picture_url = "";
+    state.players[2] = p2;
+
+    PlayerSnapshot dummy;
+    dummy.id = 99;
+    dummy.is_dummy = true;
+    dummy.team_id = 1;
+    state.players[99] = dummy;
+
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    std::vector<std::string> pics;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::TexturedQuad) {
+            pics.push_back(cmd.texture_asset);
+            EXPECT_EQ(cmd.fit, "crop");
+        }
+    }
+    // 2 real players get pictures (alpha.png and default); dummy totals row is skipped.
+    ASSERT_EQ(pics.size(), 2u);
+    EXPECT_EQ(pics[0], "https://example.com/alpha.png");
+    EXPECT_EQ(pics[1], "assets/default_player.png");
+}
+
 
 
 

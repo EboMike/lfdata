@@ -395,6 +395,7 @@ elements:
 
 - Player name
 - Player role
+- Player profile picture
 - Player score
 - Player lives
 - Player ammo
@@ -446,6 +447,7 @@ elements:
 
 - Player name
 - Player role
+- Player profile picture
 - Player score
 - Player lives
 - Player ammo
