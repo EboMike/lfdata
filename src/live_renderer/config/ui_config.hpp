@@ -94,7 +94,7 @@ struct ElementConfig {
     std::string orientation = "vertical";         // For lists: "horizontal" or "vertical"
     std::string sort_order = "ranking";           // "ranking" or "index"
     bool add_totals = false;                      // Add dummy player totals row
-    int team_index = -1;                          // Target team index (-1 for all/unbound)
+    int team_index = -1;                          // Target 0-based team index (-1 for all/unbound)
     int row_template_id = -1;                     // Template ID for scorecard row
     int header_template_id = -1;                  // Template ID for scorecard header row
     int player_profile_template_id = -1;          // Template ID for player profile

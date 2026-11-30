@@ -102,7 +102,7 @@ TEST(VisualizationWindowTest, GeneratesScorecardWithTemplateRows) {
 
     ElementConfig sc_el;
     sc_el.type = "team_scorecard";
-    sc_el.team_index = 1; // Fire team
+    sc_el.team_index = 0; // Fire team (0-indexed)
     sc_el.header_template_id = 1;
     sc_el.row_template_id = 2;
     sc_el.add_totals = true;
@@ -282,7 +282,7 @@ TEST(VisualizationWindowTest, AnimatesListOrderChanges) {
 
     ElementConfig sc;
     sc.type = "team_scorecard";
-    sc.team_index = 1;
+    sc.team_index = 0;
     sc.rect = {0.1f, 0.1f, 0.8f, 0.8f};
     sc.change_animation = "linear";
     sc.animation_duration = 1.0f;
@@ -574,7 +574,7 @@ TEST(VisualizationWindowTest, ImageAndMovieTintTeamColorInScorecard) {
 
     ElementConfig sc;
     sc.type = "team_scorecard";
-    sc.team_index = 1; // Team 1 is Fire (#FF5000: 1.0, 80/255=0.3137, 0.0)
+    sc.team_index = 0; // Team index 0 is Fire (#FF5000: 1.0, 80/255=0.3137, 0.0)
     sc.header_template_id = 1;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     wcfg.elements.push_back(sc);
@@ -612,7 +612,7 @@ TEST(VisualizationWindowTest, TopLevelImageWithTeamTint) {
     ElementConfig img;
     img.type = "user_image";
     img.image_file = "assets/emblem.png";
-    img.team_index = 1;
+    img.team_index = 0;
     img.tint_team_color = 1.0f;
     img.rect = {0.1f, 0.1f, 0.3f, 0.3f};
     wcfg.elements.push_back(img);
@@ -665,7 +665,7 @@ TEST(VisualizationWindowTest,
     wcfg1.rect = {0, 0, 1600, 900};
     ElementConfig sc1;
     sc1.type = "team_scorecard";
-    sc1.team_index = 1;
+    sc1.team_index = 0;
     sc1.header_template_id = 1;
     sc1.row_template_id = 2;
     sc1.rect = {0.10f, 0.10f, 0.50f, 0.40f};
@@ -678,7 +678,7 @@ TEST(VisualizationWindowTest,
     wcfg2.rect = {0, 0, 1600, 900};
     ElementConfig sc2;
     sc2.type = "team_scorecard";
-    sc2.team_index = 1;
+    sc2.team_index = 0;
     sc2.header_template_id = 1;
     sc2.row_template_id = 2;
     sc2.rect = {0.10f, 0.10f, 0.85f, 0.75f};
@@ -729,7 +729,7 @@ TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
 
     ElementConfig sc;
     sc.type = "team_scorecard";
-    sc.team_index = 1;
+    sc.team_index = 0;
     sc.rect = {0.1f, 0.1f, 0.5f, 0.8f};
     sc.background.enabled = true;
     sc.background.color = "#FF0000";
@@ -849,7 +849,7 @@ TEST(VisualizationWindowTest, DisabledBackgroundProducesNoCommands) {
     ElementConfig sc;
     sc.type = "team_scorecard";
     sc.rect = {0.05f, 0.05f, 0.4f, 0.8f};
-    sc.team_index = 1;
+    sc.team_index = 0;
     sc.background.enabled = false;
     sc.background.color = "#FF0000";
     sc.background.image_file = "assets/bg.png";
@@ -950,7 +950,7 @@ TEST(VisualizationWindowTest, TeamRosterRendersPlayerProfileTemplate) {
     ElementConfig roster;
     roster.type = "team_roster";
     roster.rect = {0.1f, 0.1f, 0.3f, 0.8f};
-    roster.team_index = 1;
+    roster.team_index = 0;
     roster.player_profile_template_id = 10;
     wcfg.elements.push_back(roster);
 
@@ -999,7 +999,7 @@ TEST(VisualizationWindowTest, PlayerProfilePictureUsesPictureUrl) {
     ElementConfig roster;
     roster.type = "team_roster";
     roster.rect = {0.1f, 0.1f, 0.3f, 0.8f};
-    roster.team_index = 1;
+    roster.team_index = 0;
     roster.player_profile_template_id = 11;
     wcfg.elements.push_back(roster);
 
@@ -1072,7 +1072,7 @@ TEST(VisualizationWindowTest, RosterUsesTemplateExtentsInHorizontalList) {
     roster.type = "team_roster";
     roster.orientation = "horizontal";
     roster.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    roster.team_index = 1;
+    roster.team_index = 0;
     roster.player_profile_template_id = 10;
     wcfg.elements.push_back(roster);
 
@@ -1123,7 +1123,7 @@ TEST(VisualizationWindowTest, RosterAppliesAlignmentInHorizontalList) {
     roster_left.orientation = "horizontal";
     roster_left.alignment = "left";
     roster_left.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    roster_left.team_index = 1;
+    roster_left.team_index = 0;
     roster_left.player_profile_template_id = 10;
     wcfg.elements = {roster_left};
 
@@ -1165,7 +1165,7 @@ TEST(VisualizationWindowTest, ScorecardRowsUseTemplateExtents) {
 
     ElementConfig sc;
     sc.type = "team_scorecard";
-    sc.team_index = 1;
+    sc.team_index = 0;
     sc.row_template_id = 2;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     wcfg.elements.push_back(sc);
@@ -1322,7 +1322,7 @@ TEST(VisualizationWindowTest, PlayerProfileEliminationImageOnlyWhenEliminated) {
     ElementConfig roster;
     roster.type = "team_roster";
     roster.rect = {0.1f, 0.1f, 0.4f, 0.8f};
-    roster.team_index = 1;
+    roster.team_index = 0;
     roster.player_profile_template_id = 50;
     wcfg.elements.push_back(roster);
 
@@ -1386,7 +1386,7 @@ TEST(VisualizationWindowTest, PlayerProfileDimWhileDownHierarchical) {
     ElementConfig roster;
     roster.type = "team_roster";
     roster.rect = {0.1f, 0.1f, 0.4f, 0.8f};
-    roster.team_index = 1;
+    roster.team_index = 0;
     roster.player_profile_template_id = 51;
     wcfg.elements.push_back(roster);
 
@@ -1456,7 +1456,7 @@ TEST(VisualizationWindowTest, PlayerProfileShakeOnDownHierarchical) {
     ElementConfig roster;
     roster.type = "team_roster";
     roster.rect = {0.1f, 0.1f, 0.4f, 0.8f};
-    roster.team_index = 1;
+    roster.team_index = 0;
     roster.player_profile_template_id = 52;
     wcfg.elements.push_back(roster);
 
@@ -1511,7 +1511,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     wcfg.rect = {0, 0, 1000, 1000};
     ElementConfig sc_el;
     sc_el.type = "team_scorecard";
-    sc_el.team_index = 1;
+    sc_el.team_index = 0;
     sc_el.row_template_id = 10;
     sc_el.add_totals = true;
     sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
@@ -1674,6 +1674,51 @@ TEST(VisualizationWindowTest, FeedWithoutSelectionStillEmitsCommandAndClipsToBor
 
     EXPECT_EQ(batch.commands[2].type, RenderCommand::Type::Border);
     EXPECT_FLOAT_EQ(batch.commands[2].corner_radius, 30.0f);
+}
+
+TEST(VisualizationWindowTest, TeamIndexIsZeroBasedAndStableAcrossRankings) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 1;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {1.0f, 0.05f};
+    ElementConfig p_name;
+    p_name.type = "player_name";
+    p_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_tmpl.elements.push_back(p_name);
+    ui.templates.push_back(row_tmpl);
+
+    auto state = MockGameState::CreateMockSM5State();
+    // Flip rankings so Earth (team_id=2) is ranked #1 and Fire (team_id=1) is #2.
+    state.team_rankings = {2, 1};
+
+    auto render_for_index = [&](int idx) {
+        WindowConfig wcfg;
+        wcfg.id = 1;
+        wcfg.rect = {0, 0, 1000, 1000};
+        ElementConfig sc;
+        sc.type = "team_scorecard";
+        sc.team_index = idx;
+        sc.row_template_id = 1;
+        sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+        wcfg.elements.push_back(sc);
+        VisualizationWindow win(wcfg, ui);
+        return win.GenerateBatch(state);
+    };
+
+    // Index 0 always selects Fire (team_id=1, first player AlphaCommander)
+    auto batch0 = render_for_index(0);
+    ASSERT_FALSE(batch0.commands.empty());
+    EXPECT_EQ(batch0.commands[0].text, "AlphaCommander");
+
+    // Index 1 always selects Earth (team_id=2, first player TerraCommander)
+    auto batch1 = render_for_index(1);
+    ASSERT_FALSE(batch1.commands.empty());
+    EXPECT_EQ(batch1.commands[0].text, "TerraCommander");
+
+    // Out-of-range index 2 renders nothing
+    auto batch2 = render_for_index(2);
+    EXPECT_TRUE(batch2.commands.empty());
 }
 
 

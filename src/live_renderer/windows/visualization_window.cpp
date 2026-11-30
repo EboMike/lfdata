@@ -294,13 +294,16 @@ void VisualizationWindow::GenerateElementCommands(
     const float font_size_px = RichTextLayout::ComputePixelFontSize(
         resolved_el.font_size, win_h);
 
+    const int resolved_team_id = ScorecardHelper::ResolveTeamId(
+        state, resolved_el.team_index);
+
     if (resolved_el.type != "team_scorecard" &&
         resolved_el.type != "game_scorecard" &&
         resolved_el.type != "team_roster") {
         GenerateBackgroundCommands(
             resolved_el.background,
             pad_px_rect,
-            resolved_el.team_index,
+            resolved_team_id,
             state,
             batch);
     }
@@ -333,8 +336,8 @@ void VisualizationWindow::GenerateElementCommands(
             cmd.opacity = resolved_el.opacity;
             cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
             if (resolved_el.tint_team_color > 0.0f &&
-                resolved_el.team_index > 0) {
-                auto tit = state.teams.find(resolved_el.team_index);
+                resolved_team_id > 0) {
+                auto tit = state.teams.find(resolved_team_id);
                 if (tit != state.teams.end()) {
                     cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                         tit->second.rgb, resolved_el.tint_team_color);
@@ -354,8 +357,8 @@ void VisualizationWindow::GenerateElementCommands(
             cmd.is_movie = true;
             cmd.playback_speed = resolved_el.playback_speed;
             if (resolved_el.tint_team_color > 0.0f &&
-                resolved_el.team_index > 0) {
-                auto tit = state.teams.find(resolved_el.team_index);
+                resolved_team_id > 0) {
+                auto tit = state.teams.find(resolved_team_id);
                 if (tit != state.teams.end()) {
                     cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                         tit->second.rgb, resolved_el.tint_team_color);
@@ -373,13 +376,12 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.is_feed = true;
         batch.commands.push_back(cmd);
     } else if (resolved_el.type == "team_scorecard") {
-        int team_id = resolved_el.team_index;
-        if (team_id <= 0) {
-            for (const auto& [id, t] : state.teams) {
-                if (!t.player_ids.empty()) {
-                    team_id = id;
-                    break;
-                }
+        int team_id = resolved_team_id;
+        if (team_id <= 0 && resolved_el.team_index < 0) {
+            const auto team_ids = ScorecardHelper::GetSortedTeamIds(
+                state, TeamSortOrder::Index);
+            if (!team_ids.empty()) {
+                team_id = team_ids[0];
             }
         }
         if (team_id > 0) {
@@ -390,13 +392,12 @@ void VisualizationWindow::GenerateElementCommands(
         GenerateGameScorecardCommands(
             resolved_el, state, current_time_ms, batch);
     } else if (resolved_el.type == "team_roster") {
-        int team_id = resolved_el.team_index;
-        if (team_id <= 0) {
-            for (const auto& [id, t] : state.teams) {
-                if (!t.player_ids.empty()) {
-                    team_id = id;
-                    break;
-                }
+        int team_id = resolved_team_id;
+        if (team_id <= 0 && resolved_el.team_index < 0) {
+            const auto team_ids = ScorecardHelper::GetSortedTeamIds(
+                state, TeamSortOrder::Index);
+            if (!team_ids.empty()) {
+                team_id = team_ids[0];
             }
         }
         if (team_id > 0) {
@@ -418,8 +419,8 @@ void VisualizationWindow::GenerateElementCommands(
         if (pic.empty()) {
             for (const auto& [pid, p] : state.players) {
                 if (!p.is_dummy && !p.picture_url.empty()) {
-                    if (resolved_el.team_index <= 0 ||
-                        p.team_id == resolved_el.team_index) {
+                    if (resolved_el.team_index < 0 ||
+                        p.team_id == resolved_team_id) {
                         pic = p.picture_url;
                         break;
                     }
@@ -433,8 +434,8 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.opacity = resolved_el.opacity;
         cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
         if (resolved_el.tint_team_color > 0.0f &&
-            resolved_el.team_index > 0) {
-            auto tit = state.teams.find(resolved_el.team_index);
+            resolved_team_id > 0) {
+            auto tit = state.teams.find(resolved_team_id);
             if (tit != state.teams.end()) {
                 cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                     tit->second.rgb, resolved_el.tint_team_color);
@@ -450,8 +451,8 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.opacity = resolved_el.opacity;
         cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
         if (resolved_el.tint_team_color > 0.0f &&
-            resolved_el.team_index > 0) {
-            auto tit = state.teams.find(resolved_el.team_index);
+            resolved_team_id > 0) {
+            auto tit = state.teams.find(resolved_team_id);
             if (tit != state.teams.end()) {
                 cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                     tit->second.rgb, resolved_el.tint_team_color);
@@ -463,8 +464,8 @@ void VisualizationWindow::GenerateElementCommands(
             11, "AlphaCommander", "#101", 1, "commander",
             8200, 0, 45, 3, 20, 0, 4, false};
         for (const auto& [pid, p] : state.players) {
-            if (!p.is_dummy && (resolved_el.team_index <= 0 ||
-                                p.team_id == resolved_el.team_index)) {
+            if (!p.is_dummy && (resolved_el.team_index < 0 ||
+                                p.team_id == resolved_team_id)) {
                 sample_player = p;
                 break;
             }
@@ -481,8 +482,8 @@ void VisualizationWindow::GenerateElementCommands(
             cmd.opacity = resolved_el.opacity;
             cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
             if (resolved_el.tint_team_color > 0.0f &&
-                resolved_el.team_index > 0) {
-                auto tit = state.teams.find(resolved_el.team_index);
+                resolved_team_id > 0) {
+                auto tit = state.teams.find(resolved_team_id);
                 if (tit != state.teams.end()) {
                     cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                         tit->second.rgb, resolved_el.tint_team_color);

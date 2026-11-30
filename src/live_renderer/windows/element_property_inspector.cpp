@@ -606,7 +606,7 @@ void ElementPropertyInspector::RenderScorecardControls(
             element.sort_order = kSortOrders[sort_idx];
         }
 
-        ImGui::InputInt("Team Index (-1 for all)", &element.team_index);
+        ImGui::InputInt("Team Index (0-based, -1 for all)", &element.team_index);
 
         if (element.type == "team_roster") {
             // Player Profile template selection for team_roster

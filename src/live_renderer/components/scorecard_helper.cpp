@@ -56,6 +56,25 @@ std::vector<int> ScorecardHelper::GetSortedTeamIds(
     return team_ids;
 }
 
+int ScorecardHelper::ResolveTeamId(
+    const GameStateSnapshot& state,
+    int team_index) {
+    if (team_index < 0) {
+        return -1;
+    }
+    std::vector<int> team_ids = GetSortedTeamIds(state, TeamSortOrder::Index);
+    if (team_ids.empty() && !state.teams.empty()) {
+        for (const auto& [id, team] : state.teams) {
+            team_ids.push_back(id);
+        }
+        std::sort(team_ids.begin(), team_ids.end());
+    }
+    if (static_cast<size_t>(team_index) < team_ids.size()) {
+        return team_ids[static_cast<size_t>(team_index)];
+    }
+    return -1;
+}
+
 std::vector<int> ScorecardHelper::GetSortedPlayerIds(
     const GameStateSnapshot& state,
     int team_id,

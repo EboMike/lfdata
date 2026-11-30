@@ -208,7 +208,7 @@ Parameters:
 - **Sort order**: Order of the elements, depends on subclass.
 - **Template**: A template for each element.
 - **Header Template**: An optional template for a header.
-- **Elements**: All, or a specific one by its index.
+- **Elements**: All, or a specific one by its 0-based index.
 - **Background**: The background for this element.
 
 ### Team Scorecard
@@ -221,8 +221,8 @@ Parameters:
 
 - **Add totals**: Boolean. If enabled, will add a final row, always at the end,
   with the stats of the dummy player for the team.
-- **Team index**: If used as a stand-alone element, the index of the team to
-  show the scorecard for.
+- **Team index**: If used as a stand-alone element, the 0-based index of the
+  team to show the scorecard for (ordered by team ID, or `-1` for all/auto).
 - **Scorecard row template**
 - **Scorecard header row template**
 

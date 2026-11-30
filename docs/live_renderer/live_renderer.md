@@ -117,7 +117,8 @@ the window.
   directly into the text field), image/movie assets (`Fit`,
   `Opacity`, `Playback Speed`, `Tint Team Color`), feed settings (`Feed`
   dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster
-  templates and animations, backgrounds/team backgrounds, event scroller `Tilt`, message
+  `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
+  backgrounds, event scroller `Tilt`, message
   display timing, and player profile down effects.
 
 ## Feed Manager

@@ -198,3 +198,16 @@ TEST(ScorecardHelperTest, RowColorStyling) {
     EXPECT_EQ(ScorecardHelper::GetRowTextColor(state.players[101], fire_rgb), fire_rgb);
 }
 
+TEST(ScorecardHelperTest, ResolveTeamIdZeroIndexed) {
+    auto state = MockGameState::CreateMockSM5State();
+
+    // Even when rankings flip so Team 2 is first, index 0 is always Team 1
+    // (lowest team ID) and index 1 is always Team 2.
+    state.team_rankings = {2, 1};
+
+    EXPECT_EQ(ScorecardHelper::ResolveTeamId(state, -1), -1);
+    EXPECT_EQ(ScorecardHelper::ResolveTeamId(state, 0), 1);
+    EXPECT_EQ(ScorecardHelper::ResolveTeamId(state, 1), 2);
+    EXPECT_EQ(ScorecardHelper::ResolveTeamId(state, 2), -1);
+}
+

@@ -26,6 +26,16 @@ public:
         const GameStateSnapshot& state,
         TeamSortOrder sort_order);
 
+    /**
+     * @brief Resolves a 0-based team index to a team ID.
+     *
+     * Maps a 0-based index into the teams sorted by team ID ascending.
+     * Returns -1 if team_index is negative or out of range.
+     */
+    static int ResolveTeamId(
+        const GameStateSnapshot& state,
+        int team_index);
+
     static std::vector<int> GetSortedPlayerIds(
         const GameStateSnapshot& state,
         int team_id,
