@@ -201,3 +201,30 @@ The command line tool has these arguments:
   game is over.
 - --video_out: Filename of the video to generate from the images that were
   rendered.
+
+## User documentation
+
+User-facing documentation is in within `docs/` and focused on its users: For
+almost all files, it means that it describes the UI and the command line
+arguments, not the technical implementation.
+
+Technical details go into files in `design/`.
+
+- `docs/lfdata/`: Information about the general-purpose library that helps
+  processing TDF files and related artifacts.
+  - `lfdata.md`: Information about the Python library that parses TDF files.
+  - `audio_matcher.md`: Information about the tool that pinpoints the start time
+    of a game in a recorded live video of a game.
+- `docs/hud_overlay/`: Information about the HUD overlay system that is
+  generated as an offline process.
+  - `ui.md`: The UI tool to configure the overlay.
+  - `video.md`: The tool to generate videos with the overlay.
+  - `hud_merge.md`: The tool to combine overlay videos and a video file with a
+    recorded game.
+- `docs/live_renderer/`: Information about the system to generate imagery during
+  a livestream as a game is in progress.
+  - `tdf_feeder.md`: The TDF feeder tool.
+  - `live_renderer.md`: The live renderer tool.
+
+IMPORTANT: All code changes that are user-facing need to come with updates to
+the relevant user documentation.

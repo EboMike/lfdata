@@ -4,8 +4,18 @@ A Python project for managing LF data, sourced from TDF files.
 
 ## How to use it
 
-If you're using a prebuild executable, go to the
-[usage instructions](docs/usage.md) to find out how to create a video.
+User documentation is available under `docs/`:
+
+* **General Library & CLI**:
+  * [lfdata Library and CLI](docs/lfdata/lfdata.md)
+  * [Audio Matcher](docs/lfdata/audio_matcher.md)
+* **Offline HUD Overlay**:
+  * [HUD Overlay UI (`lfdata_ui`)](docs/hud_overlay/ui.md)
+  * [HUD Overlay Video Generation](docs/hud_overlay/video.md)
+  * [Merging HUD Overlays (`hudmerge`)](docs/hud_overlay/hud_merge.md)
+* **Live Renderer**:
+  * [TDF Feeder (`tdf-feeder`)](docs/live_renderer/tdf_feeder.md)
+  * [LF Live Renderer (`live_renderer`)](docs/live_renderer/live_renderer.md)
 
 ## Setup
 

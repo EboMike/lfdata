@@ -1,0 +1,126 @@
+# LF Live Renderer (`live_renderer`)
+
+`live_renderer` is a real-time C++/OpenGL application that connects to an
+`lflive` server and renders live scoreboards, game timers, player profiles,
+event scrollers, and game messages across one or more windows for livestreams.
+
+## Command-Line Arguments
+
+```shell
+live_renderer [options]
+```
+
+* `--config <path>`: Path to the global configuration YAML file (default:
+  `live_renderer_config.yaml`).
+* `--preferences <path>`: Path to the local window preferences YAML file
+  (overrides `preferences_file` in global config; default: `preferences.yaml`).
+* `--default-profile-picture-url <url>`: Fallback URL used when a player has no
+  profile picture (can also be set via `DEFAULT_PROFILE_PICTURE_URL` in `.env`).
+* `--lfstats-api-key <key>`: API key for authenticating LFstats requests (can
+  also be set via `LFSTATS_API_KEY` in `.env`).
+* `--lfstats-test-mode` (or `--lfstats-test`): Load competition and player
+  details from local test fixtures instead of live LFstats network requests.
+* `--lfstats-test-data-dir <dir>`: Directory containing LFstats test fixtures.
+* `--max-frames <n>`: Render at most `n` frames before exiting.
+
+## Main Control Window
+
+When launched, `live_renderer` opens the **LF Live Renderer - Control** window
+alongside all configured visualization windows. Closing a visualization window
+minimizes it rather than quitting; closing the Control window (or clicking
+**Quit**) prompts to exit the program. Window positions, sizes, and monitor
+assignments are persisted automatically in the local preferences file.
+
+### Menu Bar
+
+* **File > Open configuration**: Prompts for a global configuration YAML path
+  (with a **Browse...** button), resets state, and loads the new configuration.
+* **File > Settings**: Opens a modal dialog to edit and save:
+  * **Server IP / Host** and **Consumer Port** for the `lflive` connection.
+  * **UI Configuration File** path (with **Browse...**).
+  * **Default Profile Picture URL**.
+* **Help > About**: Displays application name, version, and author.
+
+### Controls
+
+* **Connection Status**: Shows live connection state to the `lflive` server.
+* **Competition**: Dropdown populated from LFstats (displays `Loading...` while
+  fetching or `ERROR` on failure). Selecting a competition loads player profile
+  pictures, team logos, and the tournament schedule for competition
+  placeholders.
+* **Reconnect**: Reconnects to the `lflive` server and requests a fresh game
+  state.
+* **UI Editor**: Switches the Control window into **UI Editor Mode**.
+* **Feeds**: Opens the **Feed Manager** window.
+* **Latency**: Opens the **Latency** adjustment and measurement window.
+* **Quit**: Opens a confirmation dialog to exit the application.
+
+## UI Editor Mode
+
+In UI Editor Mode, only the currently selected visualization window (or active
+template) is displayed at a time, and an orange selection box with a
+bottom-right resize handle lets you drag to move or resize elements directly in
+the window.
+
+### Top Controls
+
+* **New window**: Opens a modal to create a new visualization window with a
+  title and an optional **Enforce Aspect Ratio** setting.
+* **Previous / Next**: Cycles through configured visualization windows.
+* **Add element**: Opens a modal to insert a new render element into the active
+  window or template (filtered to types valid in the current context).
+* **New template**: Opens a modal to create a reusable `scorecard_row`,
+  `scorecard_header_row`, or `player_profile` template and opens it for
+  editing.
+* **Save & Exit** (or **Done with template** while editing a template): Saves
+  the UI configuration YAML file and returns to normal mode (or exits template
+  editing back to window editing). Closing the Control window in editor mode
+  also saves and exits.
+
+### Global Properties, Templates, and Window Properties
+
+* **Global Properties**: Sets the **Default Font** (with a **Select...** font
+  picker where supported).
+* **Templates**: Lists all templates; click a template to edit its layout,
+  **Template Extents (Width, Height)**, and (for `player_profile`) template-wide
+  **Dim While Down** and **Shake on Down** effects.
+* **Active Window**: Displays the active window's ID, title, resolution, and
+  element count, plus **Enforce Aspect Ratio** with presets (`16:9`, `4:3`,
+  `16:10`, `21:9`, `1:1`, `9:16`, `Custom`) and custom `W : H` inputs. When an
+  aspect ratio is specified, the window's dimensions are constrained to that
+  ratio both in UI Editor Mode and in normal mode.
+* **Elements List & Property Inspector**: Lists all elements in the active
+  window or template. Selecting an element highlights it in the preview and
+  opens controls to **Move Up**, **Move Down**, **Delete Element**, and edit
+  geometry (`X`, `Y`, `Width`, `Height`, `Z Position`, `Padding`, `Margin`),
+  typography/timer settings, image/movie assets (`Fit`, `Opacity`, `Playback
+  Speed`, `Tint Team Color`), scorecard/roster templates and animations,
+  backgrounds/team backgrounds, event scroller `Tilt`, message display timing,
+  and player profile down effects.
+
+## Feed Manager
+
+Click **Feeds** in the Control window to manage live RTSP camera feeds shown in
+a responsive grid:
+
+* Click **Add new feed** to open **Feed Settings** and enter a **Name** and
+  **RTSP URL**. The dialog validates and previews the stream live.
+* Click any feed cell in the grid to edit its **Name** or **RTSP URL**, or click
+  **Remove** to delete it.
+
+Changes are saved to the global configuration YAML file.
+
+## Latency Window
+
+Click **Latency** in the Control window to view or calibrate livestream delay:
+
+* **Latency (ms)**: Enter an integer offset in milliseconds; changes take effect
+  immediately and are saved to the global configuration file.
+* **Automatic latency (RTMP)**: Enter an RTMP stream URL (for example,
+  `rtmp://127.0.0.1:1935/live/gopro`) and click **Go**. Point the camera at
+  the red top half of the split window; after the 3-second countdown switches to
+  green, the tool detects green in the RTMP feed and updates the latency
+  setting automatically.
+* **Manual latency measurement**: Counts down from `5` to `0`, plays a beep at
+  `0`, and records the elapsed milliseconds until you press **Space** or click
+  the button.
