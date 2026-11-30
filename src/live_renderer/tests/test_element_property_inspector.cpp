@@ -1,0 +1,118 @@
+#include <algorithm>
+#include <string>
+#include <gtest/gtest.h>
+#include <imgui.h>
+#include "live_renderer/windows/element_property_inspector.hpp"
+
+using namespace live_renderer;
+
+class ElementPropertyInspectorTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        IMGUI_CHECKVERSION();
+        ctx_ = ImGui::CreateContext();
+        ImGuiIO& io = ImGui::GetIO();
+        io.DisplaySize = ImVec2(1024.0f, 768.0f);
+        unsigned char* pixels = nullptr;
+        int width = 0;
+        int height = 0;
+        io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    }
+
+    void TearDown() override {
+        if (ctx_) {
+            ImGui::DestroyContext(ctx_);
+            ctx_ = nullptr;
+        }
+    }
+
+    ImGuiContext* ctx_ = nullptr;
+};
+
+TEST_F(
+    ElementPropertyInspectorTest,
+    TemplateArgumentsContainAllGlobalAndPlayerPlaceholders) {
+    const auto& args = ElementPropertyInspector::GetTemplateArguments();
+    EXPECT_GE(args.size(), 29u);
+
+    auto has_placeholder = [&args](const std::string& name) {
+        return std::any_of(
+            args.begin(), args.end(), [&name](const TemplateArgumentInfo& info) {
+                return std::string(info.placeholder) == name;
+            });
+    };
+
+    for (const auto& info : args) {
+        ASSERT_NE(info.placeholder, nullptr);
+        ASSERT_NE(info.scope, nullptr);
+        ASSERT_NE(info.meaning, nullptr);
+        EXPECT_FALSE(std::string(info.placeholder).empty());
+        EXPECT_FALSE(std::string(info.scope).empty());
+        EXPECT_FALSE(std::string(info.meaning).empty());
+    }
+
+    EXPECT_TRUE(has_placeholder("{game_type}"));
+    EXPECT_TRUE(has_placeholder("{center}"));
+    EXPECT_TRUE(has_placeholder("{competition_name}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_1_name}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_2_name}"));
+    EXPECT_TRUE(has_placeholder("{next_scheduled_game_team_1_name}"));
+    EXPECT_TRUE(has_placeholder("{next_scheduled_game_team_2_name}"));
+
+    EXPECT_TRUE(has_placeholder("{name}"));
+    EXPECT_TRUE(has_placeholder("{player_name}"));
+    EXPECT_TRUE(has_placeholder("{score}"));
+    EXPECT_TRUE(has_placeholder("{lives}"));
+    EXPECT_TRUE(has_placeholder("{ammo}"));
+    EXPECT_TRUE(has_placeholder("{shots}"));
+    EXPECT_TRUE(has_placeholder("{missiles}"));
+    EXPECT_TRUE(has_placeholder("{special_points}"));
+    EXPECT_TRUE(has_placeholder("{role}"));
+    EXPECT_TRUE(has_placeholder("{goals}"));
+    EXPECT_TRUE(has_placeholder("{assists}"));
+    EXPECT_TRUE(has_placeholder("{clears}"));
+    EXPECT_TRUE(has_placeholder("{steals}"));
+    EXPECT_TRUE(has_placeholder("{zaps}"));
+    EXPECT_TRUE(has_placeholder("{medic_hits}"));
+    EXPECT_TRUE(has_placeholder("{shots_fired}"));
+    EXPECT_TRUE(has_placeholder("{shots_landed}"));
+    EXPECT_TRUE(has_placeholder("{accuracy}"));
+    EXPECT_TRUE(has_placeholder("{nukes_activated}"));
+    EXPECT_TRUE(has_placeholder("{nukes_detonated}"));
+    EXPECT_TRUE(has_placeholder("{missiles_fired}"));
+    EXPECT_TRUE(has_placeholder("{missiles_landed}"));
+}
+
+TEST_F(
+    ElementPropertyInspectorTest,
+    RenderTextElementAndTemplateArgumentsWindowWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    EXPECT_FALSE(inspector.IsTemplateArgumentsWindowOpen());
+
+    ElementConfig el;
+    el.type = "user_text";
+    el.text = "{game_type}";
+    UIConfig ui_config;
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    inspector.RenderTemplateArgumentsWindow();
+    ImGui::Render();
+
+    inspector.SetTemplateArgumentsWindowOpen(true);
+    EXPECT_TRUE(inspector.IsTemplateArgumentsWindowOpen());
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    inspector.RenderTemplateArgumentsWindow();
+    ImGui::Render();
+
+    inspector.SetTemplateArgumentsWindowOpen(false);
+    EXPECT_FALSE(inspector.IsTemplateArgumentsWindowOpen());
+}

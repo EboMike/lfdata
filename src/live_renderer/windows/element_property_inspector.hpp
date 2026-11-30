@@ -3,9 +3,19 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 #include "live_renderer/config/ui_config.hpp"
 
 namespace live_renderer {
+
+/**
+ * @brief Describes a single template placeholder argument and its meaning.
+ */
+struct TemplateArgumentInfo {
+    const char* placeholder;
+    const char* scope;
+    const char* meaning;
+};
 
 /**
  * @brief Property inspector component for viewing and modifying ElementConfig properties.
@@ -38,6 +48,25 @@ public:
         const UIConfig& ui_config,
         const Callbacks& callbacks = {});
 
+    /**
+     * @brief Renders the floating Template Arguments reference window when open.
+     */
+    void RenderTemplateArgumentsWindow();
+
+    bool IsTemplateArgumentsWindowOpen() const {
+        return show_template_args_window_;
+    }
+
+    void SetTemplateArgumentsWindowOpen(bool open) {
+        show_template_args_window_ = open;
+    }
+
+    /**
+     * @brief Returns all supported template placeholder arguments and meanings.
+     * @return Const reference to the static list of TemplateArgumentInfo entries.
+     */
+    static const std::vector<TemplateArgumentInfo>& GetTemplateArguments();
+
 private:
     void RenderHeaderAndActions(
         const ElementConfig& element,
@@ -66,6 +95,7 @@ private:
         bool is_movie);
 
     std::string config_dir_;
+    bool show_template_args_window_ = false;
 };
 
 }  // namespace live_renderer

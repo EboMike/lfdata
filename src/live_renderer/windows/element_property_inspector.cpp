@@ -49,6 +49,29 @@ const char* const kOrientations[] = {"vertical", "horizontal"};
 const char* const kSortOrders[] = {"ranking", "index"};
 const char* const kFitModes[] = {"stretch", "scale", "crop"};
 
+bool RenderInfoIconButton(const char* id, float size) {
+    const bool clicked = ImGui::Button(id, ImVec2(size, size));
+    const ImVec2 min_pos = ImGui::GetItemRectMin();
+    const ImVec2 max_pos = ImGui::GetItemRectMax();
+    const ImVec2 center(
+        (min_pos.x + max_pos.x) * 0.5f,
+        (min_pos.y + max_pos.y) * 0.5f);
+    const float radius = size * 0.34f;
+    const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    draw_list->AddCircle(center, radius, color, 24, 1.5f);
+
+    const float dot_y = center.y - radius * 0.42f;
+    draw_list->AddCircleFilled(
+        ImVec2(center.x, dot_y), std::max(1.2f, size * 0.06f), color);
+    draw_list->AddLine(
+        ImVec2(center.x, center.y - radius * 0.12f),
+        ImVec2(center.x, center.y + radius * 0.52f),
+        color,
+        1.5f);
+    return clicked;
+}
+
 }  // namespace
 
 void ElementPropertyInspector::Render(
@@ -190,10 +213,28 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
             char text_buf[512]{};
             std::snprintf(
                 text_buf, sizeof(text_buf), "%s", element.text.c_str());
+            const float btn_size = ImGui::GetFrameHeight();
+            const float spacing = ImGui::GetStyle().ItemSpacing.x;
+            const float label_w =
+                ImGui::CalcTextSize("Text Content / Pattern").x;
+            const float input_w = std::max(
+                80.0f,
+                ImGui::GetContentRegionAvail().x - btn_size -
+                    spacing * 2.0f - label_w);
+            ImGui::SetNextItemWidth(input_w);
             if (ImGui::InputText(
-                    "Text Content / Pattern", text_buf, sizeof(text_buf))) {
+                    "##text_content", text_buf, sizeof(text_buf))) {
                 element.text = text_buf;
             }
+            ImGui::SameLine();
+            if (RenderInfoIconButton("##text_template_info", btn_size)) {
+                show_template_args_window_ = true;
+            }
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("Show available template arguments");
+            }
+            ImGui::SameLine();
+            ImGui::TextUnformatted("Text Content / Pattern");
         }
 
         char font_buf[128]{};
@@ -794,6 +835,126 @@ void ElementPropertyInspector::RenderPlayerProfileEffectsControls(
             10.0f,
             "%.2f s");
     }
+}
+
+const std::vector<TemplateArgumentInfo>&
+ElementPropertyInspector::GetTemplateArguments() {
+    static const std::vector<TemplateArgumentInfo> kTemplateArgs = {
+        {"{game_type}", "Game",
+         "Current game type (for example, SM5 or Laserball)."},
+        {"{center}", "Game",
+         "Center name, or center ID if no name is configured."},
+        {"{competition_name}", "Game",
+         "Name of the active competition, or empty if none is selected."},
+        {"{competition_team_1_name}", "Game",
+         "Name of team 1 in the current scheduled competition game."},
+        {"{competition_team_2_name}", "Game",
+         "Name of team 2 in the current scheduled competition game."},
+        {"{next_scheduled_game_team_1_name}", "Game",
+         "Name of team 1 in the next scheduled game, or empty if none."},
+        {"{next_scheduled_game_team_2_name}", "Game",
+         "Name of team 2 in the next scheduled game, or empty if none."},
+        {"{name}", "Player",
+         "Player display name (empty for dummy or unfilled slots)."},
+        {"{player_name}", "Player",
+         "Alias for {name}; player display name."},
+        {"{score}", "Player",
+         "Player's current score."},
+        {"{lives}", "Player",
+         "Player's remaining lives."},
+        {"{ammo}", "Player",
+         "Player's remaining shots (ammo)."},
+        {"{shots}", "Player",
+         "Alias for {ammo}; player's remaining shots."},
+        {"{missiles}", "Player",
+         "Player's remaining missiles."},
+        {"{special_points}", "Player",
+         "Player's special points."},
+        {"{role}", "Player",
+         "Player's role (Commander, Heavy, Scout, Ammo, Medic, etc.)."},
+        {"{goals}", "Player",
+         "Player's goals scored."},
+        {"{assists}", "Player",
+         "Player's assists."},
+        {"{clears}", "Player",
+         "Player's clears."},
+        {"{steals}", "Player",
+         "Player's steals."},
+        {"{zaps}", "Player",
+         "Player's zaps (blocks)."},
+        {"{medic_hits}", "Player",
+         "Player's medic hits."},
+        {"{shots_fired}", "Player",
+         "Total shots fired by the player."},
+        {"{shots_landed}", "Player",
+         "Total shots landed by the player."},
+        {"{accuracy}", "Player",
+         "Player's shooting accuracy."},
+        {"{nukes_activated}", "Player",
+         "Number of nukes activated by the player."},
+        {"{nukes_detonated}", "Player",
+         "Number of nukes detonated by the player."},
+        {"{missiles_fired}", "Player",
+         "Total missiles fired by the player."},
+        {"{missiles_landed}", "Player",
+         "Total missiles landed by the player."},
+    };
+    return kTemplateArgs;
+}
+
+void ElementPropertyInspector::RenderTemplateArgumentsWindow() {
+    if (!show_template_args_window_) {
+        return;
+    }
+
+    ImGui::SetNextWindowSize(ImVec2(640.0f, 440.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(
+            "Template Arguments", &show_template_args_window_)) {
+        ImGui::TextWrapped(
+            "Use these placeholders in Text Content / Pattern. "
+            "Player placeholders apply inside player_profile and "
+            "scorecard_row templates.");
+        ImGui::Spacing();
+
+        const float footer_height =
+            ImGui::GetFrameHeightWithSpacing() +
+            ImGui::GetStyle().ItemSpacing.y;
+        const ImGuiTableFlags table_flags =
+            ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
+            ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable |
+            ImGuiTableFlags_SizingStretchProp;
+        if (ImGui::BeginTable(
+                "TemplateArgsTable",
+                3,
+                table_flags,
+                ImVec2(0.0f, -footer_height))) {
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableSetupColumn(
+                "Argument", ImGuiTableColumnFlags_WidthFixed, 230.0f);
+            ImGui::TableSetupColumn(
+                "Scope", ImGuiTableColumnFlags_WidthFixed, 70.0f);
+            ImGui::TableSetupColumn(
+                "Meaning", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableHeadersRow();
+
+            for (const auto& arg : GetTemplateArguments()) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(arg.placeholder);
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(arg.scope);
+                ImGui::TableNextColumn();
+                ImGui::TextWrapped("%s", arg.meaning);
+            }
+            ImGui::EndTable();
+        }
+
+        ImGui::Spacing();
+        if (ImGui::Button("Close", ImVec2(100.0f, 0.0f))) {
+            show_template_args_window_ = false;
+        }
+    }
+    ImGui::End();
 }
 
 }  // namespace live_renderer

@@ -185,6 +185,7 @@ add_executable(live_renderer_tests
     tests/test_competition.cpp
     tests/test_lfstats_fetcher.cpp
     tests/test_shake_tracker.cpp
+    tests/test_element_property_inspector.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

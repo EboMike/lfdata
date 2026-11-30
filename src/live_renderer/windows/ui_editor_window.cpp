@@ -403,6 +403,7 @@ void UIEditorWindow::RenderImGui() {
         RenderModals();
     }
     ImGui::End();
+    property_inspector_.RenderTemplateArgumentsWindow();
 }
 
 void UIEditorWindow::RenderGlobalProperties() {
