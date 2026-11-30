@@ -161,3 +161,26 @@ TEST_F(
     inspector.InsertTemplateArgument(&el, "!");
     EXPECT_EQ(el.text, "Hello {game_type} - {center}!");
 }
+
+TEST_F(ElementPropertyInspectorTest, RenderFeedElementWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    ElementConfig el;
+    el.type = "feed";
+    el.feed_name = "Cam 1";
+    el.feed_container_name = "PrimaryFeed";
+    UIConfig ui_config;
+    std::vector<FeedConfig> feeds = {
+        {"Cam 1", "rtsp://127.0.0.1:8554/ch1"},
+        {"Cam 2", "rtsp://127.0.0.1:8554/ch2"}
+    };
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config, {}, feeds);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_EQ(el.feed_name, "Cam 1");
+    EXPECT_EQ(el.feed_container_name, "PrimaryFeed");
+}

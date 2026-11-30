@@ -18,6 +18,7 @@
 #include <SDL_syswm.h>
 #endif
 #include "live_renderer/render/render_geometry.hpp"
+#include "live_renderer/render/texture_fit.hpp"
 #include "live_renderer/windows/ui_editor_window.hpp"
 
 namespace live_renderer {
@@ -78,6 +79,16 @@ WindowManager::~WindowManager() {
         DestroyWindowInstance(*template_instance_);
         template_instance_.reset();
     }
+    for (auto& [name, slot] : feed_slots_) {
+        if (slot.reader) {
+            slot.reader->Close();
+        }
+        if (slot.texture_id != 0) {
+            GLuint tex = static_cast<GLuint>(slot.texture_id);
+            glDeleteTextures(1, &tex);
+        }
+    }
+    feed_slots_.clear();
     for (auto& instance : instances_) {
         DestroyWindowInstance(instance);
     }
@@ -92,6 +103,105 @@ void WindowManager::SetCallerDirectory(const std::string& dir) {
     if (movie_manager_) {
         movie_manager_->SetCallerDirectory(dir);
     }
+}
+
+void WindowManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
+    feeds_ = feeds;
+    for (auto it = feed_slots_.begin(); it != feed_slots_.end(); ) {
+        auto cfg_it = std::find_if(
+            feeds_.begin(),
+            feeds_.end(),
+            [&](const FeedConfig& f) { return f.name == it->first; });
+        if (cfg_it == feeds_.end() || cfg_it->url != it->second.url) {
+            if (it->second.reader) {
+                it->second.reader->Close();
+            }
+            if (it->second.texture_id != 0) {
+                GLuint tex = static_cast<GLuint>(it->second.texture_id);
+                glDeleteTextures(1, &tex);
+            }
+            it = feed_slots_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
+    const auto cfg_it = std::find_if(
+        feeds_.begin(),
+        feeds_.end(),
+        [&](const FeedConfig& f) { return f.name == cmd.texture_asset; });
+    if (cfg_it == feeds_.end() || cfg_it->url.empty()) {
+        return;
+    }
+
+    auto& slot = feed_slots_[cmd.texture_asset];
+    if (!slot.reader) {
+        slot.url = cfg_it->url;
+        slot.reader = std::make_unique<RtspFeedReader>();
+        slot.reader->Open(slot.url);
+    }
+
+    int fw = 0;
+    int fh = 0;
+    if (slot.reader->CopyLatestFrameRgba(
+            slot.rgba_buf, fw, fh, slot.frame_seq) &&
+        fw > 0 && fh > 0 && !slot.rgba_buf.empty()) {
+        if (slot.texture_id == 0) {
+            GLuint tex = 0;
+            glGenTextures(1, &tex);
+            slot.texture_id = static_cast<unsigned int>(tex);
+            glBindTexture(GL_TEXTURE_2D, tex);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        } else {
+            glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(slot.texture_id));
+        }
+
+        if (slot.width != fw || slot.height != fh) {
+            slot.width = fw;
+            slot.height = fh;
+            glTexImage2D(
+                GL_TEXTURE_2D,
+                0,
+                GL_RGBA,
+                fw,
+                fh,
+                0,
+                GL_RGBA,
+                GL_UNSIGNED_BYTE,
+                slot.rgba_buf.data());
+        } else {
+            glTexSubImage2D(
+                GL_TEXTURE_2D,
+                0,
+                0,
+                0,
+                fw,
+                fh,
+                GL_RGBA,
+                GL_UNSIGNED_BYTE,
+                slot.rgba_buf.data());
+        }
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
+    if (slot.texture_id == 0 || slot.width <= 0 || slot.height <= 0) {
+        return;
+    }
+
+    const TextureFitResult fit_res = TextureFit::Compute(
+        cmd.pixel_rect, slot.width, slot.height, cmd.fit);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(slot.texture_id));
+    glColor4f(1.0f, 1.0f, 1.0f, cmd.opacity);
+    RenderGeometry::DrawTexturedQuad(
+        fit_res.pixel_rect, fit_res.uv_rect, cmd.corner_radius);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_TEXTURE_2D);
 }
 
 void WindowManager::CreateWindowInstance(
@@ -713,7 +823,9 @@ void WindowManager::RenderWindowBatch(
                 font_renderer_->RenderText(cmd, current_time_ms);
             }
         } else if (cmd.type == RenderCommand::Type::TexturedQuad) {
-            if (cmd.is_movie && movie_manager_) {
+            if (cmd.is_feed) {
+                RenderFeedQuad(cmd);
+            } else if (cmd.is_movie && movie_manager_) {
                 movie_manager_->RenderMovieQuad(cmd, current_time_ms);
             } else if (texture_manager_) {
                 texture_manager_->RenderTexturedQuad(cmd);

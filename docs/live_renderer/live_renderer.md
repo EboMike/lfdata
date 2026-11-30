@@ -114,8 +114,9 @@ the window.
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert
   directly into the text field), image/movie assets (`Fit`,
-  `Opacity`, `Playback Speed`, `Tint Team Color`), scorecard/roster templates
-  and animations, backgrounds/team backgrounds, event scroller `Tilt`, message
+  `Opacity`, `Playback Speed`, `Tint Team Color`), feed settings (`Feed`
+  dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster
+  templates and animations, backgrounds/team backgrounds, event scroller `Tilt`, message
   display timing, and player profile down effects.
 
 ## Feed Manager

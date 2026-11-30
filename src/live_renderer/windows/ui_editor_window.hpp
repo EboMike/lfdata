@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/windows/element_property_inspector.hpp"
 
@@ -30,6 +31,12 @@ public:
     void SetCallbacks(Callbacks callbacks);
     void SetUIConfigFile(const std::string& path) { ui_config_file_ = path; }
     const std::string& GetUIConfigFile() const { return ui_config_file_; }
+    void SetAvailableFeeds(const std::vector<FeedConfig>& feeds) {
+        available_feeds_ = feeds;
+    }
+    const std::vector<FeedConfig>& GetAvailableFeeds() const {
+        return available_feeds_;
+    }
 
     /**
      * @brief Renders the UI Editor Control interface using Dear ImGui.
@@ -124,6 +131,7 @@ private:
     int selected_element_index_ = -1; // -1 means no element selected
 
     ElementPropertyInspector property_inspector_;
+    std::vector<FeedConfig> available_feeds_;
 
     // Modals state
     bool show_new_window_modal_ = false;

@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 
 namespace live_renderer {
@@ -47,7 +48,8 @@ public:
     void Render(
         ElementConfig& element,
         const UIConfig& ui_config,
-        const Callbacks& callbacks = {});
+        const Callbacks& callbacks = {},
+        const std::vector<FeedConfig>& feeds = {});
 
     /**
      * @brief Renders the floating Template Arguments reference window when open.
@@ -91,6 +93,8 @@ private:
     void RenderTextControls(ElementConfig& element);
     void RenderImageControls(ElementConfig& element);
     void RenderMovieControls(ElementConfig& element);
+    void RenderFeedControls(
+        ElementConfig& element, const std::vector<FeedConfig>& feeds);
     void RenderScorecardControls(
         ElementConfig& element, const UIConfig& ui_config);
     void RenderBackgroundControls(ElementConfig& element);

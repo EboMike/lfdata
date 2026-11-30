@@ -78,7 +78,8 @@ bool RenderInfoIconButton(const char* id, float size) {
 void ElementPropertyInspector::Render(
     ElementConfig& element,
     const UIConfig& ui_config,
-    const Callbacks& callbacks) {
+    const Callbacks& callbacks,
+    const std::vector<FeedConfig>& feeds) {
     RenderHeaderAndActions(element, callbacks);
     ImGui::Spacing();
     RenderGeometryControls(element);
@@ -88,6 +89,8 @@ void ElementPropertyInspector::Render(
     RenderImageControls(element);
     ImGui::Spacing();
     RenderMovieControls(element);
+    ImGui::Spacing();
+    RenderFeedControls(element, feeds);
     ImGui::Spacing();
     RenderScorecardControls(element, ui_config);
     ImGui::Spacing();
@@ -456,6 +459,78 @@ void ElementPropertyInspector::RenderMovieControls(ElementConfig& element) {
             0.0f,
             1.0f,
             "%.2f");
+    }
+}
+
+void ElementPropertyInspector::RenderFeedControls(
+    ElementConfig& element,
+    const std::vector<FeedConfig>& feeds) {
+    if (element.type != "feed") {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader("Feed", ImGuiTreeNodeFlags_DefaultOpen)) {
+        std::string preview = "(None)";
+        if (!element.feed_name.empty()) {
+            bool found = false;
+            for (const auto& feed : feeds) {
+                if (feed.name == element.feed_name) {
+                    found = true;
+                    break;
+                }
+            }
+            preview = found
+                ? element.feed_name
+                : (element.feed_name + " (missing)");
+        }
+
+        if (ImGui::BeginCombo("Feed##feed_select", preview.c_str())) {
+            const bool none_selected = element.feed_name.empty();
+            if (ImGui::Selectable("(None)", none_selected)) {
+                element.feed_name.clear();
+            }
+            if (none_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+
+            for (size_t i = 0; i < feeds.size(); ++i) {
+                const bool is_selected = (element.feed_name == feeds[i].name);
+                std::string label = feeds[i].name + "##feed_" +
+                    std::to_string(i);
+                if (ImGui::Selectable(label.c_str(), is_selected)) {
+                    element.feed_name = feeds[i].name;
+                }
+                if (is_selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
+
+        char container_buf[256]{};
+        std::snprintf(
+            container_buf,
+            sizeof(container_buf),
+            "%s",
+            element.feed_container_name.c_str());
+        if (ImGui::InputText(
+                "Feed container name", container_buf, sizeof(container_buf))) {
+            element.feed_container_name = container_buf;
+        }
+
+        ImGui::SliderFloat(
+            "Opacity##feed", &element.opacity, 0.0f, 1.0f, "%.2f");
+
+        int current_fit = 0;
+        if (element.fit == "scale") current_fit = 1;
+        else if (element.fit == "crop") current_fit = 2;
+        if (ImGui::Combo(
+                "Fit Mode##feed",
+                &current_fit,
+                kFitModes,
+                IM_ARRAYSIZE(kFitModes))) {
+            element.fit = kFitModes[current_fit];
+        }
     }
 }
 

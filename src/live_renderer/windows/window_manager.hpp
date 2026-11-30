@@ -10,8 +10,10 @@
 #include <vector>
 #include <unordered_map>
 #include <SDL.h>
+#include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/preferences_manager.hpp"
 #include "live_renderer/config/ui_config.hpp"
+#include "live_renderer/feeds/rtsp_feed_reader.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 #include "live_renderer/render/movie_manager.hpp"
 #include "live_renderer/render/texture_manager.hpp"
@@ -182,6 +184,13 @@ public:
     void SetCallerDirectory(const std::string& dir);
 
     /**
+     * @brief Updates the configured live RTSP feeds available for "feed" elements.
+     *
+     * @param feeds Vector of FeedConfig entries from GlobalConfig.
+     */
+    void SetFeeds(const std::vector<FeedConfig>& feeds);
+
+    /**
      * @brief Gets the current preferences manager pointer.
      *
      * @return Pointer to PreferencesManager, or nullptr if none set.
@@ -245,6 +254,17 @@ private:
         const WindowInstance& instance,
         const RenderBatch& batch,
         int64_t current_time_ms = 0);
+    void RenderFeedQuad(const RenderCommand& cmd);
+
+    struct FeedRenderSlot {
+        std::string url;
+        std::unique_ptr<RtspFeedReader> reader;
+        unsigned int texture_id = 0;
+        int width = 0;
+        int height = 0;
+        uint64_t frame_seq = 0;
+        std::vector<uint8_t> rgba_buf;
+    };
 
 #ifdef _WIN32
     static void SDLCALL WindowsMessageHook(
@@ -270,6 +290,8 @@ private:
     std::unique_ptr<FontRenderer> font_renderer_;
     std::unique_ptr<TextureManager> texture_manager_;
     std::unique_ptr<MovieManager> movie_manager_;
+    std::vector<FeedConfig> feeds_;
+    std::unordered_map<std::string, FeedRenderSlot> feed_slots_;
     UIEditorInteraction editor_interaction_;
 };
 

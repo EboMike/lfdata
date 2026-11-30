@@ -153,7 +153,8 @@ void UIEditorWindow::RenderSelectedElementInspector() {
             [this]() { DeleteSelectedElement(); },
             [this]() { MoveSelectedElementUp(); },
             [this]() { MoveSelectedElementDown(); }
-        });
+        },
+        available_feeds_);
 }
 
 }  // namespace live_renderer

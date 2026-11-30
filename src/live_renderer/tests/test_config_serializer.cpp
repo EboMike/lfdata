@@ -398,4 +398,38 @@ TEST(ConfigSerializerTest, RoundTripSelectedCompetitionSlugInPreferences) {
     std::filesystem::remove(pref_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripFeedElement) {
+    const std::string ui_path = "test_feed_ui.yaml";
+    UIConfig ui;
+    WindowConfig win;
+    win.id = 1;
+    win.title = "Feed Window";
+    win.rect = {0, 0, 1280, 720};
+
+    ElementConfig feed_el;
+    feed_el.type = "feed";
+    feed_el.feed_name = "Arena Cam 1";
+    feed_el.feed_container_name = "MainStream";
+    feed_el.fit = "crop";
+    feed_el.opacity = 0.8f;
+    win.elements.push_back(feed_el);
+    ui.windows.push_back(win);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.windows.size(), 1u);
+    ASSERT_EQ(loaded.windows[0].elements.size(), 1u);
+    const auto& loaded_el = loaded.windows[0].elements[0];
+    EXPECT_EQ(loaded_el.type, "feed");
+    EXPECT_EQ(loaded_el.feed_name, "Arena Cam 1");
+    EXPECT_EQ(loaded_el.feed_container_name, "MainStream");
+    EXPECT_EQ(loaded_el.fit, "crop");
+    EXPECT_FLOAT_EQ(loaded_el.opacity, 0.8f);
+
+    std::filesystem::remove(ui_path);
+}
+
 

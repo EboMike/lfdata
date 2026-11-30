@@ -178,6 +178,7 @@ int main(int argc, char* argv[]) {
     live_renderer::MainControlWindow control_window(
         config_path, global_cfg, ui_cfg, state_store, client, stats_fetcher);
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
+    editor_window.SetAvailableFeeds(global_cfg.feeds);
     live_renderer::FeedManagerWindow feed_manager_window(global_cfg.feeds);
     live_renderer::LatencyMeterWindow latency_meter_window;
     latency_meter_window.SetLatencyMs(global_cfg.latency_ms);
@@ -243,6 +244,7 @@ int main(int argc, char* argv[]) {
         ui_cfg, gl_context, &pref_manager);
     window_manager.SetCallerDirectory(caller_dir);
     window_manager.SetMainWindow(main_window);
+    window_manager.SetFeeds(global_cfg.feeds);
 
     control_window.SetCallbacks({
         .on_reconnect = []() {},
@@ -257,6 +259,8 @@ int main(int argc, char* argv[]) {
         },
         .on_open_configuration = [&](const std::string&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
+            editor_window.SetAvailableFeeds(global_cfg.feeds);
+            window_manager.SetFeeds(global_cfg.feeds);
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
             latency_meter_window.SetLatencyMs(global_cfg.latency_ms);
@@ -285,6 +289,8 @@ int main(int argc, char* argv[]) {
 
     feed_manager_window.SetCallbacks({
         .on_feeds_changed = [&](const std::vector<live_renderer::FeedConfig>&) {
+            editor_window.SetAvailableFeeds(global_cfg.feeds);
+            window_manager.SetFeeds(global_cfg.feeds);
             live_renderer::ConfigSerializer::SaveGlobalConfig(config_path, global_cfg);
         }
     });

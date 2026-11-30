@@ -229,6 +229,10 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["timer_mode"]) el.timer_mode = node["timer_mode"].as<std::string>();
     if (node["image_file"]) el.image_file = node["image_file"].as<std::string>();
     if (node["movie_file"]) el.movie_file = node["movie_file"].as<std::string>();
+    if (node["feed_name"]) el.feed_name = node["feed_name"].as<std::string>();
+    if (node["feed_container_name"]) {
+        el.feed_container_name = node["feed_container_name"].as<std::string>();
+    }
     if (node["fit"]) el.fit = node["fit"].as<std::string>();
     if (node["playback_speed"]) {
         el.playback_speed = node["playback_speed"].as<float>();
@@ -397,6 +401,11 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (!el.image_file.empty()) out << YAML::Key << "image_file" << YAML::Value << el.image_file;
     if (!el.movie_file.empty()) out << YAML::Key << "movie_file" << YAML::Value << el.movie_file;
+    if (!el.feed_name.empty()) out << YAML::Key << "feed_name" << YAML::Value << el.feed_name;
+    if (!el.feed_container_name.empty()) {
+        out << YAML::Key << "feed_container_name" << YAML::Value
+            << el.feed_container_name;
+    }
     if (!el.fit.empty() && el.fit != "stretch") {
         out << YAML::Key << "fit" << YAML::Value << el.fit;
     }

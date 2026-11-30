@@ -69,6 +69,8 @@ struct ElementConfig {
     std::string timer_mode = "remaining";         // For game_timer: "remaining" or "elapsed"
     std::string image_file;                       // Path to image asset
     std::string movie_file;                       // Path to movie asset
+    std::string feed_name;                        // Feed name from GlobalConfig::feeds
+    std::string feed_container_name;              // Feed container name
     std::string fit = "stretch";                  // "stretch", "scale", "crop"
     float playback_speed = 1.0f;                  // Playback speed multiplier
     float tint_team_color = 0.0f;                 // Tint team color (0 to 1)

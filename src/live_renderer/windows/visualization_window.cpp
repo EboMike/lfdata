@@ -357,6 +357,17 @@ void VisualizationWindow::GenerateElementCommands(
             }
             batch.commands.push_back(cmd);
         }
+    } else if (resolved_el.type == "feed") {
+        if (!resolved_el.feed_name.empty()) {
+            RenderCommand cmd;
+            cmd.type = RenderCommand::Type::TexturedQuad;
+            cmd.pixel_rect = content_px_rect;
+            cmd.texture_asset = resolved_el.feed_name;
+            cmd.opacity = resolved_el.opacity;
+            cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+            cmd.is_feed = true;
+            batch.commands.push_back(cmd);
+        }
     } else if (resolved_el.type == "team_scorecard") {
         int team_id = resolved_el.team_index;
         if (team_id <= 0) {

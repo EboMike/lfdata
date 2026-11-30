@@ -1563,6 +1563,34 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     EXPECT_EQ(pics[1], "assets/default_player.png");
 }
 
+TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1000, 1000};
+
+    ElementConfig feed_el;
+    feed_el.type = "feed";
+    feed_el.feed_name = "Cam 1";
+    feed_el.feed_container_name = "ArenaView";
+    feed_el.fit = "scale";
+    feed_el.opacity = 0.9f;
+    feed_el.rect = {0.1f, 0.2f, 0.5f, 0.4f};
+    wcfg.elements.push_back(feed_el);
+
+    GameStateSnapshot state;
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    ASSERT_EQ(batch.commands.size(), 1u);
+    const auto& cmd = batch.commands[0];
+    EXPECT_EQ(cmd.type, RenderCommand::Type::TexturedQuad);
+    EXPECT_TRUE(cmd.is_feed);
+    EXPECT_EQ(cmd.texture_asset, "Cam 1");
+    EXPECT_EQ(cmd.fit, "scale");
+    EXPECT_FLOAT_EQ(cmd.opacity, 0.9f);
+}
+
 
 
 
