@@ -127,6 +127,11 @@ private:
         const char* title,
         const char* id_suffix,
         BackgroundConfig& bg);
+    void RenderColorControl(
+        const char* label,
+        const char* id_suffix,
+        std::string& color_hex,
+        bool with_alpha);
     void RenderScrollerControls(ElementConfig& element);
     void RenderMessagesDisplayControls(ElementConfig& element);
     void RenderPlayerProfileEffectsControls(ElementConfig& element);

@@ -636,8 +636,19 @@ void VisualizationWindow::GenerateBackgroundCommands(
     }
 
     // 1. Solid color background
-    if (!bg.color.empty()) {
-        auto rgba = ScorecardHelper::ParseHexColor(bg.color, 1.0f);
+    const bool tint_only_fallback =
+        bg.color.empty() && bg.image_file.empty() && bg.movie_file.empty() &&
+        bg.tint_team_color > 0.0f && !team_rgb.empty();
+    if (!bg.color.empty() || tint_only_fallback) {
+        auto rgba = ScorecardHelper::ParseHexColor(
+            bg.color.empty() ? "#ffffff" : bg.color, 1.0f);
+        if (bg.tint_team_color > 0.0f && !team_rgb.empty()) {
+            const auto tint = ScorecardHelper::ComputeTeamTint(
+                team_rgb, bg.tint_team_color);
+            rgba[0] *= tint[0];
+            rgba[1] *= tint[1];
+            rgba[2] *= tint[2];
+        }
         rgba[3] *= alpha;
         RenderCommand cmd;
         cmd.type = RenderCommand::Type::SolidQuad;

@@ -1770,6 +1770,44 @@ TEST(VisualizationWindowTest, TemplateRendersBackgroundBorderPaddingAndMargin) {
     EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[3], 108.0f);
 }
 
+TEST(VisualizationWindowTest, ScorecardRowTemplateSolidBackgroundTintsTeamColor) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 1;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.1f};
+    row_tmpl.background.enabled = true;
+    row_tmpl.background.color = "#ffffff";
+    row_tmpl.background.tint_team_color = 1.0f;
+
+    ElementConfig p_name;
+    p_name.type = "player_name";
+    p_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_tmpl.elements.push_back(p_name);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1600, 900};
+
+    ElementConfig sc;
+    sc.type = "team_scorecard";
+    sc.team_index = 0; // Fire team (#FF5000)
+    sc.row_template_id = 1;
+    sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    wcfg.elements.push_back(sc);
+
+    VisualizationWindow win(wcfg, ui);
+    auto state = MockGameState::CreateMockSM5State();
+    auto batch = win.GenerateBatch(state);
+
+    ASSERT_GE(batch.commands.size(), 2u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::SolidQuad);
+    EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[0], 1.0f);
+    EXPECT_NEAR(batch.commands[0].color_rgba[1], 80.0f / 255.0f, 0.01f);
+    EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[2], 0.0f);
+}
+
 
 
 

@@ -215,28 +215,49 @@ void ElementPropertyInspector::RenderBorderControls(ElementConfig& element) {
     RenderBorderConfigControls(element.border, "");
 }
 
+void ElementPropertyInspector::RenderColorControl(
+    const char* label,
+    const char* id_suffix,
+    std::string& color_hex,
+    bool with_alpha) {
+    float rgba[4]{};
+    ParseHexToRgba(color_hex, rgba);
+
+    const std::string picker_id = std::string("##color_picker") + id_suffix;
+    if (with_alpha) {
+        if (ImGui::ColorEdit4(
+                picker_id.c_str(),
+                rgba,
+                ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar)) {
+            color_hex = RgbaToHex(rgba);
+        }
+    } else {
+        if (ImGui::ColorEdit3(
+                picker_id.c_str(),
+                rgba,
+                ImGuiColorEditFlags_NoInputs)) {
+            rgba[3] = 1.0f;
+            color_hex = RgbaToHex(rgba);
+        }
+    }
+
+    ImGui::SameLine();
+    char hex_buf[32]{};
+    std::snprintf(hex_buf, sizeof(hex_buf), "%s", color_hex.c_str());
+    ImGui::SetNextItemWidth(110.0f);
+    const std::string hex_label = std::string(label) + id_suffix;
+    if (ImGui::InputText(hex_label.c_str(), hex_buf, sizeof(hex_buf))) {
+        color_hex = hex_buf;
+    }
+}
+
 void ElementPropertyInspector::RenderBorderConfigControls(
     BorderConfig& border,
     const char* id_suffix) {
     if (ImGui::CollapsingHeader(
             (std::string("Border##hdr") + id_suffix).c_str())) {
-        float rgba[4]{};
-        ParseHexToRgba(border.color, rgba);
-        if (ImGui::ColorEdit4(
-                (std::string("Color##border_color") + id_suffix).c_str(),
-                rgba)) {
-            border.color = RgbaToHex(rgba);
-        }
-
-        char hex_buf[32]{};
-        std::snprintf(
-            hex_buf, sizeof(hex_buf), "%s", border.color.c_str());
-        if (ImGui::InputText(
-                (std::string("Hex Color##border_hex") + id_suffix).c_str(),
-                hex_buf,
-                sizeof(hex_buf))) {
-            border.color = hex_buf;
-        }
+        const std::string color_id = std::string("##border") + id_suffix;
+        RenderColorControl("Color", color_id.c_str(), border.color, true);
 
         ImGui::DragFloat(
             (std::string("Thickness (rel)##border_thickness") + id_suffix)
@@ -389,11 +410,7 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
             element.vertical_alignment = kVerticalAlignments[v_align_idx];
         }
 
-        float rgba[4]{};
-        ParseHexToRgba(element.color, rgba);
-        if (ImGui::ColorEdit3("Color", rgba)) {
-            element.color = RgbaToHex(rgba);
-        }
+        RenderColorControl("Color", "##text_color", element.color, true);
 
         if (element.type == "game_timer") {
             int mode_idx = (element.timer_mode == "elapsed") ? 1 : 0;
@@ -401,15 +418,6 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
             if (ImGui::Combo("Timer Mode", &mode_idx, modes, 2)) {
                 element.timer_mode = modes[mode_idx];
             }
-        }
-
-        char color_hex_buf[32]{};
-        std::snprintf(
-            color_hex_buf, sizeof(color_hex_buf), "%s",
-            element.color.c_str());
-        if (ImGui::InputText(
-                "Hex Color Code", color_hex_buf, sizeof(color_hex_buf))) {
-            element.color = color_hex_buf;
         }
 
         SliderFloatWithInput::Render(
@@ -852,24 +860,14 @@ void ElementPropertyInspector::RenderBackgroundSection(
     BackgroundConfig& bg) {
     if (ImGui::CollapsingHeader(title, ImGuiTreeNodeFlags_DefaultOpen)) {
         std::string enable_label = std::string("Enable Background") + id_suffix;
-        ImGui::Checkbox(enable_label.c_str(), &bg.enabled);
+        if (ImGui::Checkbox(enable_label.c_str(), &bg.enabled) && bg.enabled) {
+            if (bg.color.empty() && bg.image_file.empty() &&
+                bg.movie_file.empty()) {
+                bg.color = "#ffffff";
+            }
+        }
         if (bg.enabled) {
-            float rgba[4]{};
-            ParseHexToRgba(bg.color, rgba);
-            std::string col_label = std::string("Color") + id_suffix;
-            if (ImGui::ColorEdit3(col_label.c_str(), rgba)) {
-                bg.color = RgbaToHex(rgba);
-            }
-
-            char color_hex_buf[32]{};
-            std::snprintf(
-                color_hex_buf, sizeof(color_hex_buf), "%s",
-                bg.color.c_str());
-            std::string hex_label = std::string("Hex Color") + id_suffix;
-            if (ImGui::InputText(
-                    hex_label.c_str(), color_hex_buf, sizeof(color_hex_buf))) {
-                bg.color = color_hex_buf;
-            }
+            RenderColorControl("Color", id_suffix, bg.color, true);
 
             std::string img_in = std::string("##img") + id_suffix;
             std::string img_btn = std::string("Browse...##img_btn") + id_suffix;
