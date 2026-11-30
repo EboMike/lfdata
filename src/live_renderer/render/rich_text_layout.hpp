@@ -28,6 +28,8 @@ public:
      * @brief Resolves placeholders like {game_type}, {center}, {competition_name},
      *        {competition_team_1_name}, {competition_team_2_name},
      *        {competition_team_1_short_name}, {competition_team_2_short_name},
+     *        {competition_team_1_wins}, {competition_team_1_losses},
+     *        {competition_team_2_wins}, {competition_team_2_losses},
      *        {next_scheduled_game_team_1_name}, {next_scheduled_game_team_2_name},
      *        {current_competition_short_game_name},
      *        {next_scheduled_competition_short_game_name},

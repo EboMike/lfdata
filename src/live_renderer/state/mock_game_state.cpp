@@ -25,6 +25,10 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
     s.competition_team_2_name = "Earth";
     s.competition_team_1_short_name = "FIRE";
     s.competition_team_2_short_name = "EART";
+    s.competition_team_1_wins = "2";
+    s.competition_team_1_losses = "0";
+    s.competition_team_2_wins = "1";
+    s.competition_team_2_losses = "1";
     s.next_scheduled_game_team_1_name = "Solar";
     s.next_scheduled_game_team_2_name = "Lunar";
     s.current_competition_short_game_name = "R1 M1 G1";

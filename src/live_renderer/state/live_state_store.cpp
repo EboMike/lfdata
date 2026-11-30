@@ -589,6 +589,10 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         state_.competition_team_2_name.clear();
         state_.competition_team_1_short_name.clear();
         state_.competition_team_2_short_name.clear();
+        state_.competition_team_1_wins.clear();
+        state_.competition_team_1_losses.clear();
+        state_.competition_team_2_wins.clear();
+        state_.competition_team_2_losses.clear();
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
         state_.current_competition_short_game_name.clear();
@@ -633,11 +637,55 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             current_game.GetShortGameName();
         state_.current_competition_long_game_name =
             current_game.GetLongGameName();
+
+        std::unordered_map<std::string, int> wins_by_team;
+        std::unordered_map<std::string, int> losses_by_team;
+        for (int i = 0; i < effective_current_match_index_; ++i) {
+            const auto& prev_game = sorted_schedule[i];
+            if (!prev_game.IsComplete()) continue;
+            const auto& prev_teams = prev_game.GetTeamNames();
+            const auto& prev_scores = prev_game.GetTeamScores();
+            if (prev_teams.size() < 2 || !prev_scores.has_value() ||
+                prev_scores->size() < 2) {
+                continue;
+            }
+            const int score1 = (*prev_scores)[0];
+            const int score2 = (*prev_scores)[1];
+            if (score1 > score2) {
+                if (!prev_teams[0].empty()) wins_by_team[prev_teams[0]]++;
+                if (!prev_teams[1].empty()) losses_by_team[prev_teams[1]]++;
+            } else if (score2 > score1) {
+                if (!prev_teams[1].empty()) wins_by_team[prev_teams[1]]++;
+                if (!prev_teams[0].empty()) losses_by_team[prev_teams[0]]++;
+            }
+        }
+        state_.competition_team_1_wins =
+            state_.competition_team_1_name.empty()
+                ? ""
+                : std::to_string(wins_by_team[state_.competition_team_1_name]);
+        state_.competition_team_1_losses =
+            state_.competition_team_1_name.empty()
+                ? ""
+                : std::to_string(
+                      losses_by_team[state_.competition_team_1_name]);
+        state_.competition_team_2_wins =
+            state_.competition_team_2_name.empty()
+                ? ""
+                : std::to_string(wins_by_team[state_.competition_team_2_name]);
+        state_.competition_team_2_losses =
+            state_.competition_team_2_name.empty()
+                ? ""
+                : std::to_string(
+                      losses_by_team[state_.competition_team_2_name]);
     } else {
         state_.competition_team_1_name.clear();
         state_.competition_team_2_name.clear();
         state_.competition_team_1_short_name.clear();
         state_.competition_team_2_short_name.clear();
+        state_.competition_team_1_wins.clear();
+        state_.competition_team_1_losses.clear();
+        state_.competition_team_2_wins.clear();
+        state_.competition_team_2_losses.clear();
         state_.current_competition_short_game_name.clear();
         state_.current_competition_long_game_name.clear();
     }

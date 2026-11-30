@@ -67,6 +67,14 @@ Strings also support placeholders. These are:
   current scheduled competition game, or empty string if none.
 - **{competition_team_2_short_name}**: Short name of the second team in the
   current scheduled competition game, or empty string if none.
+- **{competition_team_1_wins}**: Number of matches won by team 1 in the
+  competition so far, or empty string if none.
+- **{competition_team_1_losses}**: Number of matches lost by team 1 in the
+  competition so far, or empty string if none.
+- **{competition_team_2_wins}**: Number of matches won by team 2 in the
+  competition so far, or empty string if none.
+- **{competition_team_2_losses}**: Number of matches lost by team 2 in the
+  competition so far, or empty string if none.
 - **{competition_name}**: Name of the current competition, or empty string if
   none is selected.
 - **{current_competition_short_game_name}**: Short game name for the current

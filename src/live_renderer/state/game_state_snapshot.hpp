@@ -106,6 +106,10 @@ struct GameStateSnapshot {
     std::string competition_team_2_name;
     std::string competition_team_1_short_name;
     std::string competition_team_2_short_name;
+    std::string competition_team_1_wins;
+    std::string competition_team_1_losses;
+    std::string competition_team_2_wins;
+    std::string competition_team_2_losses;
     std::string next_scheduled_game_team_1_name;
     std::string next_scheduled_game_team_2_name;
     std::string current_competition_short_game_name;

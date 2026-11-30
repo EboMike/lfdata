@@ -534,6 +534,51 @@ TEST(LiveStateStoreCompetitionTest, ResolvesTeamShortNames) {
     EXPECT_TRUE(s3.competition_team_2_short_name.empty());
 }
 
+TEST(LiveStateStoreCompetitionTest, ComputesTeamWinsAndLosses) {
+    LiveStateStore store;
+    // Game 1: Alpha beats Bravo
+    ScheduledGame g1(
+        "R1 M1 G1", {"Alpha", "Bravo"}, {}, 1000LL, 2000LL,
+        1, 1, 1, "G", std::vector<int>{30000, 20000});
+    // Game 2: Alpha beats Charlie
+    ScheduledGame g2(
+        "R1 M2 G1", {"Alpha", "Charlie"}, {}, 3000LL, 4000LL,
+        1, 2, 1, "G", std::vector<int>{25000, 15000});
+    // Game 3: Tie between Bravo and Charlie (no win/loss)
+    ScheduledGame g3(
+        "R1 M3 G1", {"Bravo", "Charlie"}, {}, 5000LL, 6000LL,
+        1, 3, 1, "G", std::vector<int>{10000, 10000});
+    // Game 4 (current): Alpha vs Bravo
+    ScheduledGame g4(
+        "R1 M4 G1", {"Alpha", "Bravo"}, {}, 7000LL, 8000LL,
+        1, 4, 1, "G", std::nullopt);
+
+    store.SetCompetition("Cup 2026", {g1, g2, g3, g4});
+
+    auto s = store.GetSnapshot();
+    EXPECT_EQ(s.competition_team_1_name, "Alpha");
+    EXPECT_EQ(s.competition_team_1_wins, "2");
+    EXPECT_EQ(s.competition_team_1_losses, "0");
+    EXPECT_EQ(s.competition_team_2_name, "Bravo");
+    EXPECT_EQ(s.competition_team_2_wins, "0");
+    EXPECT_EQ(s.competition_team_2_losses, "1");
+
+    // Override to Game 1: 0 wins/losses up to that point
+    store.SetCurrentMatchOverride(0);
+    auto s_first = store.GetSnapshot();
+    EXPECT_EQ(s_first.competition_team_1_wins, "0");
+    EXPECT_EQ(s_first.competition_team_1_losses, "0");
+    EXPECT_EQ(s_first.competition_team_2_wins, "0");
+    EXPECT_EQ(s_first.competition_team_2_losses, "0");
+
+    store.ClearCompetition();
+    auto s_cleared = store.GetSnapshot();
+    EXPECT_TRUE(s_cleared.competition_team_1_wins.empty());
+    EXPECT_TRUE(s_cleared.competition_team_1_losses.empty());
+    EXPECT_TRUE(s_cleared.competition_team_2_wins.empty());
+    EXPECT_TRUE(s_cleared.competition_team_2_losses.empty());
+}
+
 }  // namespace
 }  // namespace live_renderer
 

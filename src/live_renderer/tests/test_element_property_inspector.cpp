@@ -33,7 +33,7 @@ TEST_F(
     ElementPropertyInspectorTest,
     TemplateArgumentsContainAllGlobalAndPlayerPlaceholders) {
     const auto& args = ElementPropertyInspector::GetTemplateArguments();
-    EXPECT_GE(args.size(), 35u);
+    EXPECT_GE(args.size(), 39u);
 
     auto has_placeholder = [&args](const std::string& name) {
         return std::any_of(
@@ -58,6 +58,10 @@ TEST_F(
     EXPECT_TRUE(has_placeholder("{competition_team_2_name}"));
     EXPECT_TRUE(has_placeholder("{competition_team_1_short_name}"));
     EXPECT_TRUE(has_placeholder("{competition_team_2_short_name}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_1_wins}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_1_losses}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_2_wins}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_2_losses}"));
     EXPECT_TRUE(has_placeholder("{next_scheduled_game_team_1_name}"));
     EXPECT_TRUE(has_placeholder("{next_scheduled_game_team_2_name}"));
     EXPECT_TRUE(has_placeholder("{current_competition_short_game_name}"));
