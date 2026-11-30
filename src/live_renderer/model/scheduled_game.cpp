@@ -48,6 +48,36 @@ const std::string& ScheduledGame::GetGameName() const {
     return game_name_;
 }
 
+std::string ScheduledGame::GetShortGameName() const {
+    if (!game_name_.empty()) {
+        return game_name_;
+    }
+    return FormatGameName(
+        round_number_, match_number_, game_number_, stage_indicator_);
+}
+
+std::string ScheduledGame::GetLongGameName() const {
+    const std::string short_name = GetShortGameName();
+    std::string teams_part;
+    for (const auto& team : team_names_) {
+        if (team.empty()) {
+            continue;
+        }
+        if (!teams_part.empty()) {
+            teams_part += " vs ";
+        }
+        teams_part += team;
+    }
+
+    if (short_name.empty()) {
+        return teams_part;
+    }
+    if (teams_part.empty()) {
+        return short_name;
+    }
+    return short_name + ": " + teams_part;
+}
+
 void ScheduledGame::SetGameName(const std::string& game_name) {
     game_name_ = game_name;
 }

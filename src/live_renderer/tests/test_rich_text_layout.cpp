@@ -20,17 +20,34 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
     state.competition_team_2_name = "Lions";
     state.next_scheduled_game_team_1_name = "Wolves";
     state.next_scheduled_game_team_2_name = "Bears";
+    state.current_competition_short_game_name = "R1 M3 G2";
+    state.current_competition_long_game_name = "R1 M3 G2: Tigers vs Lions";
+    state.next_scheduled_competition_short_game_name = "R1 M4 G1";
+    state.next_scheduled_competition_long_game_name =
+        "R1 M4 G1: Wolves vs Bears";
 
-    std::string text = "Tournament: {competition_name} | Now: {competition_team_1_name} vs {competition_team_2_name} | Next: {next_scheduled_game_team_1_name} vs {next_scheduled_game_team_2_name}";
+    std::string text =
+        "Tournament: {competition_name} | "
+        "Now: {competition_team_1_name} vs {competition_team_2_name} "
+        "({current_competition_short_game_name} / "
+        "{current_competition_long_game_name}) | "
+        "Next: {next_scheduled_game_team_1_name} vs "
+        "{next_scheduled_game_team_2_name} "
+        "({next_scheduled_competition_short_game_name} / "
+        "{next_scheduled_competition_long_game_name})";
     std::string res = RichTextLayout::SubstitutePlaceholders(text, state);
     EXPECT_EQ(
         res,
-        "Tournament: LF World Championships 2026 | Now: Tigers vs Lions | Next: Wolves vs Bears");
+        "Tournament: LF World Championships 2026 | "
+        "Now: Tigers vs Lions (R1 M3 G2 / R1 M3 G2: Tigers vs Lions) | "
+        "Next: Wolves vs Bears (R1 M4 G1 / R1 M4 G1: Wolves vs Bears)");
 
     // Empty when none selected / available
     GameStateSnapshot empty_state;
     std::string empty_res = RichTextLayout::SubstitutePlaceholders(text, empty_state);
-    EXPECT_EQ(empty_res, "Tournament:  | Now:  vs  | Next:  vs ");
+    EXPECT_EQ(
+        empty_res,
+        "Tournament:  | Now:  vs  ( / ) | Next:  vs  ( / )");
 }
 
 TEST(RichTextLayoutTest, ParseMarkupFontColors) {

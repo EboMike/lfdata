@@ -106,6 +106,10 @@ struct GameStateSnapshot {
     std::string competition_team_2_name;
     std::string next_scheduled_game_team_1_name;
     std::string next_scheduled_game_team_2_name;
+    std::string current_competition_short_game_name;
+    std::string next_scheduled_competition_short_game_name;
+    std::string current_competition_long_game_name;
+    std::string next_scheduled_competition_long_game_name;
     std::vector<ScheduledGame> competition_schedule;
 
     std::unordered_map<int, TeamSnapshot> teams;

@@ -560,6 +560,10 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         state_.competition_team_2_name.clear();
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
+        state_.current_competition_short_game_name.clear();
+        state_.next_scheduled_competition_short_game_name.clear();
+        state_.current_competition_long_game_name.clear();
+        state_.next_scheduled_competition_long_game_name.clear();
         return;
     }
 
@@ -590,9 +594,15 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             cur_teams.size() > 0 ? cur_teams[0] : "";
         state_.competition_team_2_name =
             cur_teams.size() > 1 ? cur_teams[1] : "";
+        state_.current_competition_short_game_name =
+            current_game.GetShortGameName();
+        state_.current_competition_long_game_name =
+            current_game.GetLongGameName();
     } else {
         state_.competition_team_1_name.clear();
         state_.competition_team_2_name.clear();
+        state_.current_competition_short_game_name.clear();
+        state_.current_competition_long_game_name.clear();
     }
 
     int auto_next_idx = -1;
@@ -616,9 +626,15 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             next_teams.size() > 0 ? next_teams[0] : "";
         state_.next_scheduled_game_team_2_name =
             next_teams.size() > 1 ? next_teams[1] : "";
+        state_.next_scheduled_competition_short_game_name =
+            next_game.GetShortGameName();
+        state_.next_scheduled_competition_long_game_name =
+            next_game.GetLongGameName();
     } else {
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
+        state_.next_scheduled_competition_short_game_name.clear();
+        state_.next_scheduled_competition_long_game_name.clear();
     }
 }
 

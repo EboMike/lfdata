@@ -27,7 +27,11 @@ public:
     /**
      * @brief Resolves placeholders like {game_type}, {center}, {competition_name},
      *        {competition_team_1_name}, {competition_team_2_name},
-     *        {next_scheduled_game_team_1_name}, and {next_scheduled_game_team_2_name}.
+     *        {next_scheduled_game_team_1_name}, {next_scheduled_game_team_2_name},
+     *        {current_competition_short_game_name},
+     *        {next_scheduled_competition_short_game_name},
+     *        {current_competition_long_game_name}, and
+     *        {next_scheduled_competition_long_game_name}.
      */
     static std::string SubstitutePlaceholders(
         std::string_view raw_text,

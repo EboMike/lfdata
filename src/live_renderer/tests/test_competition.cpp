@@ -392,6 +392,14 @@ TEST(CompetitionTest, LiveStateStoreComputesCurrentAndNextGamePlaceholders) {
     EXPECT_EQ(s.competition_team_2_name, "Delta");
     EXPECT_EQ(s.next_scheduled_game_team_1_name, "Echo");
     EXPECT_EQ(s.next_scheduled_game_team_2_name, "Foxtrot");
+    EXPECT_EQ(s.current_competition_short_game_name, "R1 M1 G2");
+    EXPECT_EQ(
+        s.current_competition_long_game_name,
+        "R1 M1 G2: Charlie vs Delta");
+    EXPECT_EQ(s.next_scheduled_competition_short_game_name, "R1 M2 G1");
+    EXPECT_EQ(
+        s.next_scheduled_competition_long_game_name,
+        "R1 M2 G1: Echo vs Foxtrot");
 
     // Session reset must preserve competition placeholders
     store.ResetSession();
@@ -421,6 +429,10 @@ TEST(CompetitionTest, LiveStateStoreComputesCurrentAndNextGamePlaceholders) {
     EXPECT_TRUE(s_finished.competition_team_2_name.empty());
     EXPECT_TRUE(s_finished.next_scheduled_game_team_1_name.empty());
     EXPECT_TRUE(s_finished.next_scheduled_game_team_2_name.empty());
+    EXPECT_TRUE(s_finished.current_competition_short_game_name.empty());
+    EXPECT_TRUE(s_finished.current_competition_long_game_name.empty());
+    EXPECT_TRUE(s_finished.next_scheduled_competition_short_game_name.empty());
+    EXPECT_TRUE(s_finished.next_scheduled_competition_long_game_name.empty());
 
     // Clear competition
     store.ClearCompetition();

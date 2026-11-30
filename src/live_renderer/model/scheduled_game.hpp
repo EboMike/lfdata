@@ -70,6 +70,19 @@ public:
     const std::string& GetGameName() const;
 
     /**
+     * Gets the short game name (e.g. 'R1 M3 G2').
+     * Falls back to FormatGameName() if game_name is empty.
+     * @return Short game name string.
+     */
+    std::string GetShortGameName() const;
+
+    /**
+     * Gets the long game name (e.g. 'R1 M3 G2: Team A vs Team B').
+     * @return Long game name string.
+     */
+    std::string GetLongGameName() const;
+
+    /**
      * Sets the game name string.
      * @param game_name Game name string.
      */

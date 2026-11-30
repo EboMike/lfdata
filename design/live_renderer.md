@@ -65,6 +65,15 @@ Strings also support placeholders. These are:
   the current game is a scheduled competition game.
 - **{competition_name}**: Name of the current competition, or empty string if
   none is selected.
+- **{current_competition_short_game_name}**: Short game name for the current
+  competition game (e.g., `R1 M3 G2`), or empty string if none.
+- **{next_scheduled_competition_short_game_name}**: Short game name for the
+  next scheduled competition game, or empty string if none.
+- **{current_competition_long_game_name}**: Long game name for the current
+  competition game (e.g., `R1 M3 G2: Team A vs Team B`), or empty string if
+  none.
+- **{next_scheduled_competition_long_game_name}**: Long game name for the next
+  scheduled competition game, or empty string if none.
 
 Some placeholders exist in the context of a template that involves one player
 (player profile, player score row):

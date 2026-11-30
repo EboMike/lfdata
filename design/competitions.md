@@ -30,10 +30,13 @@ A schedule game has the following data points at all times:
 - Logos for each team playing
 - Scheduled start timestamp
 - Scheduled end timestamp
-- Game name. This is often "R{round_number} M{match_number} G{game_number}", for
-  example `R1 M3 G2`. In some formats, like Laserball, there is often `H`
-  instead of `G` to indicate which half of the game it is, like `R2 M3 H1`. If
-  there is an overtime game as a tiebreaker, it could be `R2 M3 OT1`.
+- Short game name. This is often "R{round_number} M{match_number}
+  G{game_number}", for example `R1 M3 G2`. In some formats, like Laserball,
+  there is often `H` instead of `G` to indicate which half of the game it is,
+  like `R2 M3 H1`. If there is an overtime game as a tiebreaker, it could be
+  `R2 M3 OT1`.
+- Long game name. This is typically the short game name, plus the names of the
+  teams playing. For example, "R1 M3 G2: Team A vs Team B".
 - A round number (optional)
 - A match number (optional)
 - A game number (optional, always an integer)
@@ -43,4 +46,3 @@ After a game is complete, the following data points are also available:
 - Score for each team
 - Score differential between the two teams
 - The actual time when the game happened
-

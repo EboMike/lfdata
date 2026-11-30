@@ -23,6 +23,22 @@ std::string RichTextLayout::SubstitutePlaceholders(
     replace_all(result, "{competition_team_2_name}", state.competition_team_2_name);
     replace_all(result, "{next_scheduled_game_team_1_name}", state.next_scheduled_game_team_1_name);
     replace_all(result, "{next_scheduled_game_team_2_name}", state.next_scheduled_game_team_2_name);
+    replace_all(
+        result,
+        "{current_competition_short_game_name}",
+        state.current_competition_short_game_name);
+    replace_all(
+        result,
+        "{next_scheduled_competition_short_game_name}",
+        state.next_scheduled_competition_short_game_name);
+    replace_all(
+        result,
+        "{current_competition_long_game_name}",
+        state.current_competition_long_game_name);
+    replace_all(
+        result,
+        "{next_scheduled_competition_long_game_name}",
+        state.next_scheduled_competition_long_game_name);
 
     return result;
 }
