@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include "live_renderer/config/ui_config.hpp"
 
@@ -50,8 +51,22 @@ public:
 
     /**
      * @brief Renders the floating Template Arguments reference window when open.
+     * @param target_element Optional element whose text field receives clicked
+     *        template arguments.
      */
-    void RenderTemplateArgumentsWindow();
+    void RenderTemplateArgumentsWindow(ElementConfig* target_element = nullptr);
+
+    /**
+     * @brief Inserts a template placeholder into the target element's text at
+     *        the tracked cursor position and advances the cursor.
+     * @param target_element Element whose text receives the placeholder.
+     * @param placeholder Template placeholder string to insert.
+     */
+    void InsertTemplateArgument(
+        ElementConfig* target_element, std::string_view placeholder);
+
+    size_t GetTextCursorPos() const { return text_cursor_pos_; }
+    void SetTextCursorPos(size_t pos) { text_cursor_pos_ = pos; }
 
     bool IsTemplateArgumentsWindowOpen() const {
         return show_template_args_window_;
@@ -96,6 +111,8 @@ private:
 
     std::string config_dir_;
     bool show_template_args_window_ = false;
+    const ElementConfig* last_text_element_ = nullptr;
+    size_t text_cursor_pos_ = 0;
 };
 
 }  // namespace live_renderer

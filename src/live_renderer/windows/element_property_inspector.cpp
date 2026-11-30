@@ -211,6 +211,10 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
         if (element.type != "event_scroller" &&
             element.type != "important_game_messages" &&
             element.type != "messages_display") {
+            if (last_text_element_ != &element) {
+                last_text_element_ = &element;
+                text_cursor_pos_ = element.text.size();
+            }
             char text_buf[512]{};
             std::snprintf(
                 text_buf, sizeof(text_buf), "%s", element.text.c_str());
@@ -223,8 +227,20 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
                 ImGui::GetContentRegionAvail().x - btn_size -
                     spacing * 2.0f - label_w);
             ImGui::SetNextItemWidth(input_w);
+            auto cursor_cb = [](ImGuiInputTextCallbackData* data) -> int {
+                auto* cursor_pos = static_cast<size_t*>(data->UserData);
+                if (cursor_pos && data->CursorPos >= 0) {
+                    *cursor_pos = static_cast<size_t>(data->CursorPos);
+                }
+                return 0;
+            };
             if (ImGui::InputText(
-                    "##text_content", text_buf, sizeof(text_buf))) {
+                    "##text_content",
+                    text_buf,
+                    sizeof(text_buf),
+                    ImGuiInputTextFlags_CallbackAlways,
+                    cursor_cb,
+                    &text_cursor_pos_)) {
                 element.text = text_buf;
             }
             ImGui::SameLine();
@@ -934,7 +950,23 @@ ElementPropertyInspector::GetTemplateArguments() {
     return kTemplateArgs;
 }
 
-void ElementPropertyInspector::RenderTemplateArgumentsWindow() {
+void ElementPropertyInspector::InsertTemplateArgument(
+    ElementConfig* target_element, std::string_view placeholder) {
+    if (!target_element || placeholder.empty()) {
+        return;
+    }
+    if (last_text_element_ != target_element) {
+        last_text_element_ = target_element;
+        text_cursor_pos_ = target_element->text.size();
+    }
+    const size_t insert_pos =
+        std::min(text_cursor_pos_, target_element->text.size());
+    target_element->text.insert(insert_pos, placeholder);
+    text_cursor_pos_ = insert_pos + placeholder.size();
+}
+
+void ElementPropertyInspector::RenderTemplateArgumentsWindow(
+    ElementConfig* target_element) {
     if (!show_template_args_window_) {
         return;
     }
@@ -943,8 +975,8 @@ void ElementPropertyInspector::RenderTemplateArgumentsWindow() {
     if (ImGui::Begin(
             "Template Arguments", &show_template_args_window_)) {
         ImGui::TextWrapped(
-            "Use these placeholders in Text Content / Pattern. "
-            "Player placeholders apply inside player_profile and "
+            "Click a placeholder below to insert it into Text Content / "
+            "Pattern. Player placeholders apply inside player_profile and "
             "scorecard_row templates.");
         ImGui::Spacing();
 
@@ -972,7 +1004,12 @@ void ElementPropertyInspector::RenderTemplateArgumentsWindow() {
             for (const auto& arg : GetTemplateArguments()) {
                 ImGui::TableNextRow();
                 ImGui::TableNextColumn();
-                ImGui::TextUnformatted(arg.placeholder);
+                if (ImGui::Selectable(arg.placeholder, false)) {
+                    InsertTemplateArgument(target_element, arg.placeholder);
+                }
+                if (target_element != nullptr && ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("Click to insert %s", arg.placeholder);
+                }
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(arg.scope);
                 ImGui::TableNextColumn();

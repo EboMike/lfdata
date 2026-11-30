@@ -112,7 +112,8 @@ the window.
   typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
-  window listing all supported placeholders), image/movie assets (`Fit`,
+  window listing all supported placeholders, which can be clicked to insert
+  directly into the text field), image/movie assets (`Fit`,
   `Opacity`, `Playback Speed`, `Tint Team Color`), scorecard/roster templates
   and animations, backgrounds/team backgrounds, event scroller `Tilt`, message
   display timing, and player profile down effects.

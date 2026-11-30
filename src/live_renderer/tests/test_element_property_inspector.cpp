@@ -128,3 +128,36 @@ TEST_F(
     inspector.SetTemplateArgumentsWindowOpen(false);
     EXPECT_FALSE(inspector.IsTemplateArgumentsWindowOpen());
 }
+
+TEST_F(
+    ElementPropertyInspectorTest,
+    InsertTemplateArgumentInsertsAtCursorAndAdvances) {
+    ElementPropertyInspector inspector;
+
+    // Null target does not crash
+    inspector.InsertTemplateArgument(nullptr, "{center}");
+
+    // First insert on a new element appends at the end
+    ElementConfig el;
+    el.type = "user_text";
+    el.text = "Hello ";
+    inspector.InsertTemplateArgument(&el, "{center}");
+    EXPECT_EQ(el.text, "Hello {center}");
+    EXPECT_EQ(inspector.GetTextCursorPos(), std::string("Hello {center}").size());
+
+    // Inserting at a middle cursor position inserts there and advances cursor
+    inspector.SetTextCursorPos(6);
+    inspector.InsertTemplateArgument(&el, "{game_type} ");
+    EXPECT_EQ(el.text, "Hello {game_type} {center}");
+    EXPECT_EQ(inspector.GetTextCursorPos(), 18u);
+
+    // Consecutive insert continues at updated cursor position
+    inspector.InsertTemplateArgument(&el, "- ");
+    EXPECT_EQ(el.text, "Hello {game_type} - {center}");
+    EXPECT_EQ(inspector.GetTextCursorPos(), 20u);
+
+    // Out-of-bounds cursor position clamps to end of text
+    inspector.SetTextCursorPos(999);
+    inspector.InsertTemplateArgument(&el, "!");
+    EXPECT_EQ(el.text, "Hello {game_type} - {center}!");
+}
