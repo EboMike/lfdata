@@ -418,7 +418,8 @@ TEST(VisualizationWindowTest, ImportantGameMessagesRendering) {
     GameStateSnapshot state;
     state.in_session = true;
     state.important_events = {
-        {10, 1000, "Commander activates nuke"}
+        {10, 1000, "Commander activates nuke"},
+        {11, 1000, "Medic eliminated"}
     };
 
     auto batch = win.GenerateBatch(state, 1000);
@@ -432,16 +433,22 @@ TEST(VisualizationWindowTest, ImportantGameMessagesRendering) {
     }
     EXPECT_TRUE(found_msg);
 
-    // Fadeout at t=5500
+    // At t=5500: nuke activation stays at opacity 1.0, normal message fades
     auto fade_batch = win.GenerateBatch(state, 5500);
+    bool found_nuke_active = false;
     bool found_fading = false;
     for (const auto& cmd : fade_batch.commands) {
         if (cmd.text.find("Commander activates nuke") != std::string::npos) {
+            found_nuke_active = true;
+            EXPECT_NEAR(cmd.opacity, 1.0f, 0.05f);
+        }
+        if (cmd.text.find("Medic eliminated") != std::string::npos) {
             found_fading = true;
             EXPECT_LT(cmd.opacity, 0.8f);
             EXPECT_GT(cmd.opacity, 0.2f);
         }
     }
+    EXPECT_TRUE(found_nuke_active);
     EXPECT_TRUE(found_fading);
 }
 

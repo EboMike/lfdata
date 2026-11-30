@@ -35,6 +35,11 @@ void MessagesDisplayTracker::Update(
         if (!slot.active) {
             continue;
         }
+        // Nuke activation stays visible until replaced by detonation or cancel.
+        if (slot.message.find("activates nuke") != std::string::npos) {
+            slot.opacity = 1.0f;
+            continue;
+        }
         int64_t elapsed_ms = current_time_ms - slot.start_time_ms;
         if (elapsed_ms < 0) {
             slot.opacity = 1.0f;

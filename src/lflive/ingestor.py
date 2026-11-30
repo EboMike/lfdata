@@ -44,6 +44,7 @@ from lflive.dummy_player_manager import DummyPlayerManager
 from lflive.emitter import OutputEmitter
 from lflive.entity_registrar import EntityRegistrar
 from lflive.game_event_handler import GameEventHandler
+from lflive.important_events import emit_player_life_important_events
 from lflive.ranking_manager import RankingManager
 from lflive.state.game_state import LiveGameState
 
@@ -356,6 +357,8 @@ class TdfIngestor:
 
         player = self.game_state.get_player_by_entity(entity_id=parts[2])
         if player:
+            prev_lives = player.lives
+            player.has_authoritative_lives = True
             player.lives = lives_val
             self.game_state.record_change(
                 time_offset_ms,
@@ -371,6 +374,14 @@ class TdfIngestor:
                     player.player_id,
                     lives_val,
                 )
+            emit_player_life_important_events(
+                emitter=self.emitter,
+                game_state=self.game_state,
+                player=player,
+                prev_lives=prev_lives,
+                new_lives=lives_val,
+                time_ms=time_offset_ms,
+            )
             if lives_val <= 0 and player.state != 4:
                 player.state = 4
                 self.game_state.record_change(

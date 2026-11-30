@@ -51,6 +51,7 @@ class LivePlayerState:
         enemy_medic_hits: Total hits dealt to enemy medics.
         own_medic_hits: Total hits dealt to friendly medics.
         medic_nukes: Enemy medic lives stripped by nukes.
+        has_authoritative_lives: Whether record type 11 updates lives.
     """
 
     player_id: int
@@ -81,6 +82,7 @@ class LivePlayerState:
     enemy_medic_hits: int = 0
     own_medic_hits: int = 0
     medic_nukes: int = 0
+    has_authoritative_lives: bool = False
 
     def get_accuracy_string(self) -> str:
         """Returns player shot accuracy percentage string.

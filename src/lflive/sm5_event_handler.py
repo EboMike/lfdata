@@ -20,13 +20,22 @@ from typing import TYPE_CHECKING
 from lfdata.model.gametypes.sm5_constants import (
     SM5_BASE_CAPTURE_SCORE,
     SM5_BASE_CAPTURE_SPECIAL_POINTS,
+    SM5_LIVES_LOST_MISSILED,
+    SM5_LIVES_LOST_ZAPPED,
     SM5_MAX_SPECIAL_POINTS,
+    SM5_NUKE_LIVES_LOST,
     SM5_SCORE_NUKE_DETONATE,
+    SM5_SPECIAL_POINTS_AMMO_BOOST,
+    SM5_SPECIAL_POINTS_MEDIC_BOOST,
+    SM5_SPECIAL_POINTS_MISSILE_ENEMY,
     SM5_SPECIAL_POINTS_NUKE,
+    SM5_SPECIAL_POINTS_RAPID_FIRE,
+    SM5_SPECIAL_POINTS_ZAP_ENEMY,
 )
 from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_NUKE,
     SM5_EVENT_ACTIVATE_RAPID_FIRE,
+    SM5_EVENT_AMMO_BOOST,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
     SM5_EVENT_DEACTIVATE_RAPID_FIRE,
@@ -35,6 +44,7 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_DOWNED_OPPONENT,
     SM5_EVENT_DOWNED_TEAM,
     SM5_EVENT_HIT_BASE,
+    SM5_EVENT_LIFE_BOOST,
     SM5_EVENT_MISS,
     SM5_EVENT_MISS_BASE,
     SM5_EVENT_MISSILE_BASE_DAMAGE,
@@ -57,14 +67,20 @@ from lflive.constants import (
     DATA_TYPE_MEDIC_HITS,
     DATA_TYPE_NUKES_ACTIVATED,
     DATA_TYPE_NUKES_DETONATED,
+    DATA_TYPE_PLAYER_LIVES,
     DATA_TYPE_PLAYER_MISSILES,
     DATA_TYPE_PLAYER_SCORE,
     DATA_TYPE_PLAYER_SHOTS,
     DATA_TYPE_PLAYER_SPECIAL_POINTS,
+    DATA_TYPE_PLAYER_STATE,
     DATA_TYPE_RAPID_FIRE_STATE,
     DATA_TYPE_TEAM_SCORE,
 )
 from lflive.emitter import OutputEmitter, format_colored_name
+from lflive.important_events import (
+    emit_player_life_important_events,
+    lookup_role_stats,
+)
 from lflive.state.game_state import LiveGameState
 from lflive.state.player_state import LivePlayerState
 from lflive.state.target_state import LiveTargetState
@@ -165,6 +181,8 @@ class SM5EventHandler:
             SM5_EVENT_DETONATE_NUKE,
         ):
             self._handle_powers(time_ms=time_ms, code=code, actor=actor)
+        elif code in (SM5_EVENT_AMMO_BOOST, SM5_EVENT_LIFE_BOOST):
+            self._handle_boost(time_ms=time_ms, code=code, actor=actor)
         elif code in (
             SM5_EVENT_DESTROY_BASE,
             SM5_EVENT_MISSILE_BASE_DESTROY,
@@ -178,6 +196,194 @@ class SM5EventHandler:
             self._handle_combat(
                 time_ms=time_ms, code=code, actor=actor, varies=varies
             )
+
+    def _adjust_special_points(
+        self,
+        time_ms: int,
+        actor: LivePlayerState,
+        delta: int,
+    ) -> None:
+        """Updates actor special points and emits Commander nuke milestones.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            actor: Player whose special points changed.
+            delta: Signed change in special points.
+        """
+        if delta > 0:
+            role = actor.role.lower()
+            if (
+                actor.state == 4
+                or role == 'heavy'
+                or (role == 'scout' and actor.rapid_fire)
+            ):
+                return
+            prev_sp = actor.special_points
+            new_sp = min(SM5_MAX_SPECIAL_POINTS, prev_sp + delta)
+            if new_sp == prev_sp:
+                return
+            actor.special_points = new_sp
+            self.game_state.record_change(
+                time_ms,
+                'player',
+                actor.player_id,
+                'special_points',
+                str(new_sp),
+            )
+            if not self.emitter:
+                return
+            self.emitter.emit(
+                DATA_TYPE_PLAYER_SPECIAL_POINTS,
+                time_ms,
+                actor.player_id,
+                new_sp,
+            )
+            if role == 'commander' and any(
+                val % SM5_SPECIAL_POINTS_NUKE == 0
+                for val in range(prev_sp + 1, new_sp + 1)
+            ):
+                nukes = new_sp // SM5_SPECIAL_POINTS_NUKE
+                colored = self._colored_player(actor)
+                msg = (
+                    f'{colored} has a nuke'
+                    if nukes == 1
+                    else f'{colored} has {nukes} nukes'
+                )
+                self.emitter.emit_important_event(
+                    time_ms=time_ms,
+                    message=msg,
+                    event_id=self._allocate_event_id(),
+                )
+        elif delta < 0:
+            new_sp = max(0, actor.special_points + delta)
+            actor.special_points = new_sp
+            self.game_state.record_change(
+                time_ms,
+                'player',
+                actor.player_id,
+                'special_points',
+                str(new_sp),
+            )
+            if self.emitter:
+                self.emitter.emit(
+                    DATA_TYPE_PLAYER_SPECIAL_POINTS,
+                    time_ms,
+                    actor.player_id,
+                    new_sp,
+                )
+
+    def _apply_lives_delta(
+        self,
+        time_ms: int,
+        player: LivePlayerState | None,
+        delta: int,
+    ) -> None:
+        """Applies fallback life updates when record type 11 is absent.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            player: Player state to update, or None.
+            delta: Signed change in lives.
+        """
+        if (
+            not player
+            or player.has_authoritative_lives
+            or player.state == 4
+            or player.lives <= 0
+            or delta == 0
+        ):
+            return
+        prev_lives = player.lives
+        if delta < 0:
+            new_lives = max(0, prev_lives + delta)
+        else:
+            role_stats = lookup_role_stats(role_name=player.role)
+            if role_stats is None or role_stats.max_lives <= 0:
+                return
+            new_lives = min(role_stats.max_lives, prev_lives + delta)
+        if new_lives == prev_lives:
+            return
+        player.lives = new_lives
+        self.game_state.record_change(
+            time_ms, 'player', player.player_id, 'lives', str(new_lives)
+        )
+        if self.emitter:
+            self.emitter.emit(
+                DATA_TYPE_PLAYER_LIVES,
+                time_ms,
+                player.player_id,
+                new_lives,
+            )
+        emit_player_life_important_events(
+            emitter=self.emitter,
+            game_state=self.game_state,
+            player=player,
+            prev_lives=prev_lives,
+            new_lives=new_lives,
+            time_ms=time_ms,
+        )
+        if new_lives <= 0 and player.state != 4:
+            player.state = 4
+            self.game_state.record_change(
+                time_ms, 'player', player.player_id, 'state', '4'
+            )
+            if self.emitter:
+                self.emitter.emit(
+                    DATA_TYPE_PLAYER_STATE,
+                    time_ms,
+                    player.player_id,
+                    4,
+                )
+
+    def _handle_boost(
+        self,
+        time_ms: int,
+        code: str,
+        actor: LivePlayerState,
+    ) -> None:
+        """Handles SM5 team ammo boost and life boost powers.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            code: Boost event code.
+            actor: Player activating the boost.
+        """
+        if code == SM5_EVENT_AMMO_BOOST:
+            self._adjust_special_points(
+                time_ms=time_ms,
+                actor=actor,
+                delta=-SM5_SPECIAL_POINTS_AMMO_BOOST,
+            )
+            if self.emitter:
+                self.emitter.emit(
+                    DATA_TYPE_EVENT_SCROLLER,
+                    time_ms,
+                    f'{self._colored_player(actor)} activates ammo boost',
+                )
+        elif code == SM5_EVENT_LIFE_BOOST:
+            self._adjust_special_points(
+                time_ms=time_ms,
+                actor=actor,
+                delta=-SM5_SPECIAL_POINTS_MEDIC_BOOST,
+            )
+            if self.emitter:
+                self.emitter.emit(
+                    DATA_TYPE_EVENT_SCROLLER,
+                    time_ms,
+                    f'{self._colored_player(actor)} activates life boost',
+                )
+            for mate in self.game_state.players.values():
+                if (
+                    mate.team_id == actor.team_id
+                    and mate.player_id != actor.player_id
+                ):
+                    role_stats = lookup_role_stats(role_name=mate.role)
+                    if role_stats is not None:
+                        self._apply_lives_delta(
+                            time_ms=time_ms,
+                            player=mate,
+                            delta=role_stats.medic_lives_gain,
+                        )
 
     def _handle_powers(
         self,
@@ -200,6 +406,11 @@ class SM5EventHandler:
                     time_ms,
                     f'{self._colored_player(actor)} activates rapid fire',
                 )
+            self._adjust_special_points(
+                time_ms=time_ms,
+                actor=actor,
+                delta=-SM5_SPECIAL_POINTS_RAPID_FIRE,
+            )
         elif code == SM5_EVENT_DEACTIVATE_RAPID_FIRE:
             actor.rapid_fire = False
             self.game_state.record_change(
@@ -289,15 +500,14 @@ class SM5EventHandler:
             )
             self._cancel_enemy_nukes(time_ms=time_ms, nuking_actor=actor)
 
-        # Record enemy medic lives taken by nuke
+        # Record enemy medic lives taken by nuke and deduct fallback lives
         medic_nukes_added = 0
+        affected_enemies: list[LivePlayerState] = []
         for enemy in self.game_state.players.values():
-            if (
-                enemy.team_id != actor.team_id
-                and enemy.role.lower() == 'medic'
-                and enemy.lives > 0
-            ):
-                medic_nukes_added += min(3, enemy.lives)
+            if enemy.team_id != actor.team_id and enemy.lives > 0:
+                affected_enemies.append(enemy)
+                if enemy.role.lower() == 'medic':
+                    medic_nukes_added += min(SM5_NUKE_LIVES_LOST, enemy.lives)
         if medic_nukes_added > 0:
             actor.medic_nukes += medic_nukes_added
             if self.emitter:
@@ -308,8 +518,54 @@ class SM5EventHandler:
                     actor.get_formatted_medic_hits(),
                 )
 
+        for enemy in affected_enemies:
+            self._apply_lives_delta(
+                time_ms=time_ms,
+                player=enemy,
+                delta=-SM5_NUKE_LIVES_LOST,
+            )
+
         if self.ranking_manager:
             self.ranking_manager.update_rankings(time_ms=time_ms)
+
+    def _cancel_nuke_with_reason(
+        self,
+        time_ms: int,
+        player: LivePlayerState | None,
+        reason_suffix: str,
+    ) -> None:
+        """Cancels a player's active nuke and updates its important event.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            player: Player whose active nuke is canceled, or None.
+            reason_suffix: Suffix appended after player name possessive.
+        """
+        if not player or player.player_id not in self._active_nuke_event_ids:
+            return
+        event_id = self._active_nuke_event_ids.pop(player.player_id)
+        if not self.emitter:
+            return
+        cancel_msg = f"{self._colored_player(player)}'s {reason_suffix}"
+        self.emitter.emit_important_event(
+            time_ms=time_ms,
+            message=cancel_msg,
+            event_id=event_id,
+        )
+
+    def cancel_active_nukes_on_mission_end(self, time_ms: int) -> None:
+        """Cancels any remaining active nukes when the mission ends.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+        """
+        for pid in list(self._active_nuke_event_ids):
+            player = self.game_state.players.get(pid)
+            self._cancel_nuke_with_reason(
+                time_ms=time_ms,
+                player=player,
+                reason_suffix='nuke activated too late',
+            )
 
     def _cancel_enemy_nukes(
         self,
@@ -322,20 +578,13 @@ class SM5EventHandler:
             time_ms: Elapsed game time in milliseconds.
             nuking_actor: Player state of the commander detonating a nuke.
         """
-        if not self.emitter:
-            return
-        for other_pid, other_eid in list(self._active_nuke_event_ids.items()):
+        for other_pid in list(self._active_nuke_event_ids):
             other_player = self.game_state.players.get(other_pid)
             if other_player and other_player.team_id != nuking_actor.team_id:
-                del self._active_nuke_event_ids[other_pid]
-                cancel_msg = (
-                    f"{self._colored_player(other_player)}'s nuke "
-                    'canceled by enemy nuke'
-                )
-                self.emitter.emit_important_event(
+                self._cancel_nuke_with_reason(
                     time_ms=time_ms,
-                    message=cancel_msg,
-                    event_id=other_eid,
+                    player=other_player,
+                    reason_suffix='nuke canceled by enemy nuke',
                 )
 
     def _extract_target_entity_id(self, varies: list[str]) -> str | None:
@@ -391,19 +640,8 @@ class SM5EventHandler:
 
         if code in (SM5_EVENT_DESTROY_BASE, SM5_EVENT_MISSILE_BASE_DESTROY):
             actor.score += SM5_BASE_CAPTURE_SCORE
-            actor.special_points = min(
-                SM5_MAX_SPECIAL_POINTS,
-                actor.special_points + SM5_BASE_CAPTURE_SPECIAL_POINTS,
-            )
             self.game_state.record_change(
                 time_ms, 'player', actor.player_id, 'score', str(actor.score)
-            )
-            self.game_state.record_change(
-                time_ms,
-                'player',
-                actor.player_id,
-                'special_points',
-                str(actor.special_points),
             )
             self.game_state.update_team_scores()
             if self.emitter:
@@ -416,12 +654,6 @@ class SM5EventHandler:
                     actor.player_id,
                     actor.score,
                 )
-                self.emitter.emit(
-                    DATA_TYPE_PLAYER_SPECIAL_POINTS,
-                    time_ms,
-                    actor.player_id,
-                    actor.special_points,
-                )
                 team = self.game_state.teams.get(actor.team_id)
                 if team:
                     self.emitter.emit(
@@ -432,6 +664,11 @@ class SM5EventHandler:
                     time_ms,
                     f'{act_name} destroys {t_name}',
                 )
+            self._adjust_special_points(
+                time_ms=time_ms,
+                actor=actor,
+                delta=SM5_BASE_CAPTURE_SPECIAL_POINTS,
+            )
             if self.ranking_manager:
                 self.ranking_manager.update_rankings(time_ms=time_ms)
         elif code == SM5_EVENT_HIT_BASE and self.emitter:
@@ -569,6 +806,64 @@ class SM5EventHandler:
         elif code in (SM5_EVENT_MISSILE_MISS, SM5_EVENT_MISSILE_BASE_MISS):
             self._record_missile(time_ms=time_ms, actor=actor, landed=False)
 
+        if code in (SM5_EVENT_DAMAGED_OPPONENT, SM5_EVENT_DOWNED_OPPONENT):
+            self._adjust_special_points(
+                time_ms=time_ms,
+                actor=actor,
+                delta=SM5_SPECIAL_POINTS_ZAP_ENEMY,
+            )
+        elif code in (
+            SM5_EVENT_MISSILE_DAMAGE_OPPONENT,
+            SM5_EVENT_MISSILE_DOWN_OPPONENT,
+        ):
+            self._adjust_special_points(
+                time_ms=time_ms,
+                actor=actor,
+                delta=SM5_SPECIAL_POINTS_MISSILE_ENEMY,
+            )
+
+        if code in (SM5_EVENT_DOWNED_OPPONENT, SM5_EVENT_DOWNED_TEAM):
+            self._check_nuke_cancel_on_down(
+                time_ms=time_ms, actor=actor, target=target
+            )
+            self._apply_lives_delta(
+                time_ms=time_ms,
+                player=target,
+                delta=-SM5_LIVES_LOST_ZAPPED,
+            )
+        elif code in (
+            SM5_EVENT_MISSILE_DOWN_OPPONENT,
+            SM5_EVENT_MISSILE_DOWN_TEAM,
+        ):
+            self._check_nuke_cancel_on_down(
+                time_ms=time_ms, actor=actor, target=target
+            )
+            self._apply_lives_delta(
+                time_ms=time_ms,
+                player=target,
+                delta=-SM5_LIVES_LOST_MISSILED,
+            )
+        elif code in (SM5_EVENT_RESUPPLY_AMMO, SM5_EVENT_RESUPPLY_LIVES):
+            self._cancel_nuke_with_reason(
+                time_ms=time_ms,
+                player=target,
+                reason_suffix='nuke canceled by own resup',
+            )
+            if code == SM5_EVENT_RESUPPLY_LIVES and target:
+                role_stats = lookup_role_stats(role_name=target.role)
+                if role_stats is not None:
+                    self._apply_lives_delta(
+                        time_ms=time_ms,
+                        player=target,
+                        delta=role_stats.medic_lives_gain,
+                    )
+        elif code == SM5_EVENT_PENALTY:
+            self._cancel_nuke_with_reason(
+                time_ms=time_ms,
+                player=actor,
+                reason_suffix='nuke canceled',
+            )
+
         if not self.emitter:
             return
 
@@ -598,9 +893,6 @@ class SM5EventHandler:
                 time_ms,
                 f'{act_name} downs {tar_name}',
             )
-            self._check_nuke_cancel_on_down(
-                time_ms=time_ms, actor=actor, target=target
-            )
         elif code == SM5_EVENT_DAMAGED_TEAM:
             self.emitter.emit(
                 DATA_TYPE_EVENT_SCROLLER,
@@ -612,9 +904,6 @@ class SM5EventHandler:
                 DATA_TYPE_EVENT_SCROLLER,
                 time_ms,
                 f'{act_name} downs teammate {tar_name}',
-            )
-            self._check_nuke_cancel_on_down(
-                time_ms=time_ms, actor=actor, target=target
             )
         elif code == SM5_EVENT_MISSILE_DAMAGE_OPPONENT:
             self.emitter.emit(
@@ -628,9 +917,6 @@ class SM5EventHandler:
                 time_ms,
                 f'{act_name} downs {tar_name} with missile',
             )
-            self._check_nuke_cancel_on_down(
-                time_ms=time_ms, actor=actor, target=target
-            )
         elif code == SM5_EVENT_MISSILE_DAMAGE_TEAM:
             self.emitter.emit(
                 DATA_TYPE_EVENT_SCROLLER,
@@ -642,9 +928,6 @@ class SM5EventHandler:
                 DATA_TYPE_EVENT_SCROLLER,
                 time_ms,
                 f'{act_name} downs teammate {tar_name} with missile',
-            )
-            self._check_nuke_cancel_on_down(
-                time_ms=time_ms, actor=actor, target=target
             )
         elif code == SM5_EVENT_RESUPPLY_AMMO:
             self.emitter.emit(
@@ -678,17 +961,10 @@ class SM5EventHandler:
             actor: Player state who downed the commander.
             target: Downed player state.
         """
-        if not self.emitter or not target:
+        if not target:
             return
-        if target.player_id not in self._active_nuke_event_ids:
-            return
-        event_id = self._active_nuke_event_ids.pop(target.player_id)
-        cancel_msg = (
-            f"{self._colored_player(target)}'s nuke canceled by "
-            f'{self._colored_player(actor)}'
-        )
-        self.emitter.emit_important_event(
+        self._cancel_nuke_with_reason(
             time_ms=time_ms,
-            message=cancel_msg,
-            event_id=event_id,
+            player=target,
+            reason_suffix=f'nuke canceled by {self._colored_player(actor)}',
         )

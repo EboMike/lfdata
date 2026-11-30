@@ -141,6 +141,7 @@ class GameEventHandler:
             if self.ranking_manager:
                 self.ranking_manager.update_rankings(time_ms=time_ms)
         elif code == SM5_EVENT_MISSION_END:
+            self.sm5_handler.cancel_active_nukes_on_mission_end(time_ms=time_ms)
             self.game_state.is_game_over = True
             self.game_state.record_change(
                 time_ms, 'game', 0, 'is_game_over', '1'

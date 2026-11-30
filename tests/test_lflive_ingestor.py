@@ -2,6 +2,7 @@ from lflive.constants import (
     DATA_TYPE_CENTER_INFO,
     DATA_TYPE_GAME_START_TIME,
     DATA_TYPE_GAME_TYPE,
+    DATA_TYPE_IMPORTANT_EVENT,
     DATA_TYPE_NEW_GAME,
     DATA_TYPE_PLAYER_DESCRIPTION,
     DATA_TYPE_PLAYER_LIVES,
@@ -303,3 +304,39 @@ def test_ingestor_ranking_events() -> None:
         ev.startswith(f'{DATA_TYPE_PLAYER_RANKING}\t5000\t2')
         for ev in emitter.emitted_lines
     )
+
+
+def test_ingestor_important_events() -> None:
+    state = LiveGameState()
+    emitter = OutputEmitter()
+    ingestor = TdfIngestor(game_state=state, emitter=emitter)
+
+    ingestor.ingest_line('1\t5\tSM5\t20261103100000\t900000\t-1000')
+    ingestor.ingest_line('2\t0\tFire\t11\tFire\t#FF5000')
+    ingestor.ingest_line('3\t0000001\t#C1\tplayer\tCmd\t0\t0\t1\tSuit')
+    ingestor.ingest_line('3\t0000001\t#M1\tplayer\tDoc\t0\t0\t5\tSuit')
+
+    cmd = state.get_player_by_entity('#C1')
+    assert cmd is not None
+    cmd.special_points = 20
+
+    # Record 11 Medic milestone (20 -> 15) and elimination (1 -> 0)
+    ingestor.ingest_line('11\t0002000\t#M1\t20\t15')
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t1\t'
+        'Medic <font color="#FF5000">Doc</font> has 15 lives left'
+    ) in emitter.emitted_lines
+
+    ingestor.ingest_line('11\t0003000\t#M1\t15\t0')
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t3000\t2\t'
+        '<font color="#FF5000">Doc</font> eliminated'
+    ) in emitter.emitted_lines
+
+    # Active nuke canceled on mission end
+    ingestor.ingest_line('4\t0004000\t0404\t#C1\tactivates nuke')
+    ingestor.ingest_line('4\t0009000\t0101\t* Mission End *')
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t9000\t3\t'
+        '<font color="#FF5000">Cmd</font>\'s nuke activated too late'
+    ) in emitter.emitted_lines

@@ -11,6 +11,7 @@ from lfdata.model.gametypes.laserball_events import (
 )
 from lflive.constants import (
     DATA_TYPE_BALL_CARRIER,
+    DATA_TYPE_IMPORTANT_EVENT,
     DATA_TYPE_PLAYER_ASSISTS,
     DATA_TYPE_PLAYER_BLOCKS,
     DATA_TYPE_PLAYER_GOALS,
@@ -62,11 +63,17 @@ def test_laserball_event_handler() -> None:
     handler.handle_event(5000, LASERBALL_EVENT_ROUND_START, [])
     assert state.is_in_round is True
     assert f'{DATA_TYPE_ROUND_BEGINS}\t5000' in emitter.emitted_lines
+    assert f'{DATA_TYPE_IMPORTANT_EVENT}\t5000\t1\tROUND STARTS' in (
+        emitter.emitted_lines
+    )
 
     handler.handle_event(60000, LASERBALL_EVENT_ROUND_END, [])
     assert state.is_in_round is False
     assert state.round_number == 2
     assert f'{DATA_TYPE_ROUND_END}\t60000' in emitter.emitted_lines
+    assert f'{DATA_TYPE_IMPORTANT_EVENT}\t60000\t2\tROUND END' in (
+        emitter.emitted_lines
+    )
 
     # Possession
     handler.handle_event(65000, LASERBALL_EVENT_GETS_BALL, ['#P1'])
@@ -86,6 +93,10 @@ def test_laserball_event_handler() -> None:
     assert f'{DATA_TYPE_PLAYER_GOALS}\t75000\t3\t1' in emitter.emitted_lines
     assert f'{DATA_TYPE_BALL_CARRIER}\t75000\t0' in emitter.emitted_lines
     assert f'{DATA_TYPE_TEAM_SCORE}\t75000\t1\t1' in emitter.emitted_lines
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t75000\t3\t'
+        '<font color="#ff0000">Charlie</font> scored a goal'
+    ) in emitter.emitted_lines
 
     handler.handle_event(75001, LASERBALL_EVENT_ASSIST, ['#P1'])
     assert p1.assists == 1

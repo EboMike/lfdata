@@ -1,6 +1,7 @@
 from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_NUKE,
     SM5_EVENT_ACTIVATE_RAPID_FIRE,
+    SM5_EVENT_AMMO_BOOST,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
     SM5_EVENT_DEACTIVATE_RAPID_FIRE,
@@ -9,6 +10,7 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_DOWNED_OPPONENT,
     SM5_EVENT_DOWNED_TEAM,
     SM5_EVENT_HIT_BASE,
+    SM5_EVENT_LIFE_BOOST,
     SM5_EVENT_MISS,
     SM5_EVENT_MISSILE_BASE_DAMAGE,
     SM5_EVENT_MISSILE_BASE_DESTROY,
@@ -27,10 +29,12 @@ from lflive.constants import (
     DATA_TYPE_MEDIC_HITS,
     DATA_TYPE_NUKES_ACTIVATED,
     DATA_TYPE_NUKES_DETONATED,
+    DATA_TYPE_PLAYER_LIVES,
     DATA_TYPE_PLAYER_MISSILES,
     DATA_TYPE_PLAYER_SCORE,
     DATA_TYPE_PLAYER_SHOTS,
     DATA_TYPE_PLAYER_SPECIAL_POINTS,
+    DATA_TYPE_PLAYER_STATE,
     DATA_TYPE_RAPID_FIRE_STATE,
     DATA_TYPE_TEAM_SCORE,
 )
@@ -52,7 +56,7 @@ def test_sm5_event_handler_powers_and_bases() -> None:
         team_id=1,
         role='commander',
     )
-    p1.special_points = 25
+    p1.special_points = 40
 
     emitter = OutputEmitter()
     handler = SM5EventHandler(game_state=state, emitter=emitter)
@@ -65,10 +69,15 @@ def test_sm5_event_handler_powers_and_bases() -> None:
     )
     assert handler._colored_target(None) == 'base'
 
-    # Rapid fire
+    # Rapid fire costs 15 SP (40 -> 25)
     handler.handle_event(10000, SM5_EVENT_ACTIVATE_RAPID_FIRE, ['#P1'])
     assert p1.rapid_fire is True
+    assert p1.special_points == 25
     assert f'{DATA_TYPE_RAPID_FIRE_STATE}\t10000\t1\t1' in emitter.emitted_lines
+    assert (
+        f'{DATA_TYPE_PLAYER_SPECIAL_POINTS}\t10000\t1\t25'
+        in emitter.emitted_lines
+    )
 
     handler.handle_event(20000, SM5_EVENT_DEACTIVATE_RAPID_FIRE, ['#P1'])
     assert p1.rapid_fire is False
@@ -233,7 +242,8 @@ def test_nuke_events_sequential_id_and_replacement() -> None:
 
     handler.handle_event(10000, SM5_EVENT_ACTIVATE_NUKE, ['#P1'])
     act_lines = [
-        line for line in emitter.emitted_lines
+        line
+        for line in emitter.emitted_lines
         if line.startswith(f'{DATA_TYPE_IMPORTANT_EVENT}\t10000')
     ]
     assert len(act_lines) == 1
@@ -244,7 +254,8 @@ def test_nuke_events_sequential_id_and_replacement() -> None:
 
     handler.handle_event(14000, SM5_EVENT_DETONATE_NUKE, ['#P1'])
     det_lines = [
-        line for line in emitter.emitted_lines
+        line
+        for line in emitter.emitted_lines
         if line.startswith(f'{DATA_TYPE_IMPORTANT_EVENT}\t14000')
     ]
     assert len(det_lines) == 1
@@ -258,7 +269,8 @@ def test_nuke_events_sequential_id_and_replacement() -> None:
     p1.special_points = 20
     handler.handle_event(20000, SM5_EVENT_ACTIVATE_NUKE, ['#P1'])
     act_lines_2 = [
-        line for line in emitter.emitted_lines
+        line
+        for line in emitter.emitted_lines
         if line.startswith(f'{DATA_TYPE_IMPORTANT_EVENT}\t20000')
     ]
     assert len(act_lines_2) == 1
@@ -390,9 +402,7 @@ def test_sm5_event_handler_new_computed_stats() -> None:
 
     # 4. Missile enemy medic with 1 life left -> increases enemy medic hits by 1
     med_enemy.lives = 1
-    handler.handle_event(
-        4000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#P1', '#M2']
-    )
+    handler.handle_event(4000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#P1', '#M2'])
     assert p1.missiles_fired == 1
     assert p1.missiles_landed == 1
     assert p1.enemy_medic_hits == 2
@@ -424,3 +434,125 @@ def test_sm5_event_handler_new_computed_stats() -> None:
     assert p1.get_formatted_medic_hits() == '2/3/-1'
     assert f'{DATA_TYPE_NUKES_DETONATED}\t7000\t1\t1' in emitter.emitted_lines
     assert f'{DATA_TYPE_MEDIC_HITS}\t7000\t1\t2/3/-1' in emitter.emitted_lines
+
+
+def test_commander_nuke_milestones_and_sp_rules() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    state.add_target(target_id=1, entity_id='#B1', name='Base', rgb='#0000ff')
+
+    cmd = state.add_player(1, '#C1', 'Cmd', 1, 'commander')
+    scout = state.add_player(2, '#S1', 'Sct', 1, 'scout')
+    heavy = state.add_player(3, '#H1', 'Hvy', 1, 'heavy')
+    state.add_player(4, '#E1', 'Enm', 2, 'scout')
+    cmd.special_points = 18
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Zap enemy adds 1 SP (18 -> 19), no milestone yet
+    handler.handle_event(1000, SM5_EVENT_DAMAGED_OPPONENT, ['#C1', '#E1'])
+    assert cmd.special_points == 19
+    assert not any(
+        ev.startswith(f'{DATA_TYPE_IMPORTANT_EVENT}\t1000')
+        for ev in emitter.emitted_lines
+    )
+
+    # Missile enemy adds 2 SP (19 -> 21), crosses 20 -> "<name> has a nuke"
+    handler.handle_event(2000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#C1', '#E1'])
+    assert cmd.special_points == 21
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t1\t'
+        '<font color="#ff0000">Cmd</font> has a nuke'
+    ) in emitter.emitted_lines
+
+    # Base destroy reaches 40 (36 + 5 -> 41) -> "<name> has 2 nukes"
+    cmd.special_points = 36
+    handler.handle_event(3000, SM5_EVENT_DESTROY_BASE, ['#C1', '#B1'])
+    assert cmd.special_points == 41
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t3000\t2\t'
+        '<font color="#ff0000">Cmd</font> has 2 nukes'
+    ) in emitter.emitted_lines
+
+    # Ammo boost costs 15 SP; life boost costs 10 SP
+    handler.handle_event(4000, SM5_EVENT_AMMO_BOOST, ['#C1'])
+    assert cmd.special_points == 26
+    handler.handle_event(5000, SM5_EVENT_LIFE_BOOST, ['#C1'])
+    assert cmd.special_points == 16
+
+    # Heavy does not gain SP; Scout does not gain SP during rapid fire
+    handler.handle_event(6000, SM5_EVENT_DAMAGED_OPPONENT, ['#H1', '#E1'])
+    assert heavy.special_points == 0
+    scout.rapid_fire = True
+    handler.handle_event(7000, SM5_EVENT_DAMAGED_OPPONENT, ['#S1', '#E1'])
+    assert scout.special_points == 0
+
+
+def test_nuke_cancels_on_resup_penalty_and_mission_end() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    cmd = state.add_player(1, '#C1', 'Cmd', 1, 'commander')
+    state.add_player(2, '#A1', 'AmmoGuy', 1, 'ammo')
+    cmd.special_points = 60
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Own resup cancels active nuke under ID 1
+    handler.handle_event(1000, SM5_EVENT_ACTIVATE_NUKE, ['#C1'])
+    handler.handle_event(2000, SM5_EVENT_RESUPPLY_AMMO, ['#A1', '#C1'])
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t1\t'
+        '<font color="#ff0000">Cmd</font>\'s nuke canceled by own resup'
+    ) in emitter.emitted_lines
+
+    # Penalty cancels active nuke under ID 2
+    handler.handle_event(3000, SM5_EVENT_ACTIVATE_NUKE, ['#C1'])
+    handler.handle_event(4000, SM5_EVENT_PENALTY, ['#C1'])
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t4000\t2\t'
+        '<font color="#ff0000">Cmd</font>\'s nuke canceled'
+    ) in emitter.emitted_lines
+
+    # Mission end cancels remaining active nuke under ID 3
+    handler.handle_event(5000, SM5_EVENT_ACTIVATE_NUKE, ['#C1'])
+    handler.cancel_active_nukes_on_mission_end(time_ms=9000)
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t9000\t3\t'
+        '<font color="#ff0000">Cmd</font>\'s nuke activated too late'
+    ) in emitter.emitted_lines
+
+
+def test_fallback_lives_milestones_and_elimination() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    med = state.add_player(1, '#M1', 'Doc', 1, 'medic')
+    med.lives = 6
+    att = state.add_player(2, '#A1', 'Hunter', 2, 'scout')
+    att.lives = 15
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Downing medic 6 -> 5 emits Medic milestone
+    handler.handle_event(1000, SM5_EVENT_DOWNED_OPPONENT, ['#A1', '#M1'])
+    assert med.lives == 5
+    assert f'{DATA_TYPE_PLAYER_LIVES}\t1000\t1\t5' in emitter.emitted_lines
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t1000\t1\t'
+        'Medic <font color="#ff0000">Doc</font> has 5 lives left'
+    ) in emitter.emitted_lines
+
+    # Dropping medic to 0 emits eliminated & state 4
+    med.lives = 1
+    handler.handle_event(2000, SM5_EVENT_DOWNED_OPPONENT, ['#A1', '#M1'])
+    assert med.lives == 0
+    assert med.state == 4
+    assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t1\t4' in emitter.emitted_lines
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t2\t'
+        '<font color="#ff0000">Doc</font> eliminated'
+    ) in emitter.emitted_lines

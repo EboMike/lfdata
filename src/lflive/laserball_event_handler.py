@@ -142,6 +142,11 @@ class LaserballEventHandler:
             self.emitter.emit(
                 DATA_TYPE_EVENT_SCROLLER, time_ms, '* Round Begins *'
             )
+            self.emitter.emit_important_event(
+                time_ms=time_ms,
+                message='ROUND STARTS',
+                event_id=self.emitter.next_important_event_id(),
+            )
         if self.ranking_manager:
             self.ranking_manager.update_rankings(time_ms=time_ms)
 
@@ -153,6 +158,11 @@ class LaserballEventHandler:
             self.emitter.emit(DATA_TYPE_ROUND_END, time_ms)
             self.emitter.emit(
                 DATA_TYPE_EVENT_SCROLLER, time_ms, '* Round End *'
+            )
+            self.emitter.emit_important_event(
+                time_ms=time_ms,
+                message='ROUND END',
+                event_id=self.emitter.next_important_event_id(),
             )
 
     def _handle_possession(
@@ -248,10 +258,16 @@ class LaserballEventHandler:
                     self.emitter.emit(
                         DATA_TYPE_TEAM_SCORE, time_ms, team.team_id, team.score
                     )
+                colored = self._colored_player(player)
                 self.emitter.emit(
                     DATA_TYPE_EVENT_SCROLLER,
                     time_ms,
-                    f'{self._colored_player(player)} scores a goal',
+                    f'{colored} scores a goal',
+                )
+                self.emitter.emit_important_event(
+                    time_ms=time_ms,
+                    message=f'{colored} scored a goal',
+                    event_id=self.emitter.next_important_event_id(),
                 )
         elif code == LASERBALL_EVENT_ASSIST:
             player.assists += 1

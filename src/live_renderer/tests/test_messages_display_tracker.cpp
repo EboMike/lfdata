@@ -70,7 +70,7 @@ TEST(MessagesDisplayTrackerTest, ReplacesExistingMessageWithSameId) {
 TEST(MessagesDisplayTrackerTest, FadesOutAfterDisplayTimeAndBecomesInactive) {
     MessagesDisplayTracker tracker;
     std::vector<ImportantEventItem> events = {
-        {10, 1000, "Commander activates nuke"}
+        {10, 1000, "Medic eliminated"}
     };
 
     // Issued at t=1000 with display_time=4.0s (4000ms), fadeout=1.0s (1000ms)
@@ -151,4 +151,27 @@ TEST(MessagesDisplayTrackerTest, ResetsWhenEventsAreCleared) {
     events.clear();
     tracker.Update("disp", events, 2, 4.0f, 1.0f, 2000);
     EXPECT_FALSE(tracker.GetSlots("disp")[0].active);
+}
+
+TEST(MessagesDisplayTrackerTest, NukeActivationStaysVisibleUntilReplaced) {
+    MessagesDisplayTracker tracker;
+    std::vector<ImportantEventItem> events = {
+        {10, 1000, "Commander activates nuke"}
+    };
+
+    tracker.Update("disp", events, 2, 4.0f, 1.0f, 1000);
+    // Past normal display + fadeout (e.g. 9500ms after activation)
+    tracker.Update("disp", events, 2, 4.0f, 1.0f, 10500);
+    ASSERT_TRUE(tracker.GetSlots("disp")[0].active);
+    EXPECT_FLOAT_EQ(tracker.GetSlots("disp")[0].opacity, 1.0f);
+
+    // Replaced by detonation at t=11000 -> fades out normally afterward
+    events[0] = {10, 11000, "Commander detonates nuke"};
+    tracker.Update("disp", events, 2, 4.0f, 1.0f, 11000);
+    EXPECT_EQ(tracker.GetSlots("disp")[0].message, "Commander detonates nuke");
+    EXPECT_FLOAT_EQ(tracker.GetSlots("disp")[0].opacity, 1.0f);
+
+    tracker.Update("disp", events, 2, 4.0f, 1.0f, 16500);
+    EXPECT_FALSE(tracker.GetSlots("disp")[0].active);
+    EXPECT_FLOAT_EQ(tracker.GetSlots("disp")[0].opacity, 0.0f);
 }
