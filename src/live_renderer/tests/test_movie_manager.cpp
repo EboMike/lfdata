@@ -4,6 +4,7 @@
  */
 
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include "live_renderer/render/movie_manager.hpp"
 
@@ -130,6 +131,27 @@ TEST(MovieManagerTest, UnloadAllClearsClips) {
 
     mm.UnloadAll();
     EXPECT_FALSE(mm.GetMovieDimensions("clip", w, h));
+}
+
+TEST(MovieManagerTest, ResolvesRelativeMovieFromCallerDirectory) {
+    namespace fs = std::filesystem;
+    const std::string caller_dir = "test_mm_caller_dir";
+    fs::remove_all(caller_dir);
+    fs::create_directories(caller_dir);
+    const fs::path target_file = fs::path(caller_dir) / "intro.mp4";
+    {
+        std::ofstream fout(target_file);
+        fout << "stub";
+    }
+
+    MovieManager mm;
+    mm.SetCallerDirectory(caller_dir);
+    const std::string resolved = mm.ResolveAssetPath("intro.mp4");
+    EXPECT_EQ(
+        fs::path(resolved).lexically_normal(),
+        target_file.lexically_normal());
+
+    fs::remove_all(caller_dir);
 }
 
 }  // namespace live_renderer

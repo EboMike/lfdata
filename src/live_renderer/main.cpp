@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -36,6 +37,19 @@ std::atomic<bool> g_shutdown_requested{false};
 void SignalHandler(int) {
     g_shutdown_requested.store(true);
 }
+
+std::string ResolveFromCallerDir(
+    const std::string& caller_dir,
+    const std::string& path) {
+    if (path.empty() || caller_dir.empty()) {
+        return path;
+    }
+    std::filesystem::path p(path);
+    if (p.is_absolute()) {
+        return path;
+    }
+    return (std::filesystem::path(caller_dir) / p).lexically_normal().string();
+}
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -45,6 +59,7 @@ int main(int argc, char* argv[]) {
 
     live_renderer::EnvLoader::Load();
     std::string config_path = "live_renderer_config.yaml";
+    std::string caller_dir;
     int max_frames = -1;
     bool lfstats_test_mode = false;
     std::string lfstats_test_data_dir;
@@ -52,8 +67,16 @@ int main(int argc, char* argv[]) {
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
-        if (arg == "--config" && i + 1 < argc) {
+        if ((arg == "--caller-dir" || arg == "--caller_dir") && i + 1 < argc) {
+            caller_dir = argv[++i];
+        } else if (arg.rfind("--caller-dir=", 0) == 0) {
+            caller_dir = arg.substr(13);
+        } else if (arg.rfind("--caller_dir=", 0) == 0) {
+            caller_dir = arg.substr(13);
+        } else if (arg == "--config" && i + 1 < argc) {
             config_path = argv[++i];
+        } else if (arg.rfind("--config=", 0) == 0) {
+            config_path = arg.substr(9);
         } else if (arg == "--max-frames" && i + 1 < argc) {
             max_frames = std::stoi(argv[++i]);
         } else if (
@@ -77,15 +100,21 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    config_path = ResolveFromCallerDir(caller_dir, config_path);
+    lfstats_test_data_dir = ResolveFromCallerDir(caller_dir, lfstats_test_data_dir);
+
     std::cout << "[live_renderer] LF Live Renderer v"
               << live_renderer::MainControlWindow::GetApplicationVersion()
               << " (built " << __DATE__ << " " << __TIME__ << ")\n";
 
     live_renderer::GlobalConfig global_cfg;
-    if (!live_renderer::ConfigSerializer::LoadGlobalConfig(config_path, global_cfg)) {
-        std::cout << "[live_renderer] Warning: Could not load " << config_path
-                  << ", generating default config.\n";
-        live_renderer::ConfigSerializer::SaveGlobalConfig(config_path, global_cfg);
+    std::string config_err;
+    if (!live_renderer::ConfigSerializer::LoadGlobalConfig(
+            config_path, global_cfg, &config_err)) {
+        std::cerr << "[live_renderer] Fatal error: Could not load global "
+                  << "configuration '" << config_path << "': " << config_err
+                  << "\n";
+        return 1;
     }
 
     // Allow CLI override of preferences file and default profile picture URL
@@ -93,6 +122,8 @@ int main(int argc, char* argv[]) {
         std::string arg = argv[i];
         if (arg == "--preferences" && i + 1 < argc) {
             global_cfg.preferences_file = argv[++i];
+        } else if (arg.rfind("--preferences=", 0) == 0) {
+            global_cfg.preferences_file = arg.substr(14);
         } else if (
             (arg == "--default-profile-picture-url" ||
              arg == "--default_profile_picture_url") &&
@@ -100,6 +131,11 @@ int main(int argc, char* argv[]) {
             global_cfg.default_profile_picture_url = argv[++i];
         }
     }
+
+    global_cfg.ui_config_file = ResolveFromCallerDir(
+        caller_dir, global_cfg.ui_config_file);
+    global_cfg.preferences_file = ResolveFromCallerDir(
+        caller_dir, global_cfg.preferences_file);
 
     std::string env_pic =
         live_renderer::EnvLoader::Get("DEFAULT_PROFILE_PICTURE_URL");
@@ -114,10 +150,13 @@ int main(int argc, char* argv[]) {
     }
 
     live_renderer::UIConfig ui_cfg;
-    if (!live_renderer::ConfigSerializer::LoadUIConfig(global_cfg.ui_config_file, ui_cfg)) {
-        std::cout << "[live_renderer] Warning: Could not load " << global_cfg.ui_config_file
-                  << ", creating default UI layout.\n";
-        live_renderer::ConfigSerializer::SaveUIConfig(global_cfg.ui_config_file, ui_cfg);
+    std::string ui_err;
+    if (!live_renderer::ConfigSerializer::LoadUIConfig(
+            global_cfg.ui_config_file, ui_cfg, &ui_err)) {
+        std::cerr << "[live_renderer] Fatal error: Could not load UI "
+                  << "configuration '" << global_cfg.ui_config_file
+                  << "': " << ui_err << "\n";
+        return 1;
     }
 
     live_renderer::LiveStateStore state_store;
@@ -202,6 +241,7 @@ int main(int argc, char* argv[]) {
     // Initialize all visualization windows from UI config on startup
     live_renderer::WindowManager window_manager(
         ui_cfg, gl_context, &pref_manager);
+    window_manager.SetCallerDirectory(caller_dir);
     window_manager.SetMainWindow(main_window);
 
     control_window.SetCallbacks({

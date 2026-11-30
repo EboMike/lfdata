@@ -49,6 +49,16 @@ std::string TextureManager::ResolveAssetPath(
     if (asset_path.empty()) return "";
     namespace fs = std::filesystem;
 
+    if (!caller_dir_.empty()) {
+        fs::path p(asset_path);
+        if (p.is_relative()) {
+            fs::path caller_candidate = fs::path(caller_dir_) / p;
+            if (fs::exists(caller_candidate)) {
+                return caller_candidate.lexically_normal().string();
+            }
+        }
+    }
+
     if (fs::exists(asset_path)) {
         return asset_path;
     }

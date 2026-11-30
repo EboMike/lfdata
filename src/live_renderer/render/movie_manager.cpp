@@ -40,6 +40,16 @@ std::string MovieManager::ResolveAssetPath(
         clean = clean.substr(1, clean.size() - 2);
     }
 
+    if (!caller_dir_.empty()) {
+        fs::path p(clean);
+        if (p.is_relative()) {
+            fs::path caller_candidate = fs::path(caller_dir_) / p;
+            if (fs::exists(caller_candidate)) {
+                return caller_candidate.lexically_normal().string();
+            }
+        }
+    }
+
     if (fs::exists(clean)) {
         return clean;
     }

@@ -177,6 +177,16 @@ TEST(MainControlWindowTest, OpenConfigurationResetsProgramStateAndLoadsUI) {
     EXPECT_TRUE(win.IsOpenConfigDialogOpen());
     EXPECT_FALSE(win.GetModalErrorMessage().empty());
 
+    // Global config referencing missing UI config dependency should fail
+    const std::string broken_cfg_path = "test_open_missing_ui_dep.yaml";
+    GlobalConfig broken_cfg{"10.0.0.1", 9000, "missing_ui_layout_999.yaml"};
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(broken_cfg_path, broken_cfg));
+    EXPECT_FALSE(win.ConfirmOpenConfiguration(broken_cfg_path));
+    EXPECT_TRUE(win.IsOpenConfigDialogOpen());
+    EXPECT_FALSE(win.GetModalErrorMessage().empty());
+    EXPECT_EQ(global_cfg.host, "127.0.0.1");
+    std::filesystem::remove(broken_cfg_path);
+
     // Valid file path resets state and loads new config + UI config
     EXPECT_TRUE(win.ConfirmOpenConfiguration(new_cfg_path));
     EXPECT_FALSE(win.IsOpenConfigDialogOpen());
@@ -211,7 +221,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.58");
+        MainControlWindow::GetApplicationVersion(), "0.1.60");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 

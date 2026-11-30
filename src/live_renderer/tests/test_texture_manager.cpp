@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 #include <filesystem>
+#include <fstream>
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/render/texture_downloader.hpp"
 #include "live_renderer/render/texture_manager.hpp"
@@ -101,6 +102,27 @@ TEST(TextureManagerTest, HttpUrlUsesFallbackWhenOfflineOrFailed) {
     EXPECT_EQ(tex_id, fallback_id);
 
     fs::remove_all(test_cache);
+}
+
+TEST(TextureManagerTest, ResolvesRelativeAssetFromCallerDirectory) {
+    namespace fs = std::filesystem;
+    const std::string caller_dir = "test_tm_caller_dir";
+    fs::remove_all(caller_dir);
+    fs::create_directories(caller_dir);
+    const fs::path target_file = fs::path(caller_dir) / "custom_bg.png";
+    {
+        std::ofstream fout(target_file);
+        fout << "stub";
+    }
+
+    TextureManager tm;
+    tm.SetCallerDirectory(caller_dir);
+    const std::string resolved = tm.ResolveAssetPath("custom_bg.png");
+    EXPECT_EQ(
+        fs::path(resolved).lexically_normal(),
+        target_file.lexically_normal());
+
+    fs::remove_all(caller_dir);
 }
 
 }  // namespace live_renderer

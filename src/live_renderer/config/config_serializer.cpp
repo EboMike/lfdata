@@ -4,12 +4,35 @@
  */
 
 #include "live_renderer/config/config_serializer.hpp"
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <yaml-cpp/yaml.h>
 
 namespace live_renderer {
 
-bool ConfigSerializer::LoadGlobalConfig(const std::string& path, GlobalConfig& out_config) {
+namespace {
+
+bool ReportConfigError(
+    const std::string& message,
+    std::string* out_error = nullptr) {
+    std::cerr << "[ConfigSerializer] Error: " << message << "\n";
+    if (out_error) {
+        *out_error = message;
+    }
+    return false;
+}
+
+}  // namespace
+
+bool ConfigSerializer::LoadGlobalConfig(
+    const std::string& path,
+    GlobalConfig& out_config,
+    std::string* out_error) {
+    if (!std::filesystem::exists(path)) {
+        return ReportConfigError(
+            "Global config file not found: " + path, out_error);
+    }
     try {
         YAML::Node doc = YAML::LoadFile(path);
         if (doc["server"]) {
@@ -46,8 +69,18 @@ bool ConfigSerializer::LoadGlobalConfig(const std::string& path, GlobalConfig& o
             }
         }
         return true;
+    } catch (const YAML::Exception& e) {
+        return ReportConfigError(
+            "Failed to parse global config '" + path + "': " + e.what(),
+            out_error);
+    } catch (const std::exception& e) {
+        return ReportConfigError(
+            "Failed to load global config '" + path + "': " + e.what(),
+            out_error);
     } catch (...) {
-        return false;
+        return ReportConfigError(
+            "Unknown error loading global config '" + path + "'.",
+            out_error);
     }
 }
 
@@ -77,11 +110,18 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
         out << YAML::EndMap;
 
         std::ofstream fout(path);
-        if (!fout.is_open()) return false;
+        if (!fout.is_open()) {
+            return ReportConfigError(
+                "Failed to open global config for writing: " + path);
+        }
         fout << out.c_str() << "\n";
         return true;
+    } catch (const std::exception& e) {
+        return ReportConfigError(
+            "Failed to save global config '" + path + "': " + e.what());
     } catch (...) {
-        return false;
+        return ReportConfigError(
+            "Unknown error saving global config '" + path + "'.");
     }
 }
 
@@ -458,7 +498,14 @@ static void ParseAspectRatioNode(
     }
 }
 
-bool ConfigSerializer::LoadUIConfig(const std::string& path, UIConfig& out_config) {
+bool ConfigSerializer::LoadUIConfig(
+    const std::string& path,
+    UIConfig& out_config,
+    std::string* out_error) {
+    if (!std::filesystem::exists(path)) {
+        return ReportConfigError(
+            "UI config file not found: " + path, out_error);
+    }
     try {
         YAML::Node doc = YAML::LoadFile(path);
         out_config.templates.clear();
@@ -531,8 +578,18 @@ bool ConfigSerializer::LoadUIConfig(const std::string& path, UIConfig& out_confi
             }
         }
         return true;
+    } catch (const YAML::Exception& e) {
+        return ReportConfigError(
+            "Failed to parse UI config '" + path + "': " + e.what(),
+            out_error);
+    } catch (const std::exception& e) {
+        return ReportConfigError(
+            "Failed to load UI config '" + path + "': " + e.what(),
+            out_error);
     } catch (...) {
-        return false;
+        return ReportConfigError(
+            "Unknown error loading UI config '" + path + "'.",
+            out_error);
     }
 }
 
@@ -596,11 +653,18 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
         out << YAML::EndMap;
 
         std::ofstream fout(path);
-        if (!fout.is_open()) return false;
+        if (!fout.is_open()) {
+            return ReportConfigError(
+                "Failed to open global config for writing: " + path);
+        }
         fout << out.c_str() << "\n";
         return true;
+    } catch (const std::exception& e) {
+        return ReportConfigError(
+            "Failed to save global config '" + path + "': " + e.what());
     } catch (...) {
-        return false;
+        return ReportConfigError(
+            "Unknown error saving global config '" + path + "'.");
     }
 }
 
@@ -645,7 +709,14 @@ static void EmitWindowPreference(
 
 bool ConfigSerializer::LoadPreferences(
     const std::string& path,
-    LocalPreferences& out_preferences) {
+    LocalPreferences& out_preferences,
+    std::string* out_error) {
+    if (!std::filesystem::exists(path)) {
+        if (out_error) {
+            *out_error = "Preferences file not found: " + path;
+        }
+        return false;
+    }
     try {
         YAML::Node doc = YAML::LoadFile(path);
         out_preferences.windows.clear();
@@ -663,8 +734,18 @@ bool ConfigSerializer::LoadPreferences(
             }
         }
         return true;
+    } catch (const YAML::Exception& e) {
+        return ReportConfigError(
+            "Failed to parse preferences '" + path + "': " + e.what(),
+            out_error);
+    } catch (const std::exception& e) {
+        return ReportConfigError(
+            "Failed to load preferences '" + path + "': " + e.what(),
+            out_error);
     } catch (...) {
-        return false;
+        return ReportConfigError(
+            "Unknown error loading preferences '" + path + "'.",
+            out_error);
     }
 }
 
@@ -689,11 +770,18 @@ bool ConfigSerializer::SavePreferences(
         out << YAML::EndMap;
 
         std::ofstream fout(path);
-        if (!fout.is_open()) return false;
+        if (!fout.is_open()) {
+            return ReportConfigError(
+                "Failed to open global config for writing: " + path);
+        }
         fout << out.c_str() << "\n";
         return true;
+    } catch (const std::exception& e) {
+        return ReportConfigError(
+            "Failed to save global config '" + path + "': " + e.what());
     } catch (...) {
-        return false;
+        return ReportConfigError(
+            "Unknown error saving global config '" + path + "'.");
     }
 }
 

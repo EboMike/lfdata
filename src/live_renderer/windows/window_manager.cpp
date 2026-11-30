@@ -85,6 +85,15 @@ WindowManager::~WindowManager() {
     windows_.clear();
 }
 
+void WindowManager::SetCallerDirectory(const std::string& dir) {
+    if (texture_manager_) {
+        texture_manager_->SetCallerDirectory(dir);
+    }
+    if (movie_manager_) {
+        movie_manager_->SetCallerDirectory(dir);
+    }
+}
+
 void WindowManager::CreateWindowInstance(
     const WindowConfig& config,
     const UIConfig& ui_config) {

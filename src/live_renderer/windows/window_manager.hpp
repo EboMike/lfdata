@@ -175,6 +175,13 @@ public:
     }
 
     /**
+     * @brief Sets the caller's working directory for resolving relative assets.
+     *
+     * @param dir Directory path from which the application was launched.
+     */
+    void SetCallerDirectory(const std::string& dir);
+
+    /**
      * @brief Gets the current preferences manager pointer.
      *
      * @return Pointer to PreferencesManager, or nullptr if none set.

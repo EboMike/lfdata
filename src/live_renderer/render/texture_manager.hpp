@@ -86,6 +86,15 @@ class TextureManager {
      */
     void SetTextureDownloader(std::unique_ptr<TextureDownloader> downloader);
 
+    /**
+     * @brief Sets the caller's working directory for resolving relative assets.
+     *
+     * @param dir Directory path from which the application was launched.
+     */
+    void SetCallerDirectory(const std::string& dir) { caller_dir_ = dir; }
+    const std::string& GetCallerDirectory() const { return caller_dir_; }
+    std::string ResolveAssetPath(const std::string& asset_path) const;
+
  private:
     struct TextureInfo {
         GLuint texture_id = 0;
@@ -95,8 +104,8 @@ class TextureManager {
 
     std::unordered_map<std::string, TextureInfo> cache_;
     std::unique_ptr<TextureDownloader> downloader_;
+    std::string caller_dir_;
 
-    std::string ResolveAssetPath(const std::string& asset_path) const;
     bool LoadTextureFromFile(
         const std::string& resolved_path, TextureInfo& out_info);
 };

@@ -321,4 +321,60 @@ TEST(ConfigSerializerTest, ParsesWindowAspectRatioFormats) {
     std::filesystem::remove(path);
 }
 
+TEST(ConfigSerializerTest, ReportsMissingAndMalformedConfigsToConsoleAndOutError) {
+    // 1. Missing global config
+    GlobalConfig gcfg;
+    std::string err;
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(ConfigSerializer::LoadGlobalConfig(
+        "non_existent_global_999.yaml", gcfg, &err));
+    std::string stderr_out = testing::internal::GetCapturedStderr();
+    EXPECT_FALSE(err.empty());
+    EXPECT_NE(stderr_out.find("Error:"), std::string::npos);
+
+    // 2. Malformed YAML syntax in UI config
+    const std::string bad_yaml_path = "test_bad_syntax_ui.yaml";
+    {
+        std::ofstream fout(bad_yaml_path);
+        fout << "windows:\n  - id: [unclosed\n";
+    }
+    UIConfig ucfg;
+    err.clear();
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(ConfigSerializer::LoadUIConfig(bad_yaml_path, ucfg, &err));
+    stderr_out = testing::internal::GetCapturedStderr();
+    EXPECT_NE(err.find("Failed to parse UI config"), std::string::npos);
+    EXPECT_NE(stderr_out.find("Failed to parse UI config"), std::string::npos);
+    std::filesystem::remove(bad_yaml_path);
+
+    // 3. Type conversion error in global config
+    const std::string bad_type_path = "test_bad_type_global.yaml";
+    {
+        std::ofstream fout(bad_type_path);
+        fout << "server:\n  port: not_an_integer\n";
+    }
+    err.clear();
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(ConfigSerializer::LoadGlobalConfig(bad_type_path, gcfg, &err));
+    stderr_out = testing::internal::GetCapturedStderr();
+    EXPECT_NE(err.find("Failed to parse global config"), std::string::npos);
+    EXPECT_NE(stderr_out.find("Failed to parse global config"), std::string::npos);
+    std::filesystem::remove(bad_type_path);
+
+    // 4. Malformed preferences YAML reports parse error
+    const std::string bad_pref_path = "test_bad_prefs.yaml";
+    {
+        std::ofstream fout(bad_pref_path);
+        fout << "windows:\n  - x: not_an_int\n";
+    }
+    LocalPreferences prefs;
+    err.clear();
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(ConfigSerializer::LoadPreferences(bad_pref_path, prefs, &err));
+    stderr_out = testing::internal::GetCapturedStderr();
+    EXPECT_NE(err.find("Failed to parse preferences"), std::string::npos);
+    EXPECT_NE(stderr_out.find("Failed to parse preferences"), std::string::npos);
+    std::filesystem::remove(bad_pref_path);
+}
+
 

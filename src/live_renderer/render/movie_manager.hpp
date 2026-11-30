@@ -131,10 +131,19 @@ class MovieManager {
      */
     void UnloadAll();
 
+    /**
+     * @brief Sets the caller's working directory for resolving relative assets.
+     *
+     * @param dir Directory path from which the application was launched.
+     */
+    void SetCallerDirectory(const std::string& dir) { caller_dir_ = dir; }
+    const std::string& GetCallerDirectory() const { return caller_dir_; }
+    std::string ResolveAssetPath(const std::string& asset_path) const;
+
  private:
     std::unordered_map<std::string, std::unique_ptr<MovieClip>> cache_;
+    std::string caller_dir_;
 
-    std::string ResolveAssetPath(const std::string& asset_path) const;
     bool LoadClip(const std::string& resolved_path, MovieClip& out_clip);
     bool LoadGifClip(const std::string& resolved_path, MovieClip& out_clip);
     void UpdateClipPlayback(

@@ -32,7 +32,8 @@ public:
      */
     static bool LoadGlobalConfig(
         const std::string& path,
-        GlobalConfig& out_config);
+        GlobalConfig& out_config,
+        std::string* out_error = nullptr);
 
     /**
      * @brief Saves global configuration to a YAML file.
@@ -58,7 +59,8 @@ public:
      */
     static bool LoadUIConfig(
         const std::string& path,
-        UIConfig& out_config);
+        UIConfig& out_config,
+        std::string* out_error = nullptr);
 
     /**
      * @brief Saves UI layout configuration to a YAML file.
@@ -84,7 +86,8 @@ public:
      */
     static bool LoadPreferences(
         const std::string& path,
-        LocalPreferences& out_preferences);
+        LocalPreferences& out_preferences,
+        std::string* out_error = nullptr);
 
     /**
      * @brief Saves local preferences to a YAML file.

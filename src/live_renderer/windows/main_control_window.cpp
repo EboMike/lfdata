@@ -456,20 +456,26 @@ bool MainControlWindow::ConfirmOpenConfiguration(const std::string& new_config_p
     }
 
     GlobalConfig loaded_global;
-    if (!ConfigSerializer::LoadGlobalConfig(new_config_path, loaded_global)) {
-        modal_error_message_ = "Failed to load configuration file: " + new_config_path;
+    std::string load_err;
+    if (!ConfigSerializer::LoadGlobalConfig(
+            new_config_path, loaded_global, &load_err)) {
+        modal_error_message_ =
+            "Failed to load configuration file: " + load_err;
+        return false;
+    }
+
+    UIConfig loaded_ui;
+    std::string ui_err;
+    if (!ConfigSerializer::LoadUIConfig(
+            loaded_global.ui_config_file, loaded_ui, &ui_err)) {
+        modal_error_message_ =
+            "Failed to load UI configuration file: " + ui_err;
         return false;
     }
 
     global_config_path_ = new_config_path;
     global_config_ = loaded_global;
-
-    UIConfig loaded_ui;
-    if (ConfigSerializer::LoadUIConfig(global_config_.ui_config_file, loaded_ui)) {
-        ui_config_ = loaded_ui;
-    } else {
-        ui_config_ = UIConfig{};
-    }
+    ui_config_ = loaded_ui;
 
     // Reset entire program state and reconnect to configured server
     in_ui_editor_mode_ = false;
