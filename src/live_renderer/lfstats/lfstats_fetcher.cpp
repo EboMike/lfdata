@@ -218,8 +218,17 @@ std::string DefaultWinHttpTransport(
         WinHttpCloseHandle(hRequest);
         WinHttpCloseHandle(hConnect);
         WinHttpCloseHandle(hSession);
-        throw std::runtime_error(
-            "HTTP " + std::to_string(status_code) + " from " + url_str);
+        std::string msg =
+            "HTTP " + std::to_string(status_code) + " from " + url_str;
+        if (status_code == 401 || status_code == 403) {
+            if (api_key.empty()) {
+                msg += ": LFStats API key is missing "
+                       "(set LFSTATS_API_KEY in .env or --lfstats-api-key).";
+            } else {
+                msg += ": LFStats API key is incorrect or unauthorized.";
+            }
+        }
+        throw std::runtime_error(msg);
     }
 
     std::string response;
@@ -709,19 +718,38 @@ std::string LFStatsFetcher::FetchRemoteJson(const std::string& endpoint_path) {
     std::cout << "[lfstats] [LIVE MODE] Fetching remote JSON from "
               << full_url << "...\n";
 
-    if (custom_transport_with_key) {
-        return custom_transport_with_key(full_url, user_agent, api_key, timeout_ms);
-    }
-    if (custom_transport) {
-        return custom_transport(full_url, user_agent, timeout_ms);
-    }
+    try {
+        if (custom_transport_with_key) {
+            return custom_transport_with_key(
+                full_url, user_agent, api_key, timeout_ms);
+        }
+        if (custom_transport) {
+            return custom_transport(full_url, user_agent, timeout_ms);
+        }
 
 #ifdef _WIN32
-    return DefaultWinHttpTransport(full_url, user_agent, api_key, timeout_ms);
+        return DefaultWinHttpTransport(full_url, user_agent, api_key, timeout_ms);
 #else
-    throw std::runtime_error(
-        "Direct HTTP transport not implemented on non-Windows platforms.");
+        throw std::runtime_error(
+            "Direct HTTP transport not implemented on non-Windows platforms.");
 #endif
+    } catch (const std::exception& e) {
+        std::string msg = e.what();
+        const bool is_auth_error =
+            msg.find("HTTP 401") != std::string::npos ||
+            msg.find("HTTP 403") != std::string::npos;
+        if (is_auth_error && msg.find("API key") == std::string::npos) {
+            if (api_key.empty()) {
+                msg += ": LFStats API key is missing "
+                       "(set LFSTATS_API_KEY in .env or --lfstats-api-key).";
+            } else {
+                msg += ": LFStats API key is incorrect or unauthorized.";
+            }
+        }
+        std::cerr << "[lfstats] Error fetching " << full_url << ": "
+                  << msg << "\n";
+        throw std::runtime_error(msg);
+    }
 }
 
 std::string LFStatsFetcher::LoadLocalFixture(

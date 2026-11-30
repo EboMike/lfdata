@@ -168,8 +168,34 @@ RenderBatch VisualizationWindow::GenerateBatch(
             return a->z_position < b->z_position;
         });
 
+    if (template_extents_[0] > 0.0f && template_extents_[1] > 0.0f &&
+        preview_template_.has_value()) {
+        const float win_h = static_cast<float>(GetHeight());
+        const float unit_w = win_h * 16.0f / 9.0f;
+        const float ext_w = template_extents_[0] * unit_w;
+        const float ext_h = template_extents_[1] * win_h;
+        const std::array<float, 4> ext_rect{0.0f, 0.0f, ext_w, ext_h};
+        const auto tmpl_pad_rect = ComputePaddingRect(
+            ext_rect, preview_template_->padding, ext_w, ext_h);
+        GenerateBackgroundCommands(
+            preview_template_->background, tmpl_pad_rect, -1, state, batch);
+    }
+
     for (const auto* el : ordered_elements) {
         GenerateElementCommands(*el, state, current_time_ms, batch);
+    }
+
+    if (template_extents_[0] > 0.0f && template_extents_[1] > 0.0f &&
+        preview_template_.has_value()) {
+        const float win_h = static_cast<float>(GetHeight());
+        const float unit_w = win_h * 16.0f / 9.0f;
+        const float ext_w = template_extents_[0] * unit_w;
+        const float ext_h = template_extents_[1] * win_h;
+        const std::array<float, 4> ext_rect{0.0f, 0.0f, ext_w, ext_h};
+        const auto tmpl_pad_rect = ComputePaddingRect(
+            ext_rect, preview_template_->padding, ext_w, ext_h);
+        GenerateBorderCommands(
+            preview_template_->border, tmpl_pad_rect, batch);
     }
 
     // If an element is highlighted (e.g. selected in UI Editor), append
@@ -706,7 +732,10 @@ float VisualizationWindow::ComputeTeamScorecardHeightPx(
         if (header_tmpl->size[1] > 0.0f) {
             header_height_px = header_tmpl->size[1] * win_h;
         }
-        height += header_height_px + 4.0f + scaled_spacing;
+        const float h_mar_v =
+            (header_tmpl->margin.up + header_tmpl->margin.down) *
+            header_height_px;
+        height += header_height_px + h_mar_v + 4.0f + scaled_spacing;
     }
 
     const PlayerSortOrder sort_order = (element.sort_order == "index")
@@ -716,9 +745,12 @@ float VisualizationWindow::ComputeTeamScorecardHeightPx(
         state, team_id, sort_order, element.add_totals);
 
     if (!player_ids.empty()) {
+        const float r_mar_v = row_tmpl
+            ? (row_tmpl->margin.up + row_tmpl->margin.down) * row_height_px
+            : 0.0f;
         const float row_spacing = 2.0f + scaled_spacing;
         height += static_cast<float>(player_ids.size()) *
-            (row_height_px + row_spacing);
+            (row_height_px + r_mar_v + row_spacing);
     }
 
     return height;
@@ -782,11 +814,23 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
 
     // Optional header template
     if (header_tmpl != nullptr && !header_tmpl->elements.empty()) {
+        const float h_mar_u = header_tmpl->margin.up * header_height_px;
+        const float h_mar_d = header_tmpl->margin.down * header_height_px;
+        const std::array<float, 4> header_rect{
+            base_px_rect[0] + header_offset_x,
+            current_y + h_mar_u,
+            header_width_px,
+            header_height_px
+        };
+        const auto header_pad_rect = ComputePaddingRect(
+            header_rect, header_tmpl->padding, header_width_px, header_height_px);
+        GenerateBackgroundCommands(
+            header_tmpl->background, header_pad_rect, team_id, state, batch);
+
         for (const auto& hel : header_tmpl->elements) {
             std::array<float, 4> hp_rect{
-                base_px_rect[0] + header_offset_x +
-                    (hel.rect[0] * header_width_px),
-                current_y + (hel.rect[1] * header_height_px),
+                header_rect[0] + (hel.rect[0] * header_width_px),
+                header_rect[1] + (hel.rect[1] * header_height_px),
                 hel.rect[2] * header_width_px,
                 hel.rect[3] * header_height_px
             };
@@ -831,7 +875,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     batch);
             }
         }
-        current_y += header_height_px + 4.0f + scaled_spacing;
+        GenerateBorderCommands(header_tmpl->border, header_pad_rect, batch);
+        current_y += h_mar_u + header_height_px + h_mar_d + 4.0f + scaled_spacing;
     }
 
     const float start_players_y = current_y;
@@ -846,6 +891,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
     const std::string list_key =
         std::to_string(config_.id) + "_team_" + std::to_string(team_id);
 
+    const float r_mar_u = row_tmpl ? (row_tmpl->margin.up * row_height_px) : 0.0f;
+    const float r_mar_d = row_tmpl ? (row_tmpl->margin.down * row_height_px) : 0.0f;
     const float row_spacing = 2.0f + scaled_spacing;
     for (size_t row_idx = 0; row_idx < player_ids.size(); ++row_idx) {
         int pid = player_ids[row_idx];
@@ -854,7 +901,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
         const auto& player = pit->second;
 
         const float target_row_y = start_players_y +
-            static_cast<float>(row_idx) * (row_height_px + row_spacing);
+            static_cast<float>(row_idx) *
+                (row_height_px + r_mar_u + r_mar_d + row_spacing);
 
         const std::string player_anim =
             !element.player_change_animation.empty()
@@ -878,11 +926,21 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
             player_dur);
 
         if (row_tmpl != nullptr && !row_tmpl->elements.empty()) {
+            const std::array<float, 4> row_rect{
+                base_px_rect[0] + row_offset_x,
+                row_y + r_mar_u,
+                row_width_px,
+                row_height_px
+            };
+            const auto row_pad_rect = ComputePaddingRect(
+                row_rect, row_tmpl->padding, row_width_px, row_height_px);
+            GenerateBackgroundCommands(
+                row_tmpl->background, row_pad_rect, team_id, state, batch);
+
             for (const auto& rel : row_tmpl->elements) {
                 std::array<float, 4> rpx_rect{
-                    base_px_rect[0] + row_offset_x +
-                        (rel.rect[0] * row_width_px),
-                    row_y + (rel.rect[1] * row_height_px),
+                    row_rect[0] + (rel.rect[0] * row_width_px),
+                    row_rect[1] + (rel.rect[1] * row_height_px),
                     rel.rect[2] * row_width_px,
                     rel.rect[3] * row_height_px
                 };
@@ -945,6 +1003,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         batch);
                 }
             }
+            GenerateBorderCommands(row_tmpl->border, row_pad_rect, batch);
         } else {
             // Default row formatting if no template specified
             ElementConfig d_name_el;
@@ -1134,6 +1193,42 @@ void VisualizationWindow::RenderPlayerProfileCard(
         return;
     }
 
+    const float mar_l = profile_tmpl->margin.left * card_px_rect[2];
+    const float mar_r = profile_tmpl->margin.right * card_px_rect[2];
+    const float mar_u = profile_tmpl->margin.up * card_px_rect[3];
+    const float mar_d = profile_tmpl->margin.down * card_px_rect[3];
+    const std::array<float, 4> inner_card_rect{
+        card_px_rect[0] + mar_l + tmpl_shake.first,
+        card_px_rect[1] + mar_u + tmpl_shake.second,
+        std::max(0.0f, card_px_rect[2] - mar_l - mar_r),
+        std::max(0.0f, card_px_rect[3] - mar_u - mar_d)
+    };
+    const auto tmpl_pad_rect = ComputePaddingRect(
+        inner_card_rect,
+        profile_tmpl->padding,
+        inner_card_rect[2],
+        inner_card_rect[3]);
+
+    if (profile_tmpl->background.enabled) {
+        GameStateSnapshot dummy_state;
+        dummy_state.teams[player.team_id].rgb = team_rgb;
+        const size_t bg_start = batch.commands.size();
+        GenerateBackgroundCommands(
+            profile_tmpl->background,
+            tmpl_pad_rect,
+            player.team_id,
+            dummy_state,
+            batch);
+        if (tmpl_dim > 0.0f) {
+            const float b = 1.0f - tmpl_dim;
+            for (size_t c = bg_start; c < batch.commands.size(); ++c) {
+                batch.commands[c].color_rgba[0] *= b;
+                batch.commands[c].color_rgba[1] *= b;
+                batch.commands[c].color_rgba[2] *= b;
+            }
+        }
+    }
+
     for (size_t el_idx = 0; el_idx < profile_tmpl->elements.size(); ++el_idx) {
         const auto& pel = profile_tmpl->elements[el_idx];
 
@@ -1151,14 +1246,13 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 pel.shake_on_down.strength);
         }
 
-        const float total_shake_x = tmpl_shake.first + el_shake.first;
-        const float total_shake_y = tmpl_shake.second + el_shake.second;
-
         std::array<float, 4> pel_rect{
-            card_px_rect[0] + (pel.rect[0] * card_px_rect[2]) + total_shake_x,
-            card_px_rect[1] + (pel.rect[1] * card_px_rect[3]) + total_shake_y,
-            pel.rect[2] * card_px_rect[2],
-            pel.rect[3] * card_px_rect[3]
+            inner_card_rect[0] + (pel.rect[0] * inner_card_rect[2]) +
+                el_shake.first,
+            inner_card_rect[1] + (pel.rect[1] * inner_card_rect[3]) +
+                el_shake.second,
+            pel.rect[2] * inner_card_rect[2],
+            pel.rect[3] * inner_card_rect[3]
         };
 
         const float el_dim = is_down
@@ -1170,7 +1264,10 @@ void VisualizationWindow::RenderPlayerProfileCard(
 
         if (pel.background.enabled) {
             const auto pel_pad = ComputePaddingRect(
-                pel_rect, pel.padding, card_px_rect[2], card_px_rect[3]);
+                pel_rect,
+                pel.padding,
+                inner_card_rect[2],
+                inner_card_rect[3]);
             GameStateSnapshot dummy_state;
             dummy_state.teams[player.team_id].rgb = team_rgb;
             GenerateBackgroundCommands(
@@ -1278,6 +1375,19 @@ void VisualizationWindow::RenderPlayerProfileCard(
                     batch.commands[c].hex_color = DimHex(
                         batch.commands[c].hex_color, eff_dim);
                 }
+            }
+        }
+    }
+
+    if (profile_tmpl->border.IsEnabled()) {
+        const size_t border_start = batch.commands.size();
+        GenerateBorderCommands(profile_tmpl->border, tmpl_pad_rect, batch);
+        if (tmpl_dim > 0.0f) {
+            const float b = 1.0f - tmpl_dim;
+            for (size_t c = border_start; c < batch.commands.size(); ++c) {
+                batch.commands[c].color_rgba[0] *= b;
+                batch.commands[c].color_rgba[1] *= b;
+                batch.commands[c].color_rgba[2] *= b;
             }
         }
     }

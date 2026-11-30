@@ -158,87 +158,118 @@ void ElementPropertyInspector::RenderGeometryControls(
 
         ImGui::InputInt("Z Position (Order)", &element.z_position);
 
-        ImGui::SeparatorText("Padding (Relative)");
-        ImGui::DragFloat(
-            "Pad Left##pad_l",
-            &element.padding.left, 0.002f, 0.0f, 1.0f, "%.3f");
-        ImGui::DragFloat(
-            "Pad Right##pad_r",
-            &element.padding.right, 0.002f, 0.0f, 1.0f, "%.3f");
-        ImGui::DragFloat(
-            "Pad Up##pad_u",
-            &element.padding.up, 0.002f, 0.0f, 1.0f, "%.3f");
-        ImGui::DragFloat(
-            "Pad Down##pad_d",
-            &element.padding.down, 0.002f, 0.0f, 1.0f, "%.3f");
-        element.padding.left = std::max(0.0f, element.padding.left);
-        element.padding.right = std::max(0.0f, element.padding.right);
-        element.padding.up = std::max(0.0f, element.padding.up);
-        element.padding.down = std::max(0.0f, element.padding.down);
-
-        ImGui::SeparatorText("Margin (Relative)");
-        ImGui::DragFloat(
-            "Margin Left##mar_l",
-            &element.margin.left, 0.002f, 0.0f, 1.0f, "%.3f");
-        ImGui::DragFloat(
-            "Margin Right##mar_r",
-            &element.margin.right, 0.002f, 0.0f, 1.0f, "%.3f");
-        ImGui::DragFloat(
-            "Margin Up##mar_u",
-            &element.margin.up, 0.002f, 0.0f, 1.0f, "%.3f");
-        ImGui::DragFloat(
-            "Margin Down##mar_d",
-            &element.margin.down, 0.002f, 0.0f, 1.0f, "%.3f");
-        element.margin.left = std::max(0.0f, element.margin.left);
-        element.margin.right = std::max(0.0f, element.margin.right);
-        element.margin.up = std::max(0.0f, element.margin.up);
-        element.margin.down = std::max(0.0f, element.margin.down);
+        RenderPaddingAndMarginControls(
+            element.padding, element.margin, "");
     }
 }
 
+void ElementPropertyInspector::RenderPaddingAndMarginControls(
+    InsetsConfig& padding,
+    InsetsConfig& margin,
+    const char* id_suffix) {
+    ImGui::SeparatorText("Padding (Relative)");
+    ImGui::DragFloat(
+        (std::string("Pad Left##pad_l") + id_suffix).c_str(),
+        &padding.left, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(
+        (std::string("Pad Right##pad_r") + id_suffix).c_str(),
+        &padding.right, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(
+        (std::string("Pad Up##pad_u") + id_suffix).c_str(),
+        &padding.up, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(
+        (std::string("Pad Down##pad_d") + id_suffix).c_str(),
+        &padding.down, 0.002f, 0.0f, 1.0f, "%.3f");
+    padding.left = std::max(0.0f, padding.left);
+    padding.right = std::max(0.0f, padding.right);
+    padding.up = std::max(0.0f, padding.up);
+    padding.down = std::max(0.0f, padding.down);
+
+    ImGui::SeparatorText("Margin (Relative)");
+    ImGui::DragFloat(
+        (std::string("Margin Left##mar_l") + id_suffix).c_str(),
+        &margin.left, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(
+        (std::string("Margin Right##mar_r") + id_suffix).c_str(),
+        &margin.right, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(
+        (std::string("Margin Up##mar_u") + id_suffix).c_str(),
+        &margin.up, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(
+        (std::string("Margin Down##mar_d") + id_suffix).c_str(),
+        &margin.down, 0.002f, 0.0f, 1.0f, "%.3f");
+    margin.left = std::max(0.0f, margin.left);
+    margin.right = std::max(0.0f, margin.right);
+    margin.up = std::max(0.0f, margin.up);
+    margin.down = std::max(0.0f, margin.down);
+}
+
 void ElementPropertyInspector::RenderBorderControls(ElementConfig& element) {
-    if (ImGui::CollapsingHeader("Border")) {
+    RenderBorderConfigControls(element.border, "");
+}
+
+void ElementPropertyInspector::RenderBorderConfigControls(
+    BorderConfig& border,
+    const char* id_suffix) {
+    if (ImGui::CollapsingHeader(
+            (std::string("Border##hdr") + id_suffix).c_str())) {
         float rgba[4]{};
-        ParseHexToRgba(element.border.color, rgba);
-        if (ImGui::ColorEdit4("Color##border_color", rgba)) {
-            element.border.color = RgbaToHex(rgba);
+        ParseHexToRgba(border.color, rgba);
+        if (ImGui::ColorEdit4(
+                (std::string("Color##border_color") + id_suffix).c_str(),
+                rgba)) {
+            border.color = RgbaToHex(rgba);
         }
 
         char hex_buf[32]{};
         std::snprintf(
-            hex_buf, sizeof(hex_buf), "%s", element.border.color.c_str());
+            hex_buf, sizeof(hex_buf), "%s", border.color.c_str());
         if (ImGui::InputText(
-                "Hex Color##border_hex", hex_buf, sizeof(hex_buf))) {
-            element.border.color = hex_buf;
+                (std::string("Hex Color##border_hex") + id_suffix).c_str(),
+                hex_buf,
+                sizeof(hex_buf))) {
+            border.color = hex_buf;
         }
 
         ImGui::DragFloat(
-            "Thickness (rel)##border_thickness",
-            &element.border.thickness,
+            (std::string("Thickness (rel)##border_thickness") + id_suffix)
+                .c_str(),
+            &border.thickness,
             0.001f,
             0.0f,
             1.0f,
             "%.3f");
-        element.border.thickness = std::max(0.0f, element.border.thickness);
+        border.thickness = std::max(0.0f, border.thickness);
 
         ImGui::SliderFloat(
-            "Hardness##border_hardness",
-            &element.border.hardness,
+            (std::string("Hardness##border_hardness") + id_suffix).c_str(),
+            &border.hardness,
             0.0f,
             1.0f,
             "%.2f");
-        element.border.hardness =
-            std::clamp(element.border.hardness, 0.0f, 1.0f);
+        border.hardness =
+            std::clamp(border.hardness, 0.0f, 1.0f);
 
         ImGui::DragFloat(
-            "Roundness (rel)##border_roundness",
-            &element.border.roundness,
+            (std::string("Roundness (rel)##border_roundness") + id_suffix)
+                .c_str(),
+            &border.roundness,
             0.002f,
             0.0f,
             1.0f,
             "%.3f");
-        element.border.roundness = std::max(0.0f, element.border.roundness);
+        border.roundness = std::max(0.0f, border.roundness);
     }
+}
+
+void ElementPropertyInspector::RenderTemplateBoxControls(
+    TemplateConfig& tmpl) {
+    if (ImGui::CollapsingHeader("Template Padding & Margin##tmpl_pm")) {
+        RenderPaddingAndMarginControls(
+            tmpl.padding, tmpl.margin, "_tmpl");
+    }
+    RenderBorderConfigControls(tmpl.border, "_tmpl");
+    RenderBackgroundSection("Background##tmpl_bg_hdr", "##tmpl_bg", tmpl.background);
 }
 
 void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {

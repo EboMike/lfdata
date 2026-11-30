@@ -466,4 +466,51 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripTemplateBoxProperties) {
+    const std::string ui_path = "test_ui_tmpl_box.yaml";
+    UIConfig ui;
+    TemplateConfig tmpl;
+    tmpl.id = 7;
+    tmpl.name = "BoxedRow";
+    tmpl.type = "scorecard_row";
+    tmpl.size = {0.8f, 0.06f};
+    tmpl.padding = {0.01f, 0.02f, 0.03f, 0.04f};
+    tmpl.margin = {0.005f, 0.006f, 0.007f, 0.008f};
+    tmpl.border.color = "#00ff88";
+    tmpl.border.thickness = 0.01f;
+    tmpl.border.hardness = 0.5f;
+    tmpl.border.roundness = 0.02f;
+    tmpl.background.enabled = true;
+    tmpl.background.color = "#102030";
+    tmpl.background.opacity = 0.75f;
+    tmpl.background.corner_radius = 6.0f;
+    ui.templates.push_back(tmpl);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.templates.size(), 1u);
+    const auto& lt = loaded.templates[0];
+    EXPECT_FLOAT_EQ(lt.padding.left, 0.01f);
+    EXPECT_FLOAT_EQ(lt.padding.right, 0.02f);
+    EXPECT_FLOAT_EQ(lt.padding.up, 0.03f);
+    EXPECT_FLOAT_EQ(lt.padding.down, 0.04f);
+    EXPECT_FLOAT_EQ(lt.margin.left, 0.005f);
+    EXPECT_FLOAT_EQ(lt.margin.right, 0.006f);
+    EXPECT_FLOAT_EQ(lt.margin.up, 0.007f);
+    EXPECT_FLOAT_EQ(lt.margin.down, 0.008f);
+    EXPECT_EQ(lt.border.color, "#00ff88");
+    EXPECT_FLOAT_EQ(lt.border.thickness, 0.01f);
+    EXPECT_FLOAT_EQ(lt.border.hardness, 0.5f);
+    EXPECT_FLOAT_EQ(lt.border.roundness, 0.02f);
+    EXPECT_TRUE(lt.background.enabled);
+    EXPECT_EQ(lt.background.color, "#102030");
+    EXPECT_FLOAT_EQ(lt.background.opacity, 0.75f);
+    EXPECT_FLOAT_EQ(lt.background.corner_radius, 6.0f);
+
+    std::filesystem::remove(ui_path);
+}
+
 

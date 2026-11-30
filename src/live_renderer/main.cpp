@@ -57,13 +57,13 @@ int main(int argc, char* argv[]) {
     std::signal(SIGINT, SignalHandler);
     std::signal(SIGTERM, SignalHandler);
 
-    live_renderer::EnvLoader::Load();
     std::string config_path = "live_renderer_config.yaml";
     std::string caller_dir;
     int max_frames = -1;
     bool lfstats_test_mode = false;
     std::string lfstats_test_data_dir;
-    std::string lfstats_api_key = live_renderer::EnvLoader::Get("LFSTATS_API_KEY");
+    std::string lfstats_api_key;
+    bool has_cli_api_key = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -97,7 +97,17 @@ int main(int argc, char* argv[]) {
              arg == "--api_key") &&
             i + 1 < argc) {
             lfstats_api_key = argv[++i];
+            has_cli_api_key = true;
         }
+    }
+
+    live_renderer::EnvLoader::Load();
+    if (!caller_dir.empty()) {
+        live_renderer::EnvLoader::Load(
+            ResolveFromCallerDir(caller_dir, ".env"));
+    }
+    if (!has_cli_api_key) {
+        lfstats_api_key = live_renderer::EnvLoader::Get("LFSTATS_API_KEY");
     }
 
     config_path = ResolveFromCallerDir(caller_dir, config_path);

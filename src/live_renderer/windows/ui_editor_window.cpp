@@ -548,6 +548,8 @@ void UIEditorWindow::RenderActiveDetails() {
                     "%.3f")) {
                 if (it->size[1] < 0.001f) it->size[1] = 0.001f;
             }
+            ImGui::Spacing();
+            property_inspector_.RenderTemplateBoxControls(*it);
             if (it->type == "player_profile") {
                 ImGui::Spacing();
                 ImGui::TextUnformatted(

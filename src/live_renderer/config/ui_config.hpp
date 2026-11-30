@@ -126,6 +126,10 @@ struct TemplateConfig {
     std::string type;                             // "scorecard_row", etc.
     std::array<float, 2> size{1.0f, 0.05f};       // [relative w, relative h]
     std::vector<ElementConfig> elements;
+    InsetsConfig padding;                         // Padding: left/right/up/down
+    InsetsConfig margin;                          // Margin: left/right/up/down
+    BorderConfig border;                          // Border between margin and padding
+    BackgroundConfig background;                  // Optional background
     ShakeConfig shake_on_down;                    // Template-wide shake on down
     float dim_while_down = 0.0f;                  // Template-wide dim on down
 };

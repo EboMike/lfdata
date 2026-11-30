@@ -547,6 +547,7 @@ void WindowManager::SyncTemplateWindow(
         template_instance_->vis_window =
             std::make_unique<VisualizationWindow>(cfg, ui_config_);
         template_instance_->vis_window->SetTemplateExtents(tmpl->size);
+        template_instance_->vis_window->SetPreviewTemplate(*tmpl);
         template_instance_->is_minimized = false;
     } else {
         std::string title = "LF Live Renderer - Template: " + tmpl->name;
@@ -563,6 +564,7 @@ void WindowManager::SyncTemplateWindow(
         cfg.elements = tmpl->elements;
         template_instance_->vis_window->SetConfig(cfg);
         template_instance_->vis_window->SetTemplateExtents(tmpl->size);
+        template_instance_->vis_window->SetPreviewTemplate(*tmpl);
         SDL_ShowWindow(template_instance_->sdl_window);
     }
 }
@@ -897,6 +899,7 @@ void WindowManager::RenderAllWindows(
                 cfg.elements = tmpl->elements;
                 template_instance_->vis_window->SetConfig(cfg);
                 template_instance_->vis_window->SetTemplateExtents(tmpl->size);
+                template_instance_->vis_window->SetPreviewTemplate(*tmpl);
 
                 SDL_GLContext ctx = template_instance_->gl_context
                                         ? template_instance_->gl_context

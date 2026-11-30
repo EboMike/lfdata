@@ -98,8 +98,9 @@ the window.
 * **Global Properties**: Sets the **Default Font** (with a **Select...** font
   picker where supported).
 * **Templates**: Lists all templates; click a template to edit its layout,
-  **Template Extents (Width, Height)**, and (for `player_profile`) template-wide
-  **Dim While Down** and **Shake on Down** effects.
+  **Template Extents (Width, Height)**, **Template Padding & Margin**,
+  **Border**, **Background**, and (for `player_profile`) template-wide **Dim
+  While Down** and **Shake on Down** effects.
 * **Active Window**: Displays the active window's ID, title, resolution, and
   element count, plus **Enforce Aspect Ratio** with presets (`16:9`, `4:3`,
   `16:10`, `21:9`, `1:1`, `9:16`, `Custom`) and custom `W : H` inputs. When an

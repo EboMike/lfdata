@@ -508,6 +508,7 @@ A list of template definitions. For each one:
 - Template ID (numerical primary key)
 - Template name (Display name)
 - Template type (scorecard row, player profile, etc.)
+- Margin, padding, border, and background (same box model as UI elements)
 - List of render elements
 
 ### Windows

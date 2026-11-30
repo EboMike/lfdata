@@ -52,6 +52,13 @@ public:
         const std::vector<FeedConfig>& feeds = {});
 
     /**
+     * @brief Renders margin, padding, border, and background controls for a
+     *        template.
+     * @param tmpl Template configuration to inspect and modify.
+     */
+    void RenderTemplateBoxControls(TemplateConfig& tmpl);
+
+    /**
      * @brief Renders the floating Template Arguments reference window when open.
      * @param target_element Optional element whose text field receives clicked
      *        template arguments.
@@ -90,7 +97,14 @@ private:
         const Callbacks& callbacks);
 
     void RenderGeometryControls(ElementConfig& element);
+    void RenderPaddingAndMarginControls(
+        InsetsConfig& padding,
+        InsetsConfig& margin,
+        const char* id_suffix);
     void RenderBorderControls(ElementConfig& element);
+    void RenderBorderConfigControls(
+        BorderConfig& border,
+        const char* id_suffix);
     void RenderTextControls(ElementConfig& element);
     void RenderImageControls(ElementConfig& element);
     void RenderMovieControls(ElementConfig& element);

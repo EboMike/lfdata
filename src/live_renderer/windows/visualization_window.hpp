@@ -1,6 +1,7 @@
 #ifndef LIVE_RENDERER_WINDOWS_VISUALIZATION_WINDOW_HPP_
 #define LIVE_RENDERER_WINDOWS_VISUALIZATION_WINDOW_HPP_
 
+#include <optional>
 #include <string>
 #include <vector>
 #include "live_renderer/components/event_scroller_tracker.hpp"
@@ -37,6 +38,9 @@ public:
 
     void SetTemplateExtents(const std::array<float, 2>& extents) {
         template_extents_ = extents;
+    }
+    void SetPreviewTemplate(const TemplateConfig& tmpl) {
+        preview_template_ = tmpl;
     }
     const std::array<float, 2>& GetTemplateExtents() const {
         return template_extents_;
@@ -171,6 +175,7 @@ private:
     WindowConfig config_;
     const UIConfig& ui_config_;
     std::array<float, 2> template_extents_{0.0f, 0.0f};
+    std::optional<TemplateConfig> preview_template_;
     mutable ListAnimationTracker list_animation_tracker_;
     mutable MessagesDisplayTracker messages_display_tracker_;
     mutable EventScrollerTracker event_scroller_tracker_;

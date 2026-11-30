@@ -1721,6 +1721,55 @@ TEST(VisualizationWindowTest, TeamIndexIsZeroBasedAndStableAcrossRankings) {
     EXPECT_TRUE(batch2.commands.empty());
 }
 
+TEST(VisualizationWindowTest, TemplateRendersBackgroundBorderPaddingAndMargin) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 1;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.1f}; // 500x100 on 1000px height (or 16:9)
+    row_tmpl.padding = {0.1f, 0.1f, 0.1f, 0.1f};
+    row_tmpl.margin = {0.0f, 0.0f, 0.1f, 0.1f};
+    row_tmpl.background.enabled = true;
+    row_tmpl.background.color = "#112233";
+    row_tmpl.border.color = "#ff0000";
+    row_tmpl.border.thickness = 0.01f;
+
+    ElementConfig p_name;
+    p_name.type = "player_name";
+    p_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_tmpl.elements.push_back(p_name);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1600, 900};
+
+    ElementConfig sc;
+    sc.type = "team_scorecard";
+    sc.team_index = 0;
+    sc.row_template_id = 1;
+    sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    wcfg.elements.push_back(sc);
+
+    VisualizationWindow win(wcfg, ui);
+    auto state = MockGameState::CreateMockSM5State();
+    auto batch = win.GenerateBatch(state);
+
+    // 5 players * (1 bg SolidQuad + 1 text + 1 border) = 15 commands
+    ASSERT_EQ(batch.commands.size(), 15u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::SolidQuad);
+    EXPECT_EQ(batch.commands[1].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[2].type, RenderCommand::Type::Border);
+
+    // Row height = 0.1 * 900 = 90px; margin.up = 0.1 * 90 = 9px;
+    // padding.up = 0.1 * 90 = 9px => bg starts at y = 9 - 9 = 0, h = 90 + 18 = 108
+    EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[3], 108.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[1], 9.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[3], 108.0f);
+}
+
 
 
 

@@ -203,6 +203,23 @@ static void ParseShakeConfigNode(
     }
 }
 
+static void ParseBorderConfigNode(
+    const YAML::Node& bnode,
+    BorderConfig& border) {
+    if (!bnode || !bnode.IsMap()) return;
+    if (bnode["color"]) border.color = bnode["color"].as<std::string>();
+    if (bnode["thickness"]) {
+        border.thickness = std::max(0.0f, bnode["thickness"].as<float>());
+    }
+    if (bnode["hardness"]) {
+        border.hardness =
+            std::clamp(bnode["hardness"].as<float>(), 0.0f, 1.0f);
+    }
+    if (bnode["roundness"]) {
+        border.roundness = std::max(0.0f, bnode["roundness"].as<float>());
+    }
+}
+
 static ElementConfig ParseElementNode(const YAML::Node& node) {
     ElementConfig el;
     if (node["type"]) el.type = node["type"].as<std::string>();
@@ -217,22 +234,7 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     }
     ParseInsetsNode(node["padding"], el.padding);
     ParseInsetsNode(node["margin"], el.margin);
-    if (node["border"] && node["border"].IsMap()) {
-        const auto& bnode = node["border"];
-        if (bnode["color"]) el.border.color = bnode["color"].as<std::string>();
-        if (bnode["thickness"]) {
-            el.border.thickness =
-                std::max(0.0f, bnode["thickness"].as<float>());
-        }
-        if (bnode["hardness"]) {
-            el.border.hardness =
-                std::clamp(bnode["hardness"].as<float>(), 0.0f, 1.0f);
-        }
-        if (bnode["roundness"]) {
-            el.border.roundness =
-                std::max(0.0f, bnode["roundness"].as<float>());
-        }
-    }
+    ParseBorderConfigNode(node["border"], el.border);
     if (node["z_position"]) el.z_position = node["z_position"].as<int>();
     if (node["text"]) el.text = node["text"].as<std::string>();
     if (node["font"]) el.font = node["font"].as<std::string>();
@@ -396,6 +398,22 @@ static void EmitShakeConfigNode(
     out << YAML::EndMap;
 }
 
+static void EmitBorderConfigNode(
+    YAML::Emitter& out,
+    const BorderConfig& border) {
+    if (!border.IsEnabled() && border.hardness == 1.0f &&
+        border.roundness <= 0.0f &&
+        (border.color.empty() || border.color == "#ffffff")) {
+        return;
+    }
+    out << YAML::Key << "border" << YAML::Value << YAML::BeginMap;
+    out << YAML::Key << "color" << YAML::Value << border.color;
+    out << YAML::Key << "thickness" << YAML::Value << border.thickness;
+    out << YAML::Key << "hardness" << YAML::Value << border.hardness;
+    out << YAML::Key << "roundness" << YAML::Value << border.roundness;
+    out << YAML::EndMap;
+}
+
 static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     out << YAML::BeginMap;
     out << YAML::Key << "type" << YAML::Value << el.type;
@@ -403,16 +421,7 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
         << el.rect[0] << el.rect[1] << el.rect[2] << el.rect[3] << YAML::EndSeq;
     EmitInsetsNode(out, "padding", el.padding);
     EmitInsetsNode(out, "margin", el.margin);
-    if (el.border.IsEnabled() || el.border.hardness != 1.0f ||
-        el.border.roundness > 0.0f ||
-        (!el.border.color.empty() && el.border.color != "#ffffff")) {
-        out << YAML::Key << "border" << YAML::Value << YAML::BeginMap;
-        out << YAML::Key << "color" << YAML::Value << el.border.color;
-        out << YAML::Key << "thickness" << YAML::Value << el.border.thickness;
-        out << YAML::Key << "hardness" << YAML::Value << el.border.hardness;
-        out << YAML::Key << "roundness" << YAML::Value << el.border.roundness;
-        out << YAML::EndMap;
-    }
+    EmitBorderConfigNode(out, el.border);
     if (el.z_position != 0) out << YAML::Key << "z_position" << YAML::Value << el.z_position;
     if (!el.text.empty()) out << YAML::Key << "text" << YAML::Value << el.text;
     if (!el.font.empty() && el.font != "default") {
@@ -573,6 +582,13 @@ bool ConfigSerializer::LoadUIConfig(
                         tmpl.elements.push_back(ParseElementNode(el_node));
                     }
                 }
+                ParseInsetsNode(tmpl_node["padding"], tmpl.padding);
+                ParseInsetsNode(tmpl_node["margin"], tmpl.margin);
+                ParseBorderConfigNode(tmpl_node["border"], tmpl.border);
+                if (tmpl_node["background"]) {
+                    ParseBackgroundConfigNode(
+                        tmpl_node["background"], tmpl.background);
+                }
                 if (tmpl_node["shake_on_down"]) {
                     ParseShakeConfigNode(
                         tmpl_node["shake_on_down"], tmpl.shake_on_down);
@@ -659,6 +675,10 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
                 EmitElementNode(out, el);
             }
             out << YAML::EndSeq;
+            EmitInsetsNode(out, "padding", tmpl.padding);
+            EmitInsetsNode(out, "margin", tmpl.margin);
+            EmitBorderConfigNode(out, tmpl.border);
+            EmitBackgroundConfigNode(out, "background", tmpl.background);
             EmitShakeConfigNode(out, "shake_on_down", tmpl.shake_on_down);
             if (tmpl.dim_while_down > 0.0f) {
                 out << YAML::Key << "dim_while_down" << YAML::Value

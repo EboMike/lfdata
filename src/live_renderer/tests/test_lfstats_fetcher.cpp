@@ -412,6 +412,46 @@ TEST(LFStatsFetcherTest, FetchCompetitionPlayerDetailsAsyncFuturesAndCallbacks) 
     EXPECT_EQ(cb_players.size(), 12u);
 }
 
+TEST(LFStatsFetcherTest, AuthErrorReportsMissingAndIncorrectApiKey) {
+    LFStatsFetcherOptions opts;
+    opts.test_mode = false;
+    opts.base_url = "https://lfstats.com/api";
+    LFStatsFetcher fetcher(opts);
+
+    fetcher.SetHttpTransport(
+        [](const std::string& url,
+           const std::string&,
+           const std::string&,
+           int64_t) -> std::string {
+            throw std::runtime_error("HTTP 401 from " + url);
+        });
+
+    // Missing API key
+    testing::internal::CaptureStderr();
+    try {
+        fetcher.FetchCompetitions();
+        FAIL() << "Expected std::runtime_error for HTTP 401";
+    } catch (const std::runtime_error& e) {
+        std::string err_msg = e.what();
+        EXPECT_NE(err_msg.find("missing"), std::string::npos);
+    }
+    std::string stderr_missing = testing::internal::GetCapturedStderr();
+    EXPECT_NE(stderr_missing.find("missing"), std::string::npos);
+
+    // Incorrect API key
+    fetcher.SetApiKey("wrong_key_123");
+    testing::internal::CaptureStderr();
+    try {
+        fetcher.FetchCompetitions();
+        FAIL() << "Expected std::runtime_error for HTTP 401";
+    } catch (const std::runtime_error& e) {
+        std::string err_msg = e.what();
+        EXPECT_NE(err_msg.find("incorrect or unauthorized"), std::string::npos);
+    }
+    std::string stderr_wrong = testing::internal::GetCapturedStderr();
+    EXPECT_NE(stderr_wrong.find("incorrect or unauthorized"), std::string::npos);
+}
+
 }  // namespace
 }  // namespace live_renderer
 
