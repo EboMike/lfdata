@@ -244,6 +244,48 @@ TEST(VisualizationWindowTest, EventScrollerPropertiesAndTilt) {
     }
 }
 
+TEST(VisualizationWindowTest, EventScrollerScrollsSmoothlyByDefault) {
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1000, 800};
+
+    ElementConfig scroller;
+    scroller.type = "event_scroller";
+    scroller.rect = {0.1f, 0.2f, 0.8f, 0.6f};
+    scroller.font_size = 20.0f;
+    // Default ElementConfig::change_animation is "none", yet event_scroller
+    // must still scroll smoothly when new events arrive.
+    wcfg.elements.push_back(scroller);
+
+    UIConfig ui;
+    VisualizationWindow win(wcfg, ui);
+
+    GameStateSnapshot state;
+    state.in_session = true;
+    state.event_scroller = {{1000, "Event 1"}};
+
+    auto batch1 = win.GenerateBatch(state, 1000, -1);
+    ASSERT_EQ(batch1.commands.size(), 1u);
+    const float y_initial = batch1.commands[0].pixel_rect[1];
+
+    // Add a new event at t=2000ms: Event 1 should still be at y_initial at t=2000
+    state.event_scroller.push_back({2000, "Event 2"});
+    auto batch2 = win.GenerateBatch(state, 2000, -1);
+    ASSERT_GE(batch2.commands.size(), 1u);
+    EXPECT_FLOAT_EQ(batch2.commands[0].pixel_rect[1], y_initial);
+
+    // Mid-animation at t=2250ms: Event 1 has scrolled partway up
+    auto batch_mid = win.GenerateBatch(state, 2250, -1);
+    ASSERT_EQ(batch_mid.commands.size(), 2u);
+    EXPECT_LT(batch_mid.commands[0].pixel_rect[1], y_initial);
+    EXPECT_GT(batch_mid.commands[1].pixel_rect[1], y_initial);
+
+    // At t=2500ms: animation complete, Event 2 now sits at y_initial
+    auto batch_end = win.GenerateBatch(state, 2500, -1);
+    ASSERT_EQ(batch_end.commands.size(), 2u);
+    EXPECT_FLOAT_EQ(batch_end.commands[1].pixel_rect[1], y_initial);
+}
+
 TEST(VisualizationWindowTest, RendersTemplateElementsAndPlayerRoleDirectly) {
     WindowConfig wcfg;
     wcfg.id = 99;

@@ -1562,9 +1562,7 @@ void VisualizationWindow::GenerateEventScrollerCommands(
         std::to_string(element.rect[1]);
 
     const std::string anim_type =
-        element.change_animation == "none" ? "none" :
-        (element.change_animation == "linear" ? "linear" :
-         "ease-in-and-ease-out");
+        element.change_animation == "linear" ? "linear" : "ease-in-and-ease-out";
     const float duration_s =
         element.animation_duration > 0.0f ? element.animation_duration : 0.5f;
 
