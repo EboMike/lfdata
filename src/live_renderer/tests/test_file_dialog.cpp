@@ -71,3 +71,37 @@ TEST(FileDialogTest, IsValidPathChecksExistence) {
     EXPECT_FALSE(FileDialog::IsValidPath("non_existent_file_12345.xyz"));
 }
 
+TEST(FileDialogTest, ResolveDialogDefaultsHandlesUrlsAndForwardSlashFiles) {
+    std::string dir;
+    std::string file;
+
+    // Stream URLs should not be passed to Win32 file dialog
+    FileDialog::ResolveDialogDefaults("rtsp://10.0.0.1/stream1", dir, file);
+    EXPECT_TRUE(dir.empty());
+    EXPECT_TRUE(file.empty());
+
+    // Existing file with forward slashes splits into native dir + filename
+    std::error_code ec;
+    auto cur = std::filesystem::current_path(ec);
+    ASSERT_FALSE(ec);
+    auto sub_dir = cur / "test_fd_sub";
+    std::filesystem::create_directories(sub_dir, ec);
+    auto video_file = sub_dir / "clip.mp4";
+    {
+        std::ofstream ofs(video_file);
+        ofs << "dummy";
+    }
+
+    FileDialog::ResolveDialogDefaults(video_file.generic_string(), dir, file);
+    EXPECT_EQ(dir, sub_dir.make_preferred().string());
+    EXPECT_EQ(file, "clip.mp4");
+
+    // Non-existent file in existing directory keeps dir and clears filename
+    auto missing_file = sub_dir / "missing.mp4";
+    FileDialog::ResolveDialogDefaults(missing_file.generic_string(), dir, file);
+    EXPECT_EQ(dir, sub_dir.make_preferred().string());
+    EXPECT_TRUE(file.empty());
+
+    std::filesystem::remove_all(sub_dir, ec);
+}
+

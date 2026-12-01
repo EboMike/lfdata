@@ -4,6 +4,7 @@
  */
 
 #include "live_renderer/widgets/file_dialog.hpp"
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 
@@ -95,6 +96,44 @@ std::string FileDialog::NormalizePath(
     return p.generic_string();
 }
 
+void FileDialog::ResolveDialogDefaults(
+    const std::string& default_path,
+    std::string& out_initial_dir,
+    std::string& out_file_name) {
+    namespace fs = std::filesystem;
+    out_initial_dir.clear();
+    out_file_name.clear();
+    if (default_path.empty() ||
+        default_path.find("://") != std::string::npos) {
+        return;
+    }
+
+    std::error_code ec;
+    fs::path p = fs::u8path(default_path);
+    if (fs::is_directory(p, ec)) {
+        out_initial_dir = p.make_preferred().string();
+        return;
+    }
+
+    if (fs::is_regular_file(p, ec)) {
+        out_file_name = p.filename().string();
+        if (p.has_parent_path()) {
+            fs::path parent = p.parent_path();
+            if (fs::is_directory(parent, ec)) {
+                out_initial_dir = parent.make_preferred().string();
+            }
+        }
+        return;
+    }
+
+    if (p.has_parent_path()) {
+        fs::path parent = p.parent_path();
+        if (fs::is_directory(parent, ec)) {
+            out_initial_dir = parent.make_preferred().string();
+        }
+    }
+}
+
 std::string FileDialog::ShowOpenFileDialog(
     const char* title,
     const char* filter,
@@ -104,8 +143,11 @@ std::string FileDialog::ShowOpenFileDialog(
     char current_dir[MAX_PATH] = {0};
     GetCurrentDirectoryA(MAX_PATH, current_dir);
 
-    if (!default_path.empty()) {
-        std::strncpy(file_buf, default_path.c_str(), sizeof(file_buf) - 1);
+    std::string initial_dir;
+    std::string default_file;
+    ResolveDialogDefaults(default_path, initial_dir, default_file);
+    if (!default_file.empty()) {
+        std::snprintf(file_buf, sizeof(file_buf), "%s", default_file.c_str());
     }
 
     OPENFILENAMEA ofn{};
@@ -115,6 +157,7 @@ std::string FileDialog::ShowOpenFileDialog(
     ofn.nMaxFile = sizeof(file_buf);
     ofn.lpstrFilter = filter;
     ofn.nFilterIndex = 1;
+    ofn.lpstrInitialDir = initial_dir.empty() ? nullptr : initial_dir.c_str();
     ofn.lpstrTitle = title;
     ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
 

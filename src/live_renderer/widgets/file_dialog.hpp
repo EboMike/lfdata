@@ -102,6 +102,21 @@ public:
      */
     static std::string ShowOpenYamlDialog(
         const std::string& default_path = "");
+
+    /**
+     * @brief Splits a default path into safe native initial dir and filename.
+     *
+     * Ignores stream URLs (containing "://") and converts slashes to native
+     * separators so Win32 GetOpenFileNameA does not fail on forward slashes.
+     *
+     * @param default_path Input path or URL.
+     * @param out_initial_dir Receives preferred-separator directory, or empty.
+     * @param out_file_name Receives filename if regular file exists, or empty.
+     */
+    static void ResolveDialogDefaults(
+        const std::string& default_path,
+        std::string& out_initial_dir,
+        std::string& out_file_name);
 };
 
 }  // namespace live_renderer
