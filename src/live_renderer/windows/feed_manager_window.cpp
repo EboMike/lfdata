@@ -101,6 +101,21 @@ void FeedManagerWindow::SetUIConfig(UIConfig* ui_config) {
     ui_config_ = ui_config;
 }
 
+void FeedManagerWindow::SetFeedStreamManager(FeedStreamManager* stream_manager) {
+    stream_manager_ = stream_manager;
+}
+
+std::shared_ptr<IFeedReader> FeedManagerWindow::GetReaderForIndex(
+    size_t index) const {
+    if (stream_manager_ && index < feeds_.size()) {
+        return stream_manager_->GetReader(feeds_[index].name);
+    }
+    if (index < runtimes_.size()) {
+        return runtimes_[index].reader;
+    }
+    return nullptr;
+}
+
 std::unique_ptr<IFeedReader> FeedManagerWindow::CreateReader() const {
     if (reader_factory_) {
         return reader_factory_();
@@ -128,6 +143,9 @@ void FeedManagerWindow::StartAllFeeds() {
     if (runtimes_.size() != feeds_.size()) {
         runtimes_.resize(feeds_.size());
     }
+    if (stream_manager_) {
+        return;
+    }
     for (size_t i = 0; i < feeds_.size(); ++i) {
         if (!runtimes_[i].reader) {
             runtimes_[i].reader = CreateReader();
@@ -144,7 +162,7 @@ void FeedManagerWindow::StopAllFeeds() {
         dialog_preview_reader_.reset();
     }
     for (auto& rt : runtimes_) {
-        if (rt.reader) {
+        if (!stream_manager_ && rt.reader) {
             rt.reader->Close();
         }
         ReleaseRuntimeTexture(rt);
@@ -163,13 +181,16 @@ void FeedManagerWindow::ReleaseRuntimeTexture(FeedRuntime& rt) {
     rt.uploaded_seq = 0;
 }
 
-void FeedManagerWindow::UploadLatestTextureIfNeeded(FeedRuntime& rt) {
-    if (!rt.reader) return;
+void FeedManagerWindow::UploadLatestTextureIfNeeded(size_t index) {
+    if (index >= runtimes_.size()) return;
+    FeedRuntime& rt = runtimes_[index];
+    std::shared_ptr<IFeedReader> reader = GetReaderForIndex(index);
+    if (!reader) return;
 
     int w = 0;
     int h = 0;
     uint64_t seq = rt.uploaded_seq;
-    if (!rt.reader->CopyLatestFrameRgba(rt.scratch_rgba, w, h, seq)) {
+    if (!reader->CopyLatestFrameRgba(rt.scratch_rgba, w, h, seq)) {
         return;
     }
     if (w <= 0 || h <= 0 || rt.scratch_rgba.empty()) {
@@ -411,7 +432,7 @@ void FeedManagerWindow::RenderGridContents() {
             ImGui::PushID(static_cast<int>(i));
 
             if (i < runtimes_.size()) {
-                UploadLatestTextureIfNeeded(runtimes_[i]);
+                UploadLatestTextureIfNeeded(i);
             }
 
             const ImVec2 cell_pos = ImGui::GetCursorScreenPos();
@@ -461,8 +482,9 @@ void FeedManagerWindow::RenderGridContents() {
                 draw_list->AddRectFilled(vid_min, vid_max, IM_COL32(15, 17, 21, 255));
                 std::string status_str = "Disconnected";
                 ImU32 status_col = IM_COL32(160, 165, 175, 255);
-                if (i < runtimes_.size() && runtimes_[i].reader) {
-                    const FeedConnectionState st = runtimes_[i].reader->GetState();
+                std::shared_ptr<IFeedReader> reader = GetReaderForIndex(i);
+                if (reader) {
+                    const FeedConnectionState st = reader->GetState();
                     if (st == FeedConnectionState::kConnecting) {
                         status_str = "Connecting...";
                         status_col = IM_COL32(220, 195, 90, 255);
@@ -614,8 +636,9 @@ void FeedManagerWindow::RenderFeedDialog() {
 }
 
 bool FeedManagerWindow::IsAnyFeedOpen() const {
-    for (const auto& rt : runtimes_) {
-        if (rt.reader && rt.reader->IsOpen()) {
+    for (size_t i = 0; i < feeds_.size(); ++i) {
+        std::shared_ptr<IFeedReader> reader = GetReaderForIndex(i);
+        if (reader && reader->IsOpen()) {
             return true;
         }
     }
@@ -623,10 +646,11 @@ bool FeedManagerWindow::IsAnyFeedOpen() const {
 }
 
 FeedConnectionState FeedManagerWindow::GetFeedState(size_t index) const {
-    if (index >= runtimes_.size() || !runtimes_[index].reader) {
+    std::shared_ptr<IFeedReader> reader = GetReaderForIndex(index);
+    if (!reader) {
         return FeedConnectionState::kDisconnected;
     }
-    return runtimes_[index].reader->GetState();
+    return reader->GetState();
 }
 
 std::vector<std::string> FeedManagerWindow::GetFeedContainerNames() const {
@@ -793,7 +817,7 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
                 runtimes_[idx].reader->Close();
             }
             ReleaseRuntimeTexture(runtimes_[idx]);
-            if (is_open_) {
+            if (!stream_manager_ && is_open_) {
                 if (!runtimes_[idx].reader) {
                     runtimes_[idx].reader = CreateReader();
                 }
@@ -805,7 +829,7 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     } else {
         feeds_.push_back(cfg);
         FeedRuntime rt;
-        if (is_open_) {
+        if (!stream_manager_ && is_open_) {
             rt.reader = CreateReader();
             if (rt.reader) {
                 rt.reader->Open(cfg.url);

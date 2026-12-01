@@ -8,6 +8,7 @@
 
 #include "live_renderer/config/config_serializer.hpp"
 #include "live_renderer/config/global_config.hpp"
+#include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
 #include "live_renderer/network/protocol_parser.hpp"
 #include "live_renderer/network/tcp_consumer_client.hpp"
@@ -309,6 +310,62 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     mgr.OpenEditFeedDialog(0);
     EXPECT_TRUE(mgr.RemoveEditingFeed());
     EXPECT_TRUE(ui_cfg.templates[0].elements[0].feed_name.empty());
+}
+
+TEST(FeedStreamManagerTest, ConnectsImmediatelyMaintainsAndSharesReaders) {
+    std::vector<FakeFeedReader*> created_readers;
+    bool next_error = false;
+    FeedStreamManager stream_mgr(
+        [&]() {
+            auto reader = std::make_unique<FakeFeedReader>();
+            reader->simulate_error = next_error;
+            created_readers.push_back(reader.get());
+            return reader;
+        },
+        1000);
+
+    std::vector<FeedConfig> feeds = {
+        {"Cam 1", "rtsp://10.0.0.1/stream1"},
+    };
+    stream_mgr.SetFeeds(feeds);
+    ASSERT_EQ(created_readers.size(), 1u);
+    auto shared_reader = stream_mgr.GetReader("Cam 1");
+    ASSERT_NE(shared_reader, nullptr);
+    EXPECT_EQ(shared_reader->GetState(), FeedConnectionState::kConnected);
+    EXPECT_EQ(created_readers[0]->open_calls, 1);
+
+    // FeedManagerWindow using shared stream_mgr does not open a second reader
+    // or close the shared reader on Close().
+    FeedManagerWindow mgr(feeds);
+    mgr.SetFeedStreamManager(&stream_mgr);
+    EXPECT_EQ(mgr.GetFeedState(0), FeedConnectionState::kConnected);
+    EXPECT_EQ(created_readers.size(), 1u);
+    mgr.Close();
+    EXPECT_EQ(shared_reader->GetState(), FeedConnectionState::kConnected);
+    EXPECT_EQ(created_readers[0]->close_calls, 0);
+
+    // Simulate a dropped/errored connection and verify reconnect after interval.
+    created_readers[0]->Close();
+    EXPECT_EQ(shared_reader->GetState(), FeedConnectionState::kDisconnected);
+    stream_mgr.MaintainConnections(0);
+    EXPECT_EQ(created_readers[0]->open_calls, 1);
+    stream_mgr.MaintainConnections(1000000000000LL);
+    EXPECT_EQ(created_readers[0]->open_calls, 2);
+    EXPECT_EQ(shared_reader->GetState(), FeedConnectionState::kConnected);
+
+    // Changing URL closes old reader and opens new one.
+    feeds[0].url = "rtsp://10.0.0.1/stream2";
+    stream_mgr.SetFeeds(feeds);
+    EXPECT_EQ(static_cast<FakeFeedReader*>(shared_reader.get())->close_calls, 2);
+    ASSERT_EQ(created_readers.size(), 2u);
+    auto reader2 = stream_mgr.GetReader("Cam 1");
+    ASSERT_NE(reader2, nullptr);
+    EXPECT_EQ(reader2->GetUrl(), "rtsp://10.0.0.1/stream2");
+
+    // Removing feed closes reader.
+    stream_mgr.SetFeeds({});
+    EXPECT_EQ(stream_mgr.GetReader("Cam 1"), nullptr);
+    EXPECT_EQ(static_cast<FakeFeedReader*>(reader2.get())->close_calls, 1);
 }
 
 }  // namespace

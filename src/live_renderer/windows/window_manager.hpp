@@ -13,6 +13,7 @@
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/preferences_manager.hpp"
 #include "live_renderer/config/ui_config.hpp"
+#include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 #include "live_renderer/render/movie_manager.hpp"
@@ -191,6 +192,13 @@ public:
     void SetFeeds(const std::vector<FeedConfig>& feeds);
 
     /**
+     * @brief Sets the shared FeedStreamManager used for persistent feed readers.
+     */
+    void SetFeedStreamManager(FeedStreamManager* stream_manager) {
+        stream_manager_ = stream_manager;
+    }
+
+    /**
      * @brief Gets the current preferences manager pointer.
      *
      * @return Pointer to PreferencesManager, or nullptr if none set.
@@ -291,6 +299,7 @@ private:
     std::unique_ptr<TextureManager> texture_manager_;
     std::unique_ptr<MovieManager> movie_manager_;
     std::vector<FeedConfig> feeds_;
+    FeedStreamManager* stream_manager_ = nullptr;
     std::unordered_map<std::string, FeedRenderSlot> feed_slots_;
     UIEditorInteraction editor_interaction_;
 };

@@ -150,15 +150,29 @@ void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
     }
 
     auto& slot = feed_slots_[cmd.texture_asset];
-    if (!slot.reader) {
+    std::shared_ptr<IFeedReader> shared_reader;
+    IFeedReader* reader = nullptr;
+    if (stream_manager_) {
+        shared_reader = stream_manager_->GetReader(cmd.texture_asset);
+        reader = shared_reader.get();
         slot.url = cfg_it->url;
-        slot.reader = std::make_unique<RtspFeedReader>();
-        slot.reader->Open(slot.url);
+    } else {
+        if (!slot.reader) {
+            slot.url = cfg_it->url;
+            slot.reader = std::make_unique<RtspFeedReader>();
+            slot.reader->Open(slot.url);
+        }
+        reader = slot.reader.get();
+    }
+
+    if (!reader) {
+        draw_black_fallback();
+        return;
     }
 
     int fw = 0;
     int fh = 0;
-    if (slot.reader->CopyLatestFrameRgba(
+    if (reader->CopyLatestFrameRgba(
             slot.rgba_buf, fw, fh, slot.frame_seq) &&
         fw > 0 && fh > 0 && !slot.rgba_buf.empty()) {
         if (slot.texture_id == 0) {
@@ -202,7 +216,7 @@ void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
         glBindTexture(GL_TEXTURE_2D, 0);
     }
 
-    if (slot.reader->GetState() != FeedConnectionState::kConnected ||
+    if (reader->GetState() != FeedConnectionState::kConnected ||
         slot.texture_id == 0 || slot.width <= 0 || slot.height <= 0) {
         draw_black_fallback();
         return;

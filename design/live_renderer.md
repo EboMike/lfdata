@@ -626,7 +626,9 @@ near the bottom (horizontally centered), and a dropdown below the name listing
 all configured feed containers. Selecting a container in the dropdown assigns
 that feed to the corresponding feed container element(s) in the UI config.
 
-Closing the window closes the feed.
+Feed connections are opened on startup and maintained continuously (with
+automatic reconnect on disconnect or error), even when the Feed Manager window
+is closed, so any feed is immediately ready when assigned to a container.
 
 Clicking on "Add new feed" opens a dialog to add a feed. The dialog has a "Name"
 edit field, and a text field for the RTSP URL. There are "OK" and "Cancel"

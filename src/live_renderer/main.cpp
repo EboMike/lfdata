@@ -18,6 +18,7 @@
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/preferences_manager.hpp"
 #include "live_renderer/config/ui_config.hpp"
+#include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/network/protocol_parser.hpp"
 #include "live_renderer/network/tcp_consumer_client.hpp"
 #include "live_renderer/state/live_state_store.hpp"
@@ -189,8 +190,11 @@ int main(int argc, char* argv[]) {
         config_path, global_cfg, ui_cfg, state_store, client, stats_fetcher);
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
+    live_renderer::FeedStreamManager feed_stream_manager;
+    feed_stream_manager.SetFeeds(global_cfg.feeds);
     live_renderer::FeedManagerWindow feed_manager_window(
         global_cfg.feeds, nullptr, &ui_cfg);
+    feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
     live_renderer::LatencyMeterWindow latency_meter_window;
     latency_meter_window.SetLatencyMs(global_cfg.latency_ms);
 
@@ -255,6 +259,7 @@ int main(int argc, char* argv[]) {
         ui_cfg, gl_context, &pref_manager);
     window_manager.SetCallerDirectory(caller_dir);
     window_manager.SetMainWindow(main_window);
+    window_manager.SetFeedStreamManager(&feed_stream_manager);
     window_manager.SetFeeds(global_cfg.feeds);
 
     control_window.SetCallbacks({
@@ -271,6 +276,7 @@ int main(int argc, char* argv[]) {
         .on_open_configuration = [&](const std::string&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
             editor_window.SetAvailableFeeds(global_cfg.feeds);
+            feed_stream_manager.SetFeeds(global_cfg.feeds);
             window_manager.SetFeeds(global_cfg.feeds);
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
@@ -301,6 +307,7 @@ int main(int argc, char* argv[]) {
     feed_manager_window.SetCallbacks({
         .on_feeds_changed = [&](const std::vector<live_renderer::FeedConfig>&) {
             editor_window.SetAvailableFeeds(global_cfg.feeds);
+            feed_stream_manager.SetFeeds(global_cfg.feeds);
             window_manager.SetFeeds(global_cfg.feeds);
             live_renderer::ConfigSerializer::SaveGlobalConfig(config_path, global_cfg);
         },
@@ -372,6 +379,8 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
+
+        feed_stream_manager.MaintainConnections();
 
         // Render all visualization windows with current game state (or mock state in editor)
         live_renderer::GameStateSnapshot current_state = state_store.GetSnapshot();

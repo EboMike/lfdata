@@ -20,6 +20,7 @@
 
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
+#include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
 
 struct ImGuiContext;
@@ -50,6 +51,7 @@ public:
     void SetCallbacks(Callbacks callbacks);
     void SetReaderFactory(FeedReaderFactory factory);
     void SetUIConfig(UIConfig* ui_config);
+    void SetFeedStreamManager(FeedStreamManager* stream_manager);
 
     /**
      * @brief Synchronizes active feed entries with the underlying feeds vector.
@@ -135,7 +137,7 @@ public:
 
 private:
     struct FeedRuntime {
-        std::unique_ptr<IFeedReader> reader;
+        std::shared_ptr<IFeedReader> reader;
         unsigned int gl_texture_id = 0;
         int tex_width = 0;
         int tex_height = 0;
@@ -144,10 +146,11 @@ private:
     };
 
     std::unique_ptr<IFeedReader> CreateReader() const;
+    std::shared_ptr<IFeedReader> GetReaderForIndex(size_t index) const;
     void StartAllFeeds();
     void StopAllFeeds();
     void ReleaseRuntimeTexture(FeedRuntime& rt);
-    void UploadLatestTextureIfNeeded(FeedRuntime& rt);
+    void UploadLatestTextureIfNeeded(size_t index);
 
     void RenderGridContents();
     void RenderFeedDialog();
@@ -156,6 +159,7 @@ private:
     std::vector<FeedConfig>& feeds_;
     FeedReaderFactory reader_factory_;
     UIConfig* ui_config_ = nullptr;
+    FeedStreamManager* stream_manager_ = nullptr;
     Callbacks callbacks_;
 
     bool is_open_ = false;
