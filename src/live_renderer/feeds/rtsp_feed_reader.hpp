@@ -159,6 +159,17 @@ public:
         bool allow_rtmp,
         std::string& out_error);
 
+    /**
+     * @brief Validates whether a string is a valid RTSP URL or existing video file.
+     *
+     * @param source RTSP URL or local video file path.
+     * @param out_error Receives a human-readable error message on failure.
+     * @return True if valid, false otherwise.
+     */
+    static bool ValidateFeedSource(
+        const std::string& source,
+        std::string& out_error);
+
     bool Open(const std::string& url) override;
     void Close() override;
     bool IsOpen() const override;

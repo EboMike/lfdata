@@ -5,6 +5,8 @@
 
 #include "live_renderer/windows/feed_manager_window.hpp"
 
+#include "live_renderer/widgets/file_dialog.hpp"
+
 #include <SDL_opengl.h>
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
@@ -573,8 +575,8 @@ void FeedManagerWindow::RenderFeedDialog() {
     ImGui::InputText("##FeedName", dialog_name_buf_, sizeof(dialog_name_buf_));
 
     ImGui::Spacing();
-    ImGui::TextUnformatted("RTSP URL:");
-    ImGui::SetNextItemWidth(380.0f);
+    ImGui::TextUnformatted("RTSP URL or Video File:");
+    ImGui::SetNextItemWidth(FileDialog::IsSupported() ? 292.0f : 380.0f);
     const bool submitted = ImGui::InputText(
         "##FeedUrl",
         dialog_url_buf_,
@@ -582,6 +584,17 @@ void FeedManagerWindow::RenderFeedDialog() {
         ImGuiInputTextFlags_EnterReturnsTrue);
     if (submitted || ImGui::IsItemDeactivatedAfterEdit()) {
         ValidateAndConnectDialogUrl();
+    }
+    if (FileDialog::IsSupported()) {
+        ImGui::SameLine();
+        if (ImGui::Button("Browse...##FeedVideoFile", ImVec2(80.0f, 0.0f))) {
+            const std::string picked = FileDialog::ShowOpenMovieDialog(dialog_url_buf_);
+            if (!picked.empty()) {
+                std::snprintf(
+                    dialog_url_buf_, sizeof(dialog_url_buf_), "%s", picked.c_str());
+                ValidateAndConnectDialogUrl();
+            }
+        }
     }
 
     // Status or error text underneath the URL field
@@ -752,7 +765,7 @@ FeedConnectionState FeedManagerWindow::GetDialogConnectionState() const {
 bool FeedManagerWindow::ValidateAndConnectDialogUrl() {
     const std::string url = TrimCopy(dialog_url_buf_);
     std::string err;
-    if (!RtspFeedReader::ValidateRtspUrl(url, err)) {
+    if (!RtspFeedReader::ValidateFeedSource(url, err)) {
         dialog_error_message_ = err;
         if (dialog_preview_reader_) {
             dialog_preview_reader_->Close();
@@ -792,7 +805,7 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     }
 
     std::string url_err;
-    if (!RtspFeedReader::ValidateRtspUrl(url, url_err)) {
+    if (!RtspFeedReader::ValidateFeedSource(url, url_err)) {
         dialog_error_message_ = url_err;
         return false;
     }

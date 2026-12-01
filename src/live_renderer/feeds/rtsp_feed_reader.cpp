@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <sstream>
 
 #if defined(_WIN32)
@@ -80,12 +81,16 @@ bool ProbeRtspDimensions(
     const std::string lower_url = ToLowerAscii(url);
     const bool is_rtsp =
         lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
+    const bool is_rtmp =
+        lower_url.rfind("rtmp://", 0) == 0 || lower_url.rfind("rtmps://", 0) == 0;
     std::string cmd = "ffprobe -v error ";
     if (is_rtsp) {
         cmd += "-rtsp_transport tcp ";
     }
-    cmd += "-rw_timeout 5000000 "
-        "-select_streams v:0 -show_entries stream=width,height "
+    if (is_rtsp || is_rtmp) {
+        cmd += "-rw_timeout 5000000 ";
+    }
+    cmd += "-select_streams v:0 -show_entries stream=width,height "
         "-of csv=p=0:s=x " + QuoteArg(url);
 
     STARTUPINFOA si{};
@@ -210,6 +215,28 @@ bool RtspFeedReader::ValidateRtspUrl(const std::string& url, std::string& out_er
     return ValidateStreamUrl(url, false, out_error);
 }
 
+bool RtspFeedReader::ValidateFeedSource(
+    const std::string& source,
+    std::string& out_error) {
+    const std::string trimmed = TrimAscii(source);
+    if (trimmed.empty()) {
+        out_error = "RTSP URL or video file path cannot be empty.";
+        return false;
+    }
+    if (trimmed.find("://") != std::string::npos) {
+        return ValidateRtspUrl(trimmed, out_error);
+    }
+    std::error_code ec;
+    const std::filesystem::path file_path = std::filesystem::u8path(trimmed);
+    if (!std::filesystem::exists(file_path, ec) ||
+        !std::filesystem::is_regular_file(file_path, ec)) {
+        out_error = "Video file not found: " + trimmed;
+        return false;
+    }
+    out_error.clear();
+    return true;
+}
+
 bool RtspFeedReader::ValidateStreamUrl(
     const std::string& url,
     bool allow_rtmp,
@@ -314,7 +341,10 @@ bool RtspFeedReader::Open(const std::string& url) {
 
     std::string trimmed = TrimAscii(url);
     std::string validation_error;
-    if (!ValidateStreamUrl(trimmed, allow_rtmp_, validation_error)) {
+    const bool valid = allow_rtmp_
+        ? ValidateStreamUrl(trimmed, true, validation_error)
+        : ValidateFeedSource(trimmed, validation_error);
+    if (!valid) {
         std::lock_guard<std::mutex> lock(mutex_);
         url_ = trimmed;
         state_ = FeedConnectionState::kError;
@@ -454,12 +484,19 @@ void RtspFeedReader::WorkerLoop(std::string url) {
     const std::string lower_url = ToLowerAscii(url);
     const bool is_rtsp =
         lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
+    const bool is_rtmp =
+        lower_url.rfind("rtmp://", 0) == 0 || lower_url.rfind("rtmps://", 0) == 0;
     std::ostringstream cmd;
     cmd << "ffmpeg -loglevel error ";
     if (is_rtsp) {
-        cmd << "-rtsp_transport tcp ";
+        cmd << "-rtsp_transport tcp -fflags nobuffer -flags low_delay ";
+    } else if (is_rtmp) {
+        cmd << "-fflags nobuffer -flags low_delay ";
+    } else {
+        // Loop local video files indefinitely at native playback frame rate.
+        cmd << "-stream_loop -1 -re ";
     }
-    cmd << "-fflags nobuffer -flags low_delay -i " << QuoteArg(url)
+    cmd << "-i " << QuoteArg(url)
         << " -an -sn -dn -vf scale=" << w << ":" << h
         << " -f rawvideo -pix_fmt rgba -";
 

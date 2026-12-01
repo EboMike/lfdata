@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -31,7 +32,7 @@ public:
         ++open_calls;
         url_ = url;
         std::string err;
-        if (!RtspFeedReader::ValidateRtspUrl(url, err)) {
+        if (!RtspFeedReader::ValidateFeedSource(url, err)) {
             state_ = FeedConnectionState::kError;
             error_ = err;
             return false;
@@ -368,6 +369,51 @@ TEST(FeedStreamManagerTest, ConnectsImmediatelyMaintainsAndSharesReaders) {
     stream_mgr.SetFeeds({});
     EXPECT_EQ(stream_mgr.GetReader("Cam 1"), nullptr);
     EXPECT_EQ(static_cast<FakeFeedReader*>(reader2.get())->close_calls, 1);
+}
+
+TEST(RtspFeedReaderTest, ValidatesFeedSourcesIncludingVideoFiles) {
+    std::string err;
+    EXPECT_TRUE(RtspFeedReader::ValidateFeedSource("rtsp://10.0.0.1/live", err));
+    EXPECT_FALSE(RtspFeedReader::ValidateFeedSource("http://10.0.0.1/live", err));
+    EXPECT_FALSE(RtspFeedReader::ValidateFeedSource("nonexistent_video_file.mp4", err));
+
+    const std::string temp_video = "test_feed_source_dummy.mp4";
+    {
+        std::ofstream ofs(temp_video, std::ios::binary);
+        ofs << "dummy";
+    }
+    EXPECT_TRUE(RtspFeedReader::ValidateFeedSource(temp_video, err));
+    EXPECT_TRUE(err.empty());
+    std::filesystem::remove(temp_video);
+}
+
+TEST(FeedManagerWindowTest, AcceptsExistingVideoFileAsFeed) {
+    const std::string temp_video = "test_feed_manager_video.mp4";
+    {
+        std::ofstream ofs(temp_video, std::ios::binary);
+        ofs << "dummy";
+    }
+
+    std::vector<FeedConfig> feeds;
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+
+    mgr.OpenAddFeedDialog();
+    mgr.SetDialogFields("Loop Clip", "missing_clip.mp4");
+    EXPECT_FALSE(mgr.ValidateAndConnectDialogUrl());
+    EXPECT_FALSE(mgr.ConfirmFeedDialog());
+    EXPECT_TRUE(feeds.empty());
+
+    mgr.SetDialogFields("Loop Clip", temp_video);
+    EXPECT_TRUE(mgr.ValidateAndConnectDialogUrl());
+    EXPECT_EQ(mgr.GetDialogConnectionState(), FeedConnectionState::kConnected);
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].name, "Loop Clip");
+    EXPECT_EQ(feeds[0].url, temp_video);
+
+    std::filesystem::remove(temp_video);
 }
 
 }  // namespace

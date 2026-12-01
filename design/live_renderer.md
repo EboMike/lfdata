@@ -615,7 +615,7 @@ URL is used.
 ## Feed Manager
 
 The feed manager allows for adding and removing any number of live feeds.
-Currently, RTSP feeds are supported.
+Currently, RTSP feeds and looping local video files are supported.
 
 The manager is a grid that shows all feeds. Underneath the grid is an "Add new
 feed" button. The number of columns in the grid depends on the window size. Each
@@ -631,8 +631,9 @@ automatic reconnect on disconnect or error), even when the Feed Manager window
 is closed, so any feed is immediately ready when assigned to a container.
 
 Clicking on "Add new feed" opens a dialog to add a feed. The dialog has a "Name"
-edit field, and a text field for the RTSP URL. There are "OK" and "Cancel"
-buttons at the bottom.
+edit field, and a text field for the RTSP URL or video file path (with a
+"Browse..." button to pick a local video file, which plays on repeat). There are
+"OK" and "Cancel" buttons at the bottom.
 
 The dialog will validate the URL and connect after the URL has been entered, and
 show an error text underneath the text field if the URL is invalid.

@@ -135,9 +135,11 @@ Click **Feeds** in the Control window to manage live RTSP camera feeds shown in
 a responsive grid:
 
 * Click **Add new feed** to open **Feed Settings** and enter a **Name** and
-  **RTSP URL**. The dialog validates and previews the stream live.
-* Click any feed cell in the grid to edit its **Name** or **RTSP URL**, or click
-  **Remove** to delete it.
+  either an **RTSP URL** or pick a local **Video File** using **Browse...**
+  (video files play on repeat as a feed). The dialog validates and previews the
+  stream live.
+* Click any feed cell in the grid to edit its **Name**, **RTSP URL**, or
+  **Video File**, or click **Remove** to delete it.
 * Use the container dropdown under a feed's name to assign that feed to one of
   the feed containers configured in the UI layout (or `(None)` to unassign it).
 
