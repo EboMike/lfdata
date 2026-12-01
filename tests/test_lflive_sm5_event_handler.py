@@ -2,6 +2,7 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_NUKE,
     SM5_EVENT_ACTIVATE_RAPID_FIRE,
     SM5_EVENT_AMMO_BOOST,
+    SM5_EVENT_BASE_AWARDED,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
     SM5_EVENT_DEACTIVATE_RAPID_FIRE,
@@ -555,4 +556,66 @@ def test_fallback_lives_milestones_and_elimination() -> None:
     assert (
         f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t2\t'
         '<font color="#ff0000">Doc</font> eliminated'
+    ) in emitter.emitted_lines
+
+
+def test_resupply_clears_scout_rapid_fire_and_resumes_sp() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    scout = state.add_player(1, '#S1', 'Runner', 1, 'scout')
+    scout.special_points = 20
+    ammo = state.add_player(2, '#A1', 'Loader', 1, 'ammo')
+    enemy = state.add_player(3, '#E1', 'Target', 2, 'heavy')
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Activate rapid fire: -15 SP -> 5 SP
+    handler.handle_event(1000, SM5_EVENT_ACTIVATE_RAPID_FIRE, ['#S1'])
+    assert scout.rapid_fire is True
+    assert scout.special_points == 5
+
+    # Zap while rapid fire is active: no SP gained
+    handler.handle_event(2000, SM5_EVENT_DAMAGED_OPPONENT, ['#S1', '#E1'])
+    assert scout.special_points == 5
+
+    # Ammo resupply clears rapid_fire and emits 0
+    handler.handle_event(3000, SM5_EVENT_RESUPPLY_AMMO, ['#A1', '#S1'])
+    assert scout.rapid_fire is False
+    assert (
+        f'{DATA_TYPE_RAPID_FIRE_STATE}\t3000\t1\t0'
+    ) in emitter.emitted_lines
+    assert ammo.player_id == 2
+    assert enemy.player_id == 3
+
+    # Zap after resupply: SP increments again
+    handler.handle_event(4000, SM5_EVENT_DAMAGED_OPPONENT, ['#S1', '#E1'])
+    assert scout.special_points == 6
+    assert (
+        f'{DATA_TYPE_PLAYER_SPECIAL_POINTS}\t4000\t1\t6'
+    ) in emitter.emitted_lines
+
+
+def test_base_awarded_grants_score_and_special_points() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    cmd = state.add_player(1, '#C1', 'Cmd', 1, 'commander')
+    cmd.special_points = 15
+    state.add_target(1, '@B1', 'Ice Base', '#0000ff')
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    handler.handle_event(5000, SM5_EVENT_BASE_AWARDED, ['#C1', '@B1'])
+    assert cmd.score == 1001
+    assert cmd.special_points == 20
+    assert cmd.shots_fired == 0
+    assert (
+        f'{DATA_TYPE_PLAYER_SPECIAL_POINTS}\t5000\t1\t20'
+    ) in emitter.emitted_lines
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t5000\t1\t'
+        '<font color="#ff0000">Cmd</font> has a nuke'
     ) in emitter.emitted_lines

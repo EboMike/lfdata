@@ -36,6 +36,7 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_NUKE,
     SM5_EVENT_ACTIVATE_RAPID_FIRE,
     SM5_EVENT_AMMO_BOOST,
+    SM5_EVENT_BASE_AWARDED,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
     SM5_EVENT_DEACTIVATE_RAPID_FIRE,
@@ -186,6 +187,7 @@ class SM5EventHandler:
         elif code in (
             SM5_EVENT_DESTROY_BASE,
             SM5_EVENT_MISSILE_BASE_DESTROY,
+            SM5_EVENT_BASE_AWARDED,
             SM5_EVENT_HIT_BASE,
             SM5_EVENT_MISSILE_BASE_DAMAGE,
         ):
@@ -638,7 +640,11 @@ class SM5EventHandler:
         ):
             self._record_missile(time_ms=time_ms, actor=actor, landed=True)
 
-        if code in (SM5_EVENT_DESTROY_BASE, SM5_EVENT_MISSILE_BASE_DESTROY):
+        if code in (
+            SM5_EVENT_DESTROY_BASE,
+            SM5_EVENT_MISSILE_BASE_DESTROY,
+            SM5_EVENT_BASE_AWARDED,
+        ):
             actor.score += SM5_BASE_CAPTURE_SCORE
             self.game_state.record_change(
                 time_ms, 'player', actor.player_id, 'score', str(actor.score)
@@ -659,10 +665,15 @@ class SM5EventHandler:
                     self.emitter.emit(
                         DATA_TYPE_TEAM_SCORE, time_ms, team.team_id, team.score
                     )
+                verb = (
+                    'is awarded'
+                    if code == SM5_EVENT_BASE_AWARDED
+                    else 'destroys'
+                )
                 self.emitter.emit(
                     DATA_TYPE_EVENT_SCROLLER,
                     time_ms,
-                    f'{act_name} destroys {t_name}',
+                    f'{act_name} {verb} {t_name}',
                 )
             self._adjust_special_points(
                 time_ms=time_ms,
@@ -849,6 +860,18 @@ class SM5EventHandler:
                 player=target,
                 reason_suffix='nuke canceled by own resup',
             )
+            if target and target.rapid_fire:
+                target.rapid_fire = False
+                self.game_state.record_change(
+                    time_ms, 'player', target.player_id, 'rapid_fire', '0'
+                )
+                if self.emitter:
+                    self.emitter.emit(
+                        DATA_TYPE_RAPID_FIRE_STATE,
+                        time_ms,
+                        target.player_id,
+                        0,
+                    )
             if code == SM5_EVENT_RESUPPLY_LIVES and target:
                 role_stats = lookup_role_stats(role_name=target.role)
                 if role_stats is not None:
