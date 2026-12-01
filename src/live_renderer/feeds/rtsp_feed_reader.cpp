@@ -60,12 +60,22 @@ std::string QuoteArg(const std::string& arg) {
 }
 
 #if defined(_WIN32)
-bool ProbeRtspDimensions(
-    const std::string& url,
-    int& out_width,
-    int& out_height,
-    std::string& out_error,
-    const std::atomic<bool>& stop_requested) {
+std::mutex& PipeSpawnMutex() {
+    static std::mutex m;
+    return m;
+}
+
+bool LaunchPipeProcess(
+    const std::string& cmd,
+    HANDLE& out_read_pipe,
+    PROCESS_INFORMATION& out_pi) {
+    out_read_pipe = nullptr;
+    out_pi = PROCESS_INFORMATION{};
+
+    // Serialize CreatePipe + CreateProcessA + CloseHandle(write_pipe) so
+    // concurrent feed threads never inherit each other's write_pipe handle.
+    std::lock_guard<std::mutex> spawn_lock(PipeSpawnMutex());
+
     SECURITY_ATTRIBUTES sa{};
     sa.nLength = sizeof(sa);
     sa.bInheritHandle = TRUE;
@@ -73,11 +83,47 @@ bool ProbeRtspDimensions(
     HANDLE read_pipe = nullptr;
     HANDLE write_pipe = nullptr;
     if (!CreatePipe(&read_pipe, &write_pipe, &sa, 0)) {
-        out_error = "Failed to create pipe for ffprobe.";
         return false;
     }
     SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
 
+    STARTUPINFOA si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_HIDE;
+    si.hStdOutput = write_pipe;
+    si.hStdError = write_pipe;
+
+    std::vector<char> cmd_buf(cmd.begin(), cmd.end());
+    cmd_buf.push_back('\0');
+
+    BOOL created = CreateProcessA(
+        nullptr,
+        cmd_buf.data(),
+        nullptr,
+        nullptr,
+        TRUE,
+        CREATE_NO_WINDOW,
+        nullptr,
+        nullptr,
+        &si,
+        &out_pi);
+    CloseHandle(write_pipe);
+
+    if (!created) {
+        CloseHandle(read_pipe);
+        return false;
+    }
+    out_read_pipe = read_pipe;
+    return true;
+}
+
+bool ProbeRtspDimensions(
+    const std::string& url,
+    int& out_width,
+    int& out_height,
+    std::string& out_error,
+    const std::atomic<bool>& stop_requested) {
     const std::string lower_url = ToLowerAscii(url);
     const bool is_rtsp =
         lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
@@ -93,32 +139,9 @@ bool ProbeRtspDimensions(
     cmd += "-select_streams v:0 -show_entries stream=width,height "
         "-of csv=p=0:s=x " + QuoteArg(url);
 
-    STARTUPINFOA si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    si.hStdOutput = write_pipe;
-    si.hStdError = write_pipe;
-
+    HANDLE read_pipe = nullptr;
     PROCESS_INFORMATION pi{};
-    std::vector<char> cmd_buf(cmd.begin(), cmd.end());
-    cmd_buf.push_back('\0');
-
-    BOOL created = CreateProcessA(
-        nullptr,
-        cmd_buf.data(),
-        nullptr,
-        nullptr,
-        TRUE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        nullptr,
-        &si,
-        &pi);
-    CloseHandle(write_pipe);
-
-    if (!created) {
-        CloseHandle(read_pipe);
+    if (!LaunchPipeProcess(cmd, read_pipe, pi)) {
         out_error = "Failed to launch ffprobe. Ensure FFmpeg is installed on PATH.";
         return false;
     }
@@ -376,6 +399,9 @@ void RtspFeedReader::Close() {
         if (active_process_handle_) {
             TerminateProcess(static_cast<HANDLE>(active_process_handle_), 0);
         }
+        if (active_read_pipe_) {
+            CancelIoEx(static_cast<HANDLE>(active_read_pipe_), nullptr);
+        }
     }
 #endif
     if (worker_thread_.joinable()) {
@@ -467,20 +493,6 @@ void RtspFeedReader::WorkerLoop(std::string url) {
         return;
     }
 
-    SECURITY_ATTRIBUTES sa{};
-    sa.nLength = sizeof(sa);
-    sa.bInheritHandle = TRUE;
-
-    HANDLE read_pipe = nullptr;
-    HANDLE write_pipe = nullptr;
-    if (!CreatePipe(&read_pipe, &write_pipe, &sa, 0)) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        state_ = FeedConnectionState::kError;
-        error_message_ = "Failed to create pipe for ffmpeg.";
-        return;
-    }
-    SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
-
     const std::string lower_url = ToLowerAscii(url);
     const bool is_rtsp =
         lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
@@ -500,33 +512,9 @@ void RtspFeedReader::WorkerLoop(std::string url) {
         << " -an -sn -dn -vf scale=" << w << ":" << h
         << " -f rawvideo -pix_fmt rgba -";
 
-    STARTUPINFOA si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
-    si.wShowWindow = SW_HIDE;
-    si.hStdOutput = write_pipe;
-    si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
-
+    HANDLE read_pipe = nullptr;
     PROCESS_INFORMATION pi{};
-    std::string cmd_str = cmd.str();
-    std::vector<char> cmd_buf(cmd_str.begin(), cmd_str.end());
-    cmd_buf.push_back('\0');
-
-    BOOL created = CreateProcessA(
-        nullptr,
-        cmd_buf.data(),
-        nullptr,
-        nullptr,
-        TRUE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        nullptr,
-        &si,
-        &pi);
-    CloseHandle(write_pipe);
-
-    if (!created) {
-        CloseHandle(read_pipe);
+    if (!LaunchPipeProcess(cmd.str(), read_pipe, pi)) {
         std::lock_guard<std::mutex> lock(mutex_);
         state_ = FeedConnectionState::kError;
         error_message_ = "Failed to launch ffmpeg. Ensure FFmpeg is installed on PATH.";
@@ -535,7 +523,15 @@ void RtspFeedReader::WorkerLoop(std::string url) {
 
     {
         std::lock_guard<std::mutex> lock(process_mutex_);
+        if (stop_requested_.load()) {
+            TerminateProcess(pi.hProcess, 0);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+            CloseHandle(read_pipe);
+            return;
+        }
         active_process_handle_ = pi.hProcess;
+        active_read_pipe_ = read_pipe;
     }
 
     const size_t frame_bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
@@ -569,6 +565,7 @@ void RtspFeedReader::WorkerLoop(std::string url) {
     {
         std::lock_guard<std::mutex> lock(process_mutex_);
         active_process_handle_ = nullptr;
+        active_read_pipe_ = nullptr;
     }
     if (stop_requested_.load()) {
         TerminateProcess(pi.hProcess, 0);

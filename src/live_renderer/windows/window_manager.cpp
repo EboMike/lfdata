@@ -75,6 +75,10 @@ WindowManager::~WindowManager() {
         }
     }
 #endif
+    DestroyAllWindows();
+}
+
+void WindowManager::DestroyAllWindows() {
     if (template_instance_) {
         DestroyWindowInstance(*template_instance_);
         template_instance_.reset();

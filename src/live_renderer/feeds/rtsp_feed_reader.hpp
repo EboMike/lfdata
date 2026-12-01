@@ -204,6 +204,7 @@ private:
 #if defined(_WIN32)
     std::mutex process_mutex_;
     void* active_process_handle_ = nullptr;
+    void* active_read_pipe_ = nullptr;
 #endif
 };
 

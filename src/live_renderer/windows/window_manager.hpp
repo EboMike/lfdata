@@ -239,6 +239,11 @@ public:
         return editor_interaction_;
     }
 
+    /**
+     * @brief Destroys all visualization windows and releases their GL resources.
+     */
+    void DestroyAllWindows();
+
 private:
     struct WindowInstance {
         int id = 0;

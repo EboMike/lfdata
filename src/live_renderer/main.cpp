@@ -433,6 +433,8 @@ int main(int argc, char* argv[]) {
     std::cout << "[live_renderer] Shutting down...\n";
     latency_meter_window.Close();
     feed_manager_window.Close();
+    feed_stream_manager.CloseAll();
+    window_manager.DestroyAllWindows();
     pref_manager.Save();
     client.Stop();
 
