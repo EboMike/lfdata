@@ -403,6 +403,9 @@ void RtspFeedReader::Close() {
             CancelIoEx(static_cast<HANDLE>(active_read_pipe_), nullptr);
         }
     }
+    if (worker_thread_.joinable()) {
+        CancelSynchronousIo(static_cast<HANDLE>(worker_thread_.native_handle()));
+    }
 #endif
     if (worker_thread_.joinable()) {
         worker_thread_.join();
