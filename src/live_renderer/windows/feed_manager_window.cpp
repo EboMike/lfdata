@@ -22,7 +22,44 @@ namespace {
 constexpr int kDefaultWindowWidth = 720;
 constexpr int kDefaultWindowHeight = 520;
 constexpr float kCellAspectHeight = 9.0f / 16.0f;
-constexpr float kCellFooterHeight = 28.0f;
+constexpr float kCellNameHeight = 24.0f;
+constexpr float kCellDropdownPadding = 8.0f;
+
+template <typename Callback>
+void ForEachFeedElement(UIConfig& ui_config, Callback&& cb) {
+    for (auto& win : ui_config.windows) {
+        for (auto& el : win.elements) {
+            if (el.type == "feed") {
+                cb(el);
+            }
+        }
+    }
+    for (auto& tpl : ui_config.templates) {
+        for (auto& el : tpl.elements) {
+            if (el.type == "feed") {
+                cb(el);
+            }
+        }
+    }
+}
+
+template <typename Callback>
+void ForEachFeedElement(const UIConfig& ui_config, Callback&& cb) {
+    for (const auto& win : ui_config.windows) {
+        for (const auto& el : win.elements) {
+            if (el.type == "feed") {
+                cb(el);
+            }
+        }
+    }
+    for (const auto& tpl : ui_config.templates) {
+        for (const auto& el : tpl.elements) {
+            if (el.type == "feed") {
+                cb(el);
+            }
+        }
+    }
+}
 
 std::string TrimCopy(const std::string& s) {
     size_t start = 0;
@@ -40,9 +77,11 @@ std::string TrimCopy(const std::string& s) {
 
 FeedManagerWindow::FeedManagerWindow(
     std::vector<FeedConfig>& feeds,
-    FeedReaderFactory reader_factory)
+    FeedReaderFactory reader_factory,
+    UIConfig* ui_config)
     : feeds_(feeds),
-      reader_factory_(std::move(reader_factory)) {
+      reader_factory_(std::move(reader_factory)),
+      ui_config_(ui_config) {
     SyncFeedsFromConfig();
 }
 
@@ -56,6 +95,10 @@ void FeedManagerWindow::SetCallbacks(Callbacks callbacks) {
 
 void FeedManagerWindow::SetReaderFactory(FeedReaderFactory factory) {
     reader_factory_ = std::move(factory);
+}
+
+void FeedManagerWindow::SetUIConfig(UIConfig* ui_config) {
+    ui_config_ = ui_config;
 }
 
 std::unique_ptr<IFeedReader> FeedManagerWindow::CreateReader() const {
@@ -352,7 +395,9 @@ void FeedManagerWindow::RenderGridContents() {
         (avail_w - spacing_x * static_cast<float>(columns - 1)) /
             static_cast<float>(columns));
     const float video_h = col_w * kCellAspectHeight;
-    const float cell_h = video_h + kCellFooterHeight;
+    const float dropdown_row_h = ImGui::GetFrameHeight() + kCellDropdownPadding;
+    const float cell_h = video_h + kCellNameHeight + dropdown_row_h;
+    const std::vector<std::string> container_names = GetFeedContainerNames();
 
     if (feeds_.empty()) {
         const char* empty_msg = "No feeds configured. Click 'Add new feed' below.";
@@ -370,7 +415,8 @@ void FeedManagerWindow::RenderGridContents() {
             }
 
             const ImVec2 cell_pos = ImGui::GetCursorScreenPos();
-            if (ImGui::InvisibleButton("##FeedCellBtn", ImVec2(col_w, cell_h))) {
+            if (ImGui::InvisibleButton(
+                    "##FeedCellBtn", ImVec2(col_w, video_h + kCellNameHeight))) {
                 OpenEditFeedDialog(i);
             }
 
@@ -438,11 +484,44 @@ void FeedManagerWindow::RenderGridContents() {
             const ImVec2 lbl_sz = ImGui::CalcTextSize(label.c_str());
             const float lbl_x = cell_pos.x + std::max(4.0f, (col_w - lbl_sz.x) * 0.5f);
             const float lbl_y = cell_pos.y + video_h +
-                (kCellFooterHeight - lbl_sz.y) * 0.5f;
+                (kCellNameHeight - lbl_sz.y) * 0.5f;
             draw_list->AddText(
                 ImVec2(lbl_x, lbl_y),
                 IM_COL32(235, 238, 245, 255),
                 label.c_str());
+
+            const std::string assigned_container = GetAssignedContainerForFeed(i);
+            const std::string preview = assigned_container.empty()
+                ? "(None)"
+                : assigned_container;
+            const float combo_pad = 8.0f;
+            ImGui::SetCursorScreenPos(ImVec2(
+                cell_pos.x + combo_pad,
+                cell_pos.y + video_h + kCellNameHeight + 2.0f));
+            ImGui::SetNextItemWidth(std::max(40.0f, col_w - combo_pad * 2.0f));
+            if (ImGui::BeginCombo("##FeedContainer", preview.c_str())) {
+                const bool none_selected = assigned_container.empty();
+                if (ImGui::Selectable("(None)", none_selected)) {
+                    AssignFeedToContainer(i, "");
+                }
+                if (none_selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+
+                for (size_t c = 0; c < container_names.size(); ++c) {
+                    const bool is_selected = (assigned_container == container_names[c]);
+                    if (ImGui::Selectable(container_names[c].c_str(), is_selected)) {
+                        AssignFeedToContainer(i, container_names[c]);
+                    }
+                    if (is_selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+
+            ImGui::SetCursorScreenPos(ImVec2(cell_pos.x, cell_pos.y + cell_h));
+            ImGui::Dummy(ImVec2(col_w, 0.0f));
 
             ImGui::PopID();
         }
@@ -550,6 +629,66 @@ FeedConnectionState FeedManagerWindow::GetFeedState(size_t index) const {
     return runtimes_[index].reader->GetState();
 }
 
+std::vector<std::string> FeedManagerWindow::GetFeedContainerNames() const {
+    std::vector<std::string> names;
+    if (!ui_config_) {
+        return names;
+    }
+    ForEachFeedElement(*ui_config_, [&](const ElementConfig& el) {
+        if (el.feed_container_name.empty()) {
+            return;
+        }
+        if (std::find(names.begin(), names.end(), el.feed_container_name) ==
+            names.end()) {
+            names.push_back(el.feed_container_name);
+        }
+    });
+    return names;
+}
+
+std::string FeedManagerWindow::GetAssignedContainerForFeed(size_t index) const {
+    if (!ui_config_ || index >= feeds_.size() || feeds_[index].name.empty()) {
+        return {};
+    }
+    const std::string& feed_name = feeds_[index].name;
+    std::string assigned;
+    ForEachFeedElement(*ui_config_, [&](const ElementConfig& el) {
+        if (assigned.empty() && !el.feed_container_name.empty() &&
+            el.feed_name == feed_name) {
+            assigned = el.feed_container_name;
+        }
+    });
+    return assigned;
+}
+
+bool FeedManagerWindow::AssignFeedToContainer(
+    size_t index,
+    const std::string& container_name) {
+    if (!ui_config_ || index >= feeds_.size() || feeds_[index].name.empty()) {
+        return false;
+    }
+    const std::string& feed_name = feeds_[index].name;
+    bool changed = false;
+    ForEachFeedElement(*ui_config_, [&](ElementConfig& el) {
+        if (el.feed_container_name.empty()) {
+            return;
+        }
+        if (el.feed_container_name == container_name) {
+            if (el.feed_name != feed_name) {
+                el.feed_name = feed_name;
+                changed = true;
+            }
+        } else if (el.feed_name == feed_name) {
+            el.feed_name.clear();
+            changed = true;
+        }
+    });
+    if (changed && callbacks_.on_ui_config_changed) {
+        callbacks_.on_ui_config_changed(*ui_config_);
+    }
+    return changed;
+}
+
 void FeedManagerWindow::OpenAddFeedDialog() {
     CloseFeedDialogInternal();
     editing_feed_index_ = -1;
@@ -635,10 +774,20 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     }
 
     FeedConfig cfg{name, url};
+    bool ui_changed = false;
     if (editing_feed_index_ >= 0 &&
         editing_feed_index_ < static_cast<int>(feeds_.size())) {
         const size_t idx = static_cast<size_t>(editing_feed_index_);
+        const std::string old_name = feeds_[idx].name;
         feeds_[idx] = cfg;
+        if (ui_config_ && !old_name.empty() && old_name != cfg.name) {
+            ForEachFeedElement(*ui_config_, [&](ElementConfig& el) {
+                if (el.feed_name == old_name) {
+                    el.feed_name = cfg.name;
+                    ui_changed = true;
+                }
+            });
+        }
         if (idx < runtimes_.size()) {
             if (runtimes_[idx].reader) {
                 runtimes_[idx].reader->Close();
@@ -669,6 +818,9 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     if (callbacks_.on_feeds_changed) {
         callbacks_.on_feeds_changed(feeds_);
     }
+    if (ui_changed && ui_config_ && callbacks_.on_ui_config_changed) {
+        callbacks_.on_ui_config_changed(*ui_config_);
+    }
     return true;
 }
 
@@ -683,6 +835,16 @@ bool FeedManagerWindow::RemoveEditingFeed() {
     }
 
     const size_t idx = static_cast<size_t>(editing_feed_index_);
+    const std::string removed_name = feeds_[idx].name;
+    bool ui_changed = false;
+    if (ui_config_ && !removed_name.empty()) {
+        ForEachFeedElement(*ui_config_, [&](ElementConfig& el) {
+            if (el.feed_name == removed_name) {
+                el.feed_name.clear();
+                ui_changed = true;
+            }
+        });
+    }
     if (idx < runtimes_.size()) {
         if (runtimes_[idx].reader) {
             runtimes_[idx].reader->Close();
@@ -695,6 +857,9 @@ bool FeedManagerWindow::RemoveEditingFeed() {
     CloseFeedDialogInternal();
     if (callbacks_.on_feeds_changed) {
         callbacks_.on_feeds_changed(feeds_);
+    }
+    if (ui_changed && ui_config_ && callbacks_.on_ui_config_changed) {
+        callbacks_.on_ui_config_changed(*ui_config_);
     }
     return true;
 }

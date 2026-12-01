@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "live_renderer/config/global_config.hpp"
+#include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
 
 struct ImGuiContext;
@@ -34,11 +35,13 @@ public:
 
     struct Callbacks {
         std::function<void(const std::vector<FeedConfig>& feeds)> on_feeds_changed;
+        std::function<void(const UIConfig& ui_config)> on_ui_config_changed;
     };
 
     explicit FeedManagerWindow(
         std::vector<FeedConfig>& feeds,
-        FeedReaderFactory reader_factory = nullptr);
+        FeedReaderFactory reader_factory = nullptr,
+        UIConfig* ui_config = nullptr);
     ~FeedManagerWindow();
 
     FeedManagerWindow(const FeedManagerWindow&) = delete;
@@ -46,6 +49,7 @@ public:
 
     void SetCallbacks(Callbacks callbacks);
     void SetReaderFactory(FeedReaderFactory factory);
+    void SetUIConfig(UIConfig* ui_config);
 
     /**
      * @brief Synchronizes active feed entries with the underlying feeds vector.
@@ -93,6 +97,9 @@ public:
     size_t GetFeedCount() const { return feeds_.size(); }
     bool IsAnyFeedOpen() const;
     FeedConnectionState GetFeedState(size_t index) const;
+    std::vector<std::string> GetFeedContainerNames() const;
+    std::string GetAssignedContainerForFeed(size_t index) const;
+    bool AssignFeedToContainer(size_t index, const std::string& container_name);
 
     void OpenAddFeedDialog();
     void OpenEditFeedDialog(size_t index);
@@ -148,6 +155,7 @@ private:
 
     std::vector<FeedConfig>& feeds_;
     FeedReaderFactory reader_factory_;
+    UIConfig* ui_config_ = nullptr;
     Callbacks callbacks_;
 
     bool is_open_ = false;

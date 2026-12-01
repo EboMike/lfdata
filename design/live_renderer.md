@@ -621,8 +621,10 @@ The manager is a grid that shows all feeds. Underneath the grid is an "Add new
 feed" button. The number of columns in the grid depends on the window size. Each
 column should be at least 320 pixels wide.
 
-Each cell in the grid is a live rendering of the feed, and the name of the feed
-near the bottom, horizontally centered.
+Each cell in the grid is a live rendering of the feed, the name of the feed
+near the bottom (horizontally centered), and a dropdown below the name listing
+all configured feed containers. Selecting a container in the dropdown assigns
+that feed to the corresponding feed container element(s) in the UI config.
 
 Closing the window closes the feed.
 

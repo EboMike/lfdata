@@ -189,7 +189,8 @@ int main(int argc, char* argv[]) {
         config_path, global_cfg, ui_cfg, state_store, client, stats_fetcher);
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
-    live_renderer::FeedManagerWindow feed_manager_window(global_cfg.feeds);
+    live_renderer::FeedManagerWindow feed_manager_window(
+        global_cfg.feeds, nullptr, &ui_cfg);
     live_renderer::LatencyMeterWindow latency_meter_window;
     latency_meter_window.SetLatencyMs(global_cfg.latency_ms);
 
@@ -302,6 +303,11 @@ int main(int argc, char* argv[]) {
             editor_window.SetAvailableFeeds(global_cfg.feeds);
             window_manager.SetFeeds(global_cfg.feeds);
             live_renderer::ConfigSerializer::SaveGlobalConfig(config_path, global_cfg);
+        },
+        .on_ui_config_changed = [&](const live_renderer::UIConfig& updated_ui) {
+            window_manager.SyncWithConfig(updated_ui);
+            live_renderer::ConfigSerializer::SaveUIConfig(
+                global_cfg.ui_config_file, updated_ui);
         }
     });
 

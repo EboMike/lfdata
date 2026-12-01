@@ -138,6 +138,8 @@ a responsive grid:
   **RTSP URL**. The dialog validates and previews the stream live.
 * Click any feed cell in the grid to edit its **Name** or **RTSP URL**, or click
   **Remove** to delete it.
+* Use the container dropdown under a feed's name to assign that feed to one of
+  the feed containers configured in the UI layout (or `(None)` to unassign it).
 
 Changes are saved to the global configuration YAML file.
 
