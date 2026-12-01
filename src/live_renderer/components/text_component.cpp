@@ -42,7 +42,7 @@ std::string TextComponent::ResolvePlayerText(
         return std::to_string(player.hitpoints);
     }
     if (element_type == "player_special_points") {
-        return std::to_string(player.special_points);
+        return player.is_dummy ? "" : std::to_string(player.special_points);
     }
     if (element_type == "player_goals") {
         return std::to_string(player.goals);
@@ -60,7 +60,7 @@ std::string TextComponent::ResolvePlayerText(
         return std::to_string(player.blocks);
     }
     if (element_type == "player_role") {
-        return player.role;
+        return player.is_dummy ? "" : player.role;
     }
     if (element_type == "player_medic_hits") {
         return player.medic_hits;
@@ -122,8 +122,11 @@ std::string TextComponent::ResolvePlayerText(
         ReplaceAll(res, "{shots}", std::to_string(player.shots));
         ReplaceAll(res, "{missiles}", std::to_string(player.missiles));
         ReplaceAll(res, "{hitpoints}", std::to_string(player.hitpoints));
-        ReplaceAll(res, "{special_points}", std::to_string(player.special_points));
-        ReplaceAll(res, "{role}", player.role);
+        ReplaceAll(
+            res,
+            "{special_points}",
+            player.is_dummy ? "" : std::to_string(player.special_points));
+        ReplaceAll(res, "{role}", player.is_dummy ? "" : player.role);
         ReplaceAll(res, "{goals}", std::to_string(player.goals));
         ReplaceAll(res, "{assists}", std::to_string(player.assists));
         ReplaceAll(res, "{clears}", std::to_string(player.clears));
@@ -380,6 +383,9 @@ void TextComponent::GeneratePlayerElementCommands(
 
     // In SM5, player_role is visualized with an image from assets/sm5/
     if (element.type == "player_role") {
+        if (player.is_dummy) {
+            return;
+        }
         std::string role_name = player.role.empty() ? "commander" : player.role;
         std::string role_asset = GetRoleImageAsset(role_name);
         if (!role_asset.empty()) {

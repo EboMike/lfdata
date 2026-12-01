@@ -86,13 +86,13 @@ def test_dummy_player_stat_aggregation_via_emitter() -> None:
         in emitter.emitted_lines
     )
 
-    # Special points and hitpoints
+    # Special points are not totaled in dummy player; hitpoints are totaled
     p1.special_points = 20
     emitter.emit(DATA_TYPE_PLAYER_SPECIAL_POINTS, 900, p1.player_id, 20)
-    assert state.dummy_players[1].special_points == 20
+    assert state.dummy_players[1].special_points == 0
     assert (
         f'{DATA_TYPE_PLAYER_SPECIAL_POINTS}\t900\t101\t20'
-        in emitter.emitted_lines
+        not in emitter.emitted_lines
     )
 
     p1.hitpoints = 2

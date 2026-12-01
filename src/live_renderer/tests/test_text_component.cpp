@@ -78,12 +78,21 @@ TEST(TextComponentTest, ResolvePlayerTextValues) {
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_zaps", p), "9");
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_role", p), "Scout");
 
-    // Dummy totals player does not show TOTALS
+    // Dummy totals player leaves name, role, and special_points blank
     PlayerSnapshot dummy;
     dummy.is_dummy = true;
     dummy.score = 25000;
+    dummy.special_points = 45;
+    dummy.role = "commander";
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_name", dummy), "");
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_role", dummy), "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_special_points", dummy), "");
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_score", dummy), "25000");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "custom", dummy, "{name}|{role}|{special_points}|{score}"),
+        "|||25000");
 
     // Custom text substitution
     std::string custom = "{name} [{role}]: {score} pts, {lives} lives";
@@ -336,6 +345,16 @@ TEST(TextComponentTest, PlayerRoleVisualizesAsImageInSM5) {
     ASSERT_EQ(batch.commands.size(), 1u);
     EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::TexturedQuad);
     EXPECT_EQ(batch.commands[0].texture_asset, "assets/sm5/heavy.png");
+
+    // Dummy totals row leaves player_role blank (no role icon command)
+    PlayerSnapshot dummy_p;
+    dummy_p.is_dummy = true;
+    dummy_p.role = "commander";
+    RenderBatch dummy_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        el, dummy_p, "#FF5000", {50.0f, 100.0f, 60.0f, 30.0f}, 720.0f,
+        dummy_batch);
+    EXPECT_TRUE(dummy_batch.commands.empty());
     EXPECT_FLOAT_EQ(batch.commands[0].opacity, 0.95f);
     // At 720p height, font size 20 is 18px
     EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[2], 18.0f);

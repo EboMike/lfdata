@@ -73,7 +73,6 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
     d1.lives = 52;
     d1.shots = 112;
     d1.missiles = 5;
-    d1.special_points = 45;
     d1.hitpoints = 5;
     d1.is_dummy = true;
     s.players[101] = d1;
@@ -93,7 +92,6 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
     d2.lives = 55;
     d2.shots = 103;
     d2.missiles = 2;
-    d2.special_points = 35;
     d2.hitpoints = 4;
     d2.is_dummy = true;
     s.players[102] = d2;
