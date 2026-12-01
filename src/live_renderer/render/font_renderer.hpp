@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 #include "live_renderer/render/render_batch.hpp"
@@ -28,7 +29,14 @@ struct BakedGlyphFont {
     float ascent = 0.0f;
     float descent = 0.0f;
     float line_gap = 0.0f;
-    std::vector<stbtt_bakedchar> cdata;
+    int pack_x = 1;
+    int pack_y = 1;
+    int pack_row_h = 0;
+    bool texture_dirty = false;
+    std::vector<uint8_t> font_data;
+    stbtt_fontinfo info{};
+    float info_scale = 0.0f;
+    std::unordered_map<uint32_t, stbtt_bakedchar> glyphs;
     std::vector<uint8_t> rgba_pixels;
     bool is_valid = false;
 };
@@ -103,6 +111,11 @@ class FontRenderer {
     void RenderText(const RenderCommand& cmd, int64_t current_time_ms = 0);
 
     /**
+     * @brief Decodes a UTF-8 string into Unicode codepoints.
+     */
+    static std::vector<uint32_t> DecodeUtf8(std::string_view text);
+
+    /**
      * @brief Computes effective RGBA text color with opacity applied.
      */
     static void ComputeEffectiveColor(
@@ -121,11 +134,14 @@ class FontRenderer {
 
  private:
     static BakedGlyphFont* GetOrLoadFontLocked(const std::string& font_name);
+    static const stbtt_bakedchar* GetOrRasterizeGlyphLocked(
+        BakedGlyphFont& font,
+        uint32_t codepoint);
     static void EnsureTextureUploaded(BakedGlyphFont& font);
     void EnsureFallbackTextureInitialized();
 
     void DrawStringQuadsTTF(
-        const BakedGlyphFont& font,
+        BakedGlyphFont& font,
         const std::string& text,
         float x,
         float y,

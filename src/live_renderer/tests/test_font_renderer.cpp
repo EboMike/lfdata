@@ -110,6 +110,45 @@ TEST(FontRendererTest, ComputeEffectiveColorAppliesAndClampsOpacity) {
     EXPECT_FLOAT_EQ(rgba[3], 1.0f);
 }
 
+TEST(FontRendererTest, DecodeUtf8HandlesMultiByteAndInvalidSequences) {
+    const auto ascii = FontRenderer::DecodeUtf8("ABC");
+    ASSERT_EQ(ascii.size(), 3u);
+    EXPECT_EQ(ascii[0], static_cast<uint32_t>('A'));
+
+    // "é" (U+00E9) = C3 A9, "☺" (U+263A) = E2 98 BA, "😀" (U+1F600) = F0 9F 98 80
+    const std::string utf8 = "A\xC3\xA9\xE2\x98\xBA\xF0\x9F\x98\x80";
+    const auto cps = FontRenderer::DecodeUtf8(utf8);
+    ASSERT_EQ(cps.size(), 4u);
+    EXPECT_EQ(cps[0], static_cast<uint32_t>('A'));
+    EXPECT_EQ(cps[1], 0x00E9u);
+    EXPECT_EQ(cps[2], 0x263Au);
+    EXPECT_EQ(cps[3], 0x1F600u);
+
+    // Invalid lead byte produces U+FFFD
+    const auto invalid = FontRenderer::DecodeUtf8("\xFF");
+    ASSERT_EQ(invalid.size(), 1u);
+    EXPECT_EQ(invalid[0], 0xFFFDu);
+}
+
+TEST(FontRendererTest, MeasureTextCountsUtf8CodepointsAndSpecialChars) {
+    FontRenderer renderer;
+    const float base_w = renderer.MeasureTextWidth("Oblt", "Arial", 20.0f);
+    const float smiley_w = renderer.MeasureTextWidth(
+        "Oblt\xE2\x98\xBA", "Arial", 20.0f);
+    const float accented_w = renderer.MeasureTextWidth(
+        "Oblt\xC3\xA9", "Arial", 20.0f);
+    EXPECT_GT(smiley_w, base_w);
+    EXPECT_GT(accented_w, base_w);
+    // Fallback bitmap font should also count 1 codepoint for multi-byte char
+    const std::string prev_default = renderer.GetDefaultFont();
+    renderer.SetDefaultFont("default");
+    const float fb_base = renderer.MeasureTextWidth("Oblt", "default", 20.0f);
+    const float fb_smiley = renderer.MeasureTextWidth(
+        "Oblt\xE2\x98\xBA", "default", 20.0f);
+    renderer.SetDefaultFont(prev_default);
+    EXPECT_FLOAT_EQ(fb_smiley - fb_base, 20.0f * 0.60f);
+}
+
 TEST(FontRendererTest, RapidFireBrighteningGradientMovesRight) {
     const float base_color[4] = {0.2f, 0.4f, 0.6f, 1.0f};
     float c0[4]{};

@@ -370,7 +370,6 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
     font.baked_size = 64.0f;
     font.tex_width = 1024;
     font.tex_height = 1024;
-    font.cdata.resize(96);
 
     int ascent = 0;
     int descent = 0;
@@ -380,35 +379,117 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
     font.ascent = static_cast<float>(ascent) * scale;
     font.descent = static_cast<float>(descent) * scale;
     font.line_gap = static_cast<float>(line_gap) * scale;
-
-    std::vector<uint8_t> mono_bitmap(font.tex_width * font.tex_height, 0);
-    int res = stbtt_BakeFontBitmap(
-        buffer.data(), offset, font.baked_size,
-        mono_bitmap.data(), font.tex_width, font.tex_height,
-        32, 96, font.cdata.data());
-
-    if (res <= 0) {
-        BakedGlyphFont invalid_font;
-        invalid_font.is_valid = false;
-        font_cache_[effective_name] = invalid_font;
-        return nullptr;
-    }
-
-    font.rgba_pixels.resize(font.tex_width * font.tex_height * 4, 255);
-    for (size_t i = 0; i < mono_bitmap.size(); ++i) {
-        font.rgba_pixels[i * 4 + 0] = 255;
-        font.rgba_pixels[i * 4 + 1] = 255;
-        font.rgba_pixels[i * 4 + 2] = 255;
-        font.rgba_pixels[i * 4 + 3] = mono_bitmap[i];
-    }
-
+    font.font_data = std::move(buffer);
+    font.info = info;
+    font.info_scale = scale;
+    font.rgba_pixels.resize(
+        static_cast<size_t>(font.tex_width) * font.tex_height * 4, 0);
     font.is_valid = true;
+
+    for (uint32_t cp = 32; cp <= 126; ++cp) {
+        GetOrRasterizeGlyphLocked(font, cp);
+    }
+
     font_cache_[effective_name] = std::move(font);
     return &font_cache_[effective_name];
 }
 
+const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
+    BakedGlyphFont& font,
+    uint32_t codepoint) {
+    auto existing = font.glyphs.find(codepoint);
+    if (existing != font.glyphs.end()) {
+        return &existing->second;
+    }
+
+    const stbtt_fontinfo* active_info = &font.info;
+    float active_scale = font.info_scale;
+    int active_cp = static_cast<int>(codepoint);
+
+    int glyph_idx = stbtt_FindGlyphIndex(active_info, active_cp);
+    if (glyph_idx == 0 && codepoint >= 128) {
+        static constexpr const char* const kFallbackFonts[] = {
+            "Segoe UI Symbol",
+            "Segoe UI",
+            "Arial"
+        };
+        for (const char* fb_name : kFallbackFonts) {
+            BakedGlyphFont* fb = GetOrLoadFontLocked(fb_name);
+            if (fb != nullptr && fb != &font) {
+                int fb_idx = stbtt_FindGlyphIndex(&fb->info, active_cp);
+                if (fb_idx != 0) {
+                    active_info = &fb->info;
+                    active_scale = stbtt_ScaleForPixelHeight(
+                        active_info, font.baked_size);
+                    glyph_idx = fb_idx;
+                    break;
+                }
+            }
+        }
+    }
+    if (glyph_idx == 0 && codepoint != '?') {
+        active_info = &font.info;
+        active_scale = font.info_scale;
+        active_cp = '?';
+    }
+
+    int advance = 0;
+    int lsb = 0;
+    stbtt_GetCodepointHMetrics(active_info, active_cp, &advance, &lsb);
+
+    int ix0 = 0, iy0 = 0, ix1 = 0, iy1 = 0;
+    stbtt_GetCodepointBitmapBox(
+        active_info, active_cp, active_scale, active_scale,
+        &ix0, &iy0, &ix1, &iy1);
+
+    stbtt_bakedchar b{};
+    b.xadvance = static_cast<float>(advance) * active_scale;
+    b.xoff = static_cast<float>(ix0);
+    b.yoff = static_cast<float>(iy0);
+
+    const int gw = ix1 - ix0;
+    const int gh = iy1 - iy0;
+    if (gw > 0 && gh > 0 && !font.rgba_pixels.empty()) {
+        if (font.pack_x + gw + 1 > font.tex_width) {
+            font.pack_x = 1;
+            font.pack_y += font.pack_row_h + 1;
+            font.pack_row_h = 0;
+        }
+        if (font.pack_y + gh + 1 <= font.tex_height) {
+            std::vector<uint8_t> mono(static_cast<size_t>(gw) * gh, 0);
+            stbtt_MakeCodepointBitmap(
+                active_info, mono.data(), gw, gh, gw,
+                active_scale, active_scale, active_cp);
+            for (int row = 0; row < gh; ++row) {
+                for (int col = 0; col < gw; ++col) {
+                    const size_t dst =
+                        (static_cast<size_t>(font.pack_y + row) *
+                             font.tex_width +
+                         (font.pack_x + col)) * 4;
+                    font.rgba_pixels[dst + 0] = 255;
+                    font.rgba_pixels[dst + 1] = 255;
+                    font.rgba_pixels[dst + 2] = 255;
+                    font.rgba_pixels[dst + 3] =
+                        mono[static_cast<size_t>(row) * gw + col];
+                }
+            }
+            b.x0 = static_cast<unsigned short>(font.pack_x);
+            b.y0 = static_cast<unsigned short>(font.pack_y);
+            b.x1 = static_cast<unsigned short>(font.pack_x + gw);
+            b.y1 = static_cast<unsigned short>(font.pack_y + gh);
+            font.pack_x += gw + 1;
+            font.pack_row_h = std::max(font.pack_row_h, gh);
+            font.texture_dirty = true;
+        }
+    }
+
+    auto [ins_it, _] = font.glyphs.emplace(codepoint, b);
+    return &ins_it->second;
+}
+
 void FontRenderer::EnsureTextureUploaded(BakedGlyphFont& font) {
-    if (font.texture_id == 0 && !font.rgba_pixels.empty()) {
+    if (font.rgba_pixels.empty()) return;
+    if (font.texture_id == 0) {
         glGenTextures(1, &font.texture_id);
         glBindTexture(GL_TEXTURE_2D, font.texture_id);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -421,6 +502,15 @@ void FontRenderer::EnsureTextureUploaded(BakedGlyphFont& font) {
             font.tex_width, font.tex_height, 0,
             GL_RGBA, GL_UNSIGNED_BYTE, font.rgba_pixels.data());
         glBindTexture(GL_TEXTURE_2D, 0);
+        font.texture_dirty = false;
+    } else if (font.texture_dirty) {
+        glBindTexture(GL_TEXTURE_2D, font.texture_id);
+        glTexSubImage2D(
+            GL_TEXTURE_2D, 0, 0, 0,
+            font.tex_width, font.tex_height,
+            GL_RGBA, GL_UNSIGNED_BYTE, font.rgba_pixels.data());
+        glBindTexture(GL_TEXTURE_2D, 0);
+        font.texture_dirty = false;
     }
 }
 
@@ -467,11 +557,74 @@ void FontRenderer::EnsureFallbackTextureInitialized() {
     fallback_initialized_ = true;
 }
 
+std::vector<uint32_t> FontRenderer::DecodeUtf8(std::string_view text) {
+    std::vector<uint32_t> codepoints;
+    codepoints.reserve(text.size());
+    size_t i = 0;
+    while (i < text.size()) {
+        const uint8_t b0 = static_cast<uint8_t>(text[i]);
+        if (b0 < 0x80) {
+            codepoints.push_back(b0);
+            ++i;
+        } else if ((b0 & 0xE0) == 0xC0 && i + 1 < text.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(text[i + 1]);
+            if ((b1 & 0xC0) == 0x80) {
+                const uint32_t cp =
+                    ((b0 & 0x1Fu) << 6) | (b1 & 0x3Fu);
+                codepoints.push_back(cp >= 0x80 ? cp : 0xFFFDu);
+                i += 2;
+            } else {
+                codepoints.push_back(0xFFFDu);
+                ++i;
+            }
+        } else if ((b0 & 0xF0) == 0xE0 && i + 2 < text.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(text[i + 1]);
+            const uint8_t b2 = static_cast<uint8_t>(text[i + 2]);
+            if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) {
+                const uint32_t cp =
+                    ((b0 & 0x0Fu) << 12) |
+                    ((b1 & 0x3Fu) << 6) |
+                    (b2 & 0x3Fu);
+                codepoints.push_back(cp >= 0x800 ? cp : 0xFFFDu);
+                i += 3;
+            } else {
+                codepoints.push_back(0xFFFDu);
+                ++i;
+            }
+        } else if ((b0 & 0xF8) == 0xF0 && i + 3 < text.size()) {
+            const uint8_t b1 = static_cast<uint8_t>(text[i + 1]);
+            const uint8_t b2 = static_cast<uint8_t>(text[i + 2]);
+            const uint8_t b3 = static_cast<uint8_t>(text[i + 3]);
+            if ((b1 & 0xC0) == 0x80 &&
+                (b2 & 0xC0) == 0x80 &&
+                (b3 & 0xC0) == 0x80) {
+                const uint32_t cp =
+                    ((b0 & 0x07u) << 18) |
+                    ((b1 & 0x3Fu) << 12) |
+                    ((b2 & 0x3Fu) << 6) |
+                    (b3 & 0x3Fu);
+                codepoints.push_back(
+                    (cp >= 0x10000 && cp <= 0x10FFFF) ? cp : 0xFFFDu);
+                i += 4;
+            } else {
+                codepoints.push_back(0xFFFDu);
+                ++i;
+            }
+        } else {
+            codepoints.push_back(0xFFFDu);
+            ++i;
+        }
+    }
+    return codepoints;
+}
+
 float FontRenderer::MeasureText(
     const std::string& text,
     const std::string& font_name,
     float font_size_px) {
     if (text.empty() || font_size_px <= 0.0f) return 0.0f;
+
+    const std::vector<uint32_t> codepoints = DecodeUtf8(text);
 
     std::lock_guard<std::mutex> lock(font_mutex_);
     std::string font_to_use =
@@ -483,17 +636,17 @@ float FontRenderer::MeasureText(
     if (font != nullptr && font->is_valid) {
         float scale = font_size_px / font->baked_size;
         float total_w = 0.0f;
-        for (char c : text) {
-            if (c >= 32 && c <= 126) {
-                total_w += font->cdata[c - 32].xadvance * scale;
-            } else {
-                total_w += font->cdata[' ' - 32].xadvance * scale;
+        for (uint32_t cp : codepoints) {
+            const uint32_t key = (cp < 32) ? ' ' : cp;
+            const stbtt_bakedchar* b = GetOrRasterizeGlyphLocked(*font, key);
+            if (b != nullptr) {
+                total_w += b->xadvance * scale;
             }
         }
         return total_w;
     }
 
-    return static_cast<float>(text.size()) * (font_size_px * 0.60f);
+    return static_cast<float>(codepoints.size()) * (font_size_px * 0.60f);
 }
 
 float FontRenderer::MeasureTextWidth(
@@ -535,7 +688,7 @@ void FontRenderer::ComputeBrightenedColor(
 }
 
 void FontRenderer::DrawStringQuadsTTF(
-    const BakedGlyphFont& font,
+    BakedGlyphFont& font,
     const std::string& text,
     float x,
     float y,
@@ -545,7 +698,19 @@ void FontRenderer::DrawStringQuadsTTF(
     const std::array<float, 4>& container_rect,
     bool rapid_fire_effect,
     int64_t current_time_ms) {
-    EnsureTextureUploaded(const_cast<BakedGlyphFont&>(font));
+    const std::vector<uint32_t> codepoints = DecodeUtf8(text);
+    std::vector<stbtt_bakedchar> glyphs;
+    glyphs.reserve(codepoints.size());
+    {
+        std::lock_guard<std::mutex> lock(font_mutex_);
+        for (uint32_t cp : codepoints) {
+            const uint32_t key = (cp < 32) ? ' ' : cp;
+            const stbtt_bakedchar* b = GetOrRasterizeGlyphLocked(font, key);
+            glyphs.push_back(b != nullptr ? *b : stbtt_bakedchar{});
+        }
+    }
+
+    EnsureTextureUploaded(font);
     if (font.texture_id == 0) {
         DrawStringQuadsFallback(
             text, x, y, font_size_px, color_rgba, tilt_deg, container_rect,
@@ -601,10 +766,7 @@ void FontRenderer::DrawStringQuadsTTF(
     const float ipw = 1.0f / font.tex_width;
     const float iph = 1.0f / font.tex_height;
 
-    for (char c : text) {
-        if (c < 32 || c > 126) c = ' ';
-        int char_idx = c - 32;
-        const auto& b = font.cdata[char_idx];
+    for (const auto& b : glyphs) {
 
         float glyph_w = static_cast<float>(b.x1 - b.x0) * scale;
         float glyph_h = static_cast<float>(b.y1 - b.y0) * scale;
@@ -730,11 +892,17 @@ void FontRenderer::DrawStringQuadsFallback(
         return 1.0f;
     };
 
+    const std::vector<uint32_t> codepoints = DecodeUtf8(text);
     glBegin(GL_QUADS);
     float cur_x = x;
-    for (char c : text) {
-        if (c < 32 || c > 126) c = ' ';
-        int char_idx = c - 32;
+    for (uint32_t cp : codepoints) {
+        uint32_t c = cp;
+        if (c < 32) {
+            c = ' ';
+        } else if (c > 126) {
+            c = '?';
+        }
+        int char_idx = static_cast<int>(c) - 32;
         int col = char_idx % 16;
         int row = char_idx / 16;
 
