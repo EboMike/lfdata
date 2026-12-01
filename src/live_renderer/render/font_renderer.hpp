@@ -103,6 +103,14 @@ class FontRenderer {
     void RenderText(const RenderCommand& cmd, int64_t current_time_ms = 0);
 
     /**
+     * @brief Computes effective RGBA text color with opacity applied.
+     */
+    static void ComputeEffectiveColor(
+        const std::string& hex_color,
+        float opacity,
+        float out_rgba[4]);
+
+    /**
      * @brief Computes brightened text color for rapid fire moving gradient.
      */
     static void ComputeBrightenedColor(

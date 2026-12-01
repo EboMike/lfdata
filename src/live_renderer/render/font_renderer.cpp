@@ -801,12 +801,21 @@ void FontRenderer::DrawStringQuadsFallback(
     glDisable(GL_TEXTURE_2D);
 }
 
+void FontRenderer::ComputeEffectiveColor(
+    const std::string& hex_color,
+    float opacity,
+    float out_rgba[4]) {
+    ParseHex(hex_color, out_rgba);
+    out_rgba[3] *= std::clamp(opacity, 0.0f, 1.0f);
+}
+
 void FontRenderer::RenderText(
     const RenderCommand& cmd, int64_t current_time_ms) {
     if (cmd.text.empty()) return;
 
     float text_rgba[4]{};
-    ParseHex(cmd.hex_color, text_rgba);
+    ComputeEffectiveColor(cmd.hex_color, cmd.opacity, text_rgba);
+    if (text_rgba[3] <= 0.0f) return;
 
     std::string font_to_use =
         (cmd.font.empty() || cmd.font == "default")
@@ -853,12 +862,12 @@ void FontRenderer::RenderText(
 
     // 1. Black outline if enabled
     if (cmd.black_outline) {
-        constexpr float kOutlineBlack[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        const float outline_black[4] = {0.0f, 0.0f, 0.0f, text_rgba[3]};
         constexpr float kD = 1.5f;
-        DrawTextVariant(-kD, 0.0f, kOutlineBlack, false);
-        DrawTextVariant(+kD, 0.0f, kOutlineBlack, false);
-        DrawTextVariant(0.0f, -kD, kOutlineBlack, false);
-        DrawTextVariant(0.0f, +kD, kOutlineBlack, false);
+        DrawTextVariant(-kD, 0.0f, outline_black, false);
+        DrawTextVariant(+kD, 0.0f, outline_black, false);
+        DrawTextVariant(0.0f, -kD, outline_black, false);
+        DrawTextVariant(0.0f, +kD, outline_black, false);
     }
 
     // 2. Main text (with rapid fire gradient brightening on text pixels)

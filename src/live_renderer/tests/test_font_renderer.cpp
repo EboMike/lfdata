@@ -92,6 +92,24 @@ TEST(FontRendererTest, RenderCommandWithoutContextDoesNotCrash) {
     EXPECT_NO_THROW(renderer.RenderText(cmd, 1000));
 }
 
+TEST(FontRendererTest, ComputeEffectiveColorAppliesAndClampsOpacity) {
+    float rgba[4]{};
+    FontRenderer::ComputeEffectiveColor("#ff8800", 0.5f, rgba);
+    EXPECT_FLOAT_EQ(rgba[0], 1.0f);
+    EXPECT_NEAR(rgba[1], 0x88 / 255.0f, 1e-5f);
+    EXPECT_FLOAT_EQ(rgba[2], 0.0f);
+    EXPECT_FLOAT_EQ(rgba[3], 0.5f);
+
+    FontRenderer::ComputeEffectiveColor("#ff000080", 0.5f, rgba);
+    EXPECT_NEAR(rgba[3], (0x80 / 255.0f) * 0.5f, 1e-5f);
+
+    FontRenderer::ComputeEffectiveColor("#ffffff", -0.5f, rgba);
+    EXPECT_FLOAT_EQ(rgba[3], 0.0f);
+
+    FontRenderer::ComputeEffectiveColor("#ffffff", 2.0f, rgba);
+    EXPECT_FLOAT_EQ(rgba[3], 1.0f);
+}
+
 TEST(FontRendererTest, RapidFireBrighteningGradientMovesRight) {
     const float base_color[4] = {0.2f, 0.4f, 0.6f, 1.0f};
     float c0[4]{};
