@@ -68,7 +68,7 @@ private:
     struct StreamEntry {
         std::string url;
         std::shared_ptr<IFeedReader> reader;
-        int64_t last_open_attempt_ms = 0;
+        int64_t disconnected_since_ms = -1;
     };
 
     std::shared_ptr<IFeedReader> CreateReader() const;

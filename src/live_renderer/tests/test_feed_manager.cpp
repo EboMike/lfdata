@@ -347,9 +347,11 @@ TEST(FeedStreamManagerTest, ConnectsImmediatelyMaintainsAndSharesReaders) {
     // Simulate a dropped/errored connection and verify reconnect after interval.
     created_readers[0]->Close();
     EXPECT_EQ(shared_reader->GetState(), FeedConnectionState::kDisconnected);
-    stream_mgr.MaintainConnections(0);
+    stream_mgr.MaintainConnections(1000);
     EXPECT_EQ(created_readers[0]->open_calls, 1);
-    stream_mgr.MaintainConnections(1000000000000LL);
+    stream_mgr.MaintainConnections(1500);
+    EXPECT_EQ(created_readers[0]->open_calls, 1);
+    stream_mgr.MaintainConnections(2000);
     EXPECT_EQ(created_readers[0]->open_calls, 2);
     EXPECT_EQ(shared_reader->GetState(), FeedConnectionState::kConnected);
 

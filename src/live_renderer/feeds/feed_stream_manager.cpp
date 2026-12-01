@@ -50,7 +50,6 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
         }
     }
 
-    const int64_t now_ms = CurrentSteadyMs();
     for (const auto& feed : feeds) {
         if (feed.name.empty() || feed.url.empty()) {
             continue;
@@ -60,7 +59,6 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
             StreamEntry entry;
             entry.url = feed.url;
             entry.reader = CreateReader();
-            entry.last_open_attempt_ms = now_ms;
             if (entry.reader) {
                 entry.reader->Open(entry.url);
             }
@@ -79,11 +77,16 @@ void FeedStreamManager::MaintainConnections(int64_t now_ms) {
         const FeedConnectionState state = entry.reader->GetState();
         if (state == FeedConnectionState::kDisconnected ||
             state == FeedConnectionState::kError) {
-            if (current_ms - entry.last_open_attempt_ms >=
+            if (entry.disconnected_since_ms < 0) {
+                entry.disconnected_since_ms = current_ms;
+            }
+            if (current_ms - entry.disconnected_since_ms >=
                 reconnect_interval_ms_) {
-                entry.last_open_attempt_ms = current_ms;
+                entry.disconnected_since_ms = -1;
                 entry.reader->Open(entry.url);
             }
+        } else {
+            entry.disconnected_since_ms = -1;
         }
     }
 }
