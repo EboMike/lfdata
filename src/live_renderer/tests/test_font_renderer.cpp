@@ -175,5 +175,30 @@ TEST(FontRendererTest, RapidFireBrighteningGradientMovesRight) {
     EXPECT_NEAR(c_wave_t200[2], c1[2], 0.01f);
 }
 
+TEST(FontRendererTest, ScaledEightWayOutlineOffsets) {
+    // Small font clamps radius to 1.0px
+    EXPECT_FLOAT_EQ(FontRenderer::ComputeOutlineRadius(12.0f), 1.0f);
+    // Medium font scales linearly (30 * 0.06 = 1.8px)
+    EXPECT_FLOAT_EQ(FontRenderer::ComputeOutlineRadius(30.0f), 1.8f);
+    // Large font clamps radius to 3.0px
+    EXPECT_FLOAT_EQ(FontRenderer::ComputeOutlineRadius(80.0f), 3.0f);
+
+    const auto offsets = FontRenderer::ComputeOutlineOffsets(30.0f);
+    EXPECT_EQ(offsets.size(), 8u);
+    EXPECT_FLOAT_EQ(offsets[0][0], -1.8f);
+    EXPECT_FLOAT_EQ(offsets[0][1], 0.0f);
+    EXPECT_NEAR(offsets[4][0], -1.8f * 0.70710678f, 0.001f);
+    EXPECT_NEAR(offsets[4][1], -1.8f * 0.70710678f, 0.001f);
+}
+
+TEST(FontRendererTest, RenderModeGetAndSet) {
+    FontRenderer renderer;
+    EXPECT_EQ(renderer.GetRenderMode(), TextRenderMode::Bitmap);
+    renderer.SetRenderMode(TextRenderMode::Sdf);
+    EXPECT_EQ(renderer.GetRenderMode(), TextRenderMode::Sdf);
+    renderer.SetRenderMode(TextRenderMode::Bitmap);
+    EXPECT_EQ(renderer.GetRenderMode(), TextRenderMode::Bitmap);
+}
+
 }  // namespace live_renderer
 

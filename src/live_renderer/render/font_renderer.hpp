@@ -19,6 +19,14 @@
 namespace live_renderer {
 
 /**
+ * @brief Text rasterization and shading mode for FontRenderer.
+ */
+enum class TextRenderMode {
+    Bitmap,  // Coverage atlas with mipmaps and multi-tap outline
+    Sdf      // Signed Distance Field atlas (prepared for shader rendering)
+};
+
+/**
  * @brief Baked TrueType font atlas and glyph metrics.
  */
 struct BakedGlyphFont {
@@ -29,10 +37,13 @@ struct BakedGlyphFont {
     float ascent = 0.0f;
     float descent = 0.0f;
     float line_gap = 0.0f;
-    int pack_x = 1;
-    int pack_y = 1;
+    int pack_x = 4;
+    int pack_y = 4;
     int pack_row_h = 0;
     bool texture_dirty = false;
+    TextRenderMode render_mode = TextRenderMode::Bitmap;
+    int sdf_padding = 0;
+    float sdf_pixel_dist_scale = 0.0f;
     std::vector<uint8_t> font_data;
     stbtt_fontinfo info{};
     float info_scale = 0.0f;
@@ -132,6 +143,27 @@ class FontRenderer {
         int64_t current_time_ms,
         float out_color[4]);
 
+    /**
+     * @brief Sets the text rendering mode (Bitmap or Sdf).
+     */
+    void SetRenderMode(TextRenderMode mode) { render_mode_ = mode; }
+
+    /**
+     * @brief Returns the active text rendering mode.
+     */
+    TextRenderMode GetRenderMode() const { return render_mode_; }
+
+    /**
+     * @brief Computes scaled outline radius in pixels for the given font size.
+     */
+    static float ComputeOutlineRadius(float font_size_px);
+
+    /**
+     * @brief Returns 8 radial (dx, dy) offsets for smooth bitmap outlines.
+     */
+    static std::array<std::array<float, 2>, 8> ComputeOutlineOffsets(
+        float font_size_px);
+
  private:
     static BakedGlyphFont* GetOrLoadFontLocked(const std::string& font_name);
     static const stbtt_bakedchar* GetOrRasterizeGlyphLocked(
@@ -171,6 +203,7 @@ class FontRenderer {
     static int instance_count_;
     unsigned int fallback_texture_id_ = 0;
     bool fallback_initialized_ = false;
+    TextRenderMode render_mode_ = TextRenderMode::Bitmap;
 };
 
 }  // namespace live_renderer

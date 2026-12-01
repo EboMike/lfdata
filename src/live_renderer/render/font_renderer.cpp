@@ -16,6 +16,7 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "live_renderer/render/font_renderer.hpp"
 
+#include <SDL.h>
 #include <SDL_opengl.h>
 #include <algorithm>
 #include <cmath>
@@ -26,6 +27,24 @@
 namespace live_renderer {
 
 namespace {
+
+constexpr int kGlyphAtlasPadding = 4;
+constexpr float kInvSqrt2 = 0.70710678f;
+
+using GlGenerateMipmapFn = void (APIENTRY*)(GLenum target);
+
+GlGenerateMipmapFn ResolveGlGenerateMipmap() {
+    static GlGenerateMipmapFn fn = nullptr;
+    static bool resolved = false;
+    if (!resolved) {
+        resolved = true;
+        if (SDL_GL_GetCurrentContext() != nullptr) {
+            fn = reinterpret_cast<GlGenerateMipmapFn>(
+                SDL_GL_GetProcAddress("glGenerateMipmap"));
+        }
+    }
+    return fn;
+}
 
 // Standard 8x8 monochrome bitmap font glyphs for ASCII 32 (' ') to 126 ('~')
 const uint8_t kFont8x8[95][8] = {
@@ -450,12 +469,12 @@ const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
     const int gw = ix1 - ix0;
     const int gh = iy1 - iy0;
     if (gw > 0 && gh > 0 && !font.rgba_pixels.empty()) {
-        if (font.pack_x + gw + 1 > font.tex_width) {
-            font.pack_x = 1;
-            font.pack_y += font.pack_row_h + 1;
+        if (font.pack_x + gw + kGlyphAtlasPadding > font.tex_width) {
+            font.pack_x = kGlyphAtlasPadding;
+            font.pack_y += font.pack_row_h + kGlyphAtlasPadding;
             font.pack_row_h = 0;
         }
-        if (font.pack_y + gh + 1 <= font.tex_height) {
+        if (font.pack_y + gh + kGlyphAtlasPadding <= font.tex_height) {
             std::vector<uint8_t> mono(static_cast<size_t>(gw) * gh, 0);
             stbtt_MakeCodepointBitmap(
                 active_info, mono.data(), gw, gh, gw,
@@ -477,7 +496,7 @@ const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
             b.y0 = static_cast<unsigned short>(font.pack_y);
             b.x1 = static_cast<unsigned short>(font.pack_x + gw);
             b.y1 = static_cast<unsigned short>(font.pack_y + gh);
-            font.pack_x += gw + 1;
+            font.pack_x += gw + kGlyphAtlasPadding;
             font.pack_row_h = std::max(font.pack_row_h, gh);
             font.texture_dirty = true;
         }
@@ -489,10 +508,14 @@ const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
 
 void FontRenderer::EnsureTextureUploaded(BakedGlyphFont& font) {
     if (font.rgba_pixels.empty()) return;
+    const GlGenerateMipmapFn gen_mipmap = ResolveGlGenerateMipmap();
     if (font.texture_id == 0) {
         glGenTextures(1, &font.texture_id);
         glBindTexture(GL_TEXTURE_2D, font.texture_id);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(
+            GL_TEXTURE_2D,
+            GL_TEXTURE_MIN_FILTER,
+            gen_mipmap ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -501,6 +524,9 @@ void FontRenderer::EnsureTextureUploaded(BakedGlyphFont& font) {
             GL_TEXTURE_2D, 0, GL_RGBA,
             font.tex_width, font.tex_height, 0,
             GL_RGBA, GL_UNSIGNED_BYTE, font.rgba_pixels.data());
+        if (gen_mipmap) {
+            gen_mipmap(GL_TEXTURE_2D);
+        }
         glBindTexture(GL_TEXTURE_2D, 0);
         font.texture_dirty = false;
     } else if (font.texture_dirty) {
@@ -509,6 +535,9 @@ void FontRenderer::EnsureTextureUploaded(BakedGlyphFont& font) {
             GL_TEXTURE_2D, 0, 0, 0,
             font.tex_width, font.tex_height,
             GL_RGBA, GL_UNSIGNED_BYTE, font.rgba_pixels.data());
+        if (gen_mipmap) {
+            gen_mipmap(GL_TEXTURE_2D);
+        }
         glBindTexture(GL_TEXTURE_2D, 0);
         font.texture_dirty = false;
     }
@@ -977,6 +1006,26 @@ void FontRenderer::ComputeEffectiveColor(
     out_rgba[3] *= std::clamp(opacity, 0.0f, 1.0f);
 }
 
+float FontRenderer::ComputeOutlineRadius(float font_size_px) {
+    return std::clamp(font_size_px * 0.06f, 1.0f, 3.0f);
+}
+
+std::array<std::array<float, 2>, 8> FontRenderer::ComputeOutlineOffsets(
+    float font_size_px) {
+    const float d = ComputeOutlineRadius(font_size_px);
+    const float diag = d * kInvSqrt2;
+    return {{
+        {-d, 0.0f},
+        {d, 0.0f},
+        {0.0f, -d},
+        {0.0f, d},
+        {-diag, -diag},
+        {diag, -diag},
+        {-diag, diag},
+        {diag, diag},
+    }};
+}
+
 void FontRenderer::RenderText(
     const RenderCommand& cmd, int64_t current_time_ms) {
     if (cmd.text.empty()) return;
@@ -1028,14 +1077,13 @@ void FontRenderer::RenderText(
         }
     };
 
-    // 1. Black outline if enabled
+    // 1. Black outline if enabled (8-way radial offsets scaled to font size)
     if (cmd.black_outline) {
         const float outline_black[4] = {0.0f, 0.0f, 0.0f, text_rgba[3]};
-        constexpr float kD = 1.5f;
-        DrawTextVariant(-kD, 0.0f, outline_black, false);
-        DrawTextVariant(+kD, 0.0f, outline_black, false);
-        DrawTextVariant(0.0f, -kD, outline_black, false);
-        DrawTextVariant(0.0f, +kD, outline_black, false);
+        const auto offsets = ComputeOutlineOffsets(cmd.font_size_px);
+        for (const auto& offset : offsets) {
+            DrawTextVariant(offset[0], offset[1], outline_black, false);
+        }
     }
 
     // 2. Main text (with rapid fire gradient brightening on text pixels)
