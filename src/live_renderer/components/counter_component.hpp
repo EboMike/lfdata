@@ -29,6 +29,15 @@ enum class CounterRenderMode {
 };
 
 /**
+ * @brief Label placement and format for Circle-mode counters.
+ */
+enum class CounterLabelMode {
+    Center,
+    RightFull,
+    RightShort
+};
+
+/**
  * @brief Resolved counter metadata for a specific player and element type.
  */
 struct CounterSpec {
@@ -62,6 +71,11 @@ class CounterComponent {
      * @brief Parses ElementConfig::render_mode into CounterRenderMode.
      */
     static CounterRenderMode ParseRenderMode(std::string_view mode);
+
+    /**
+     * @brief Parses ElementConfig::label into CounterLabelMode.
+     */
+    static CounterLabelMode ParseLabelMode(std::string_view label);
 
     /**
      * @brief Returns true if element uses Circle render mode.

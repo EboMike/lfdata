@@ -382,9 +382,16 @@ In `number` mode, bounded numeric elements render as plain numbers. In `circle`
 mode, they render like `lfdata` counters: an arc starting in the bottom-left
 quadrant (invisible at 0, complete circle at max) with role-based maximums and
 interval gaps (1 for missiles/hitpoints; 20 Commander, 15 Scout/Ammo, 10 Medic,
-none Heavy for special points), a centered icon, and `current/max` text to the
-right using the `lfdata` color schema (red < 20%, yellow < 50%, green >= 50%;
-always green for special points).
+none Heavy for special points), using the `lfdata` color schema (red < 20%,
+yellow < 50%, green >= 50%; always green for special points). The `label`
+property controls how the number is rendered in `circle` mode:
+
+- `center`: Renders only the current value centered inside the circle instead of
+  the icon, automatically sized to fit inside the circle without touching it.
+- `right_full` (default): Renders the centered icon inside the circle and
+  `current/max` text to the right of the circle.
+- `right_short`: Renders the centered icon inside the circle and only the
+  current value to the right of the circle.
 
 ### Player profile picture
 

@@ -524,12 +524,19 @@ TEST(ConfigSerializerTest, RoundTripElementRenderMode) {
     ElementConfig lives_el;
     lives_el.type = "player_lives";
     lives_el.render_mode = "circle";
+    lives_el.label = "center";
     tmpl.elements.push_back(lives_el);
 
     ElementConfig ammo_el;
     ammo_el.type = "player_ammo";
     ammo_el.render_mode = "number";
     tmpl.elements.push_back(ammo_el);
+
+    ElementConfig sp_el;
+    sp_el.type = "player_special_points";
+    sp_el.render_mode = "circle";
+    sp_el.label = "right_short";
+    tmpl.elements.push_back(sp_el);
 
     ui.templates.push_back(tmpl);
 
@@ -539,9 +546,13 @@ TEST(ConfigSerializerTest, RoundTripElementRenderMode) {
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
     ASSERT_EQ(loaded.templates.size(), 1u);
-    ASSERT_EQ(loaded.templates[0].elements.size(), 2u);
+    ASSERT_EQ(loaded.templates[0].elements.size(), 3u);
     EXPECT_EQ(loaded.templates[0].elements[0].render_mode, "circle");
+    EXPECT_EQ(loaded.templates[0].elements[0].label, "center");
     EXPECT_EQ(loaded.templates[0].elements[1].render_mode, "number");
+    EXPECT_EQ(loaded.templates[0].elements[1].label, "right_full");
+    EXPECT_EQ(loaded.templates[0].elements[2].render_mode, "circle");
+    EXPECT_EQ(loaded.templates[0].elements[2].label, "right_short");
 
     std::filesystem::remove(ui_path);
 }

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
+#include <cmath>
 #include "live_renderer/components/counter_component.hpp"
+#include "live_renderer/render/font_renderer.hpp"
 
 using namespace live_renderer;
 
@@ -232,4 +234,90 @@ TEST(CounterComponentTest, GeneratesArcIconAndTextCommands) {
     CounterComponent::GenerateCommands(
         missiles_el, scout, {0.0f, 0.0f, 100.0f, 40.0f}, 800.0f, empty_batch);
     EXPECT_TRUE(empty_batch.commands.empty());
+}
+
+TEST(CounterComponentTest, ParsesLabelModeCaseInsensitively) {
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("center"),
+        CounterLabelMode::Center);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("CENTER"),
+        CounterLabelMode::Center);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("right_short"),
+        CounterLabelMode::RightShort);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("Right_Short"),
+        CounterLabelMode::RightShort);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("right_full"),
+        CounterLabelMode::RightFull);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode(""),
+        CounterLabelMode::RightFull);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("unknown"),
+        CounterLabelMode::RightFull);
+}
+
+TEST(CounterComponentTest, GeneratesRightShortAndCenterLabelModes) {
+    PlayerSnapshot p;
+    p.role = "Commander";
+    p.lives = 18;
+    p.special_points = 45;
+
+    // right_short: icon + current value only to the right of circle
+    ElementConfig short_el;
+    short_el.type = "player_lives";
+    short_el.render_mode = "circle";
+    short_el.label = "right_short";
+    short_el.font_size = 18.0f;
+
+    RenderBatch short_batch;
+    CounterComponent::GenerateCommands(
+        short_el, p, {10.0f, 20.0f, 160.0f, 40.0f}, 800.0f, short_batch);
+    ASSERT_EQ(short_batch.commands.size(), 3u);
+    EXPECT_EQ(short_batch.commands[0].type, RenderCommand::Type::Arc);
+    EXPECT_EQ(short_batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(short_batch.commands[2].type, RenderCommand::Type::Text);
+    EXPECT_EQ(short_batch.commands[2].text, "18");
+    EXPECT_EQ(short_batch.commands[2].alignment, "left");
+    EXPECT_GT(short_batch.commands[2].pixel_rect[0], 50.0f);
+
+    // center: no icon, current value only centered inside circle, fits inside
+    ElementConfig center_el;
+    center_el.type = "player_special_points";
+    center_el.render_mode = "circle";
+    center_el.label = "center";
+    center_el.alignment = "center";
+
+    RenderBatch center_batch;
+    CounterComponent::GenerateCommands(
+        center_el, p, {0.0f, 0.0f, 160.0f, 80.0f}, 800.0f, center_batch);
+    // 3 arc segments + 1 text (no TexturedQuad icon)
+    ASSERT_EQ(center_batch.commands.size(), 4u);
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_EQ(center_batch.commands[i].type, RenderCommand::Type::Arc);
+    }
+    const RenderCommand& text_cmd = center_batch.commands[3];
+    EXPECT_EQ(text_cmd.type, RenderCommand::Type::Text);
+    EXPECT_EQ(text_cmd.text, "45");
+    EXPECT_EQ(text_cmd.alignment, "center");
+    EXPECT_EQ(text_cmd.vertical_alignment, "middle");
+    // Circle centered horizontally in [0, 160] with diameter 80 -> x = 40
+    EXPECT_FLOAT_EQ(text_cmd.pixel_rect[0], 40.0f);
+    EXPECT_FLOAT_EQ(text_cmd.pixel_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(text_cmd.pixel_rect[2], 80.0f);
+    EXPECT_FLOAT_EQ(text_cmd.pixel_rect[3], 80.0f);
+
+    // Verify font size fits strictly inside the inner circle radius
+    const float diameter = 80.0f;
+    const float thickness = diameter * 0.1f;
+    const float inner_r = diameter * 0.5f - thickness;
+    const float text_w = FontRenderer::MeasureText(
+        text_cmd.text, text_cmd.font, text_cmd.font_size_px);
+    const float half_diag = 0.5f * std::sqrt(
+        text_w * text_w + text_cmd.font_size_px * text_cmd.font_size_px);
+    EXPECT_GT(text_cmd.font_size_px, 0.0f);
+    EXPECT_LT(half_diag + 1.5f, inner_r);
 }

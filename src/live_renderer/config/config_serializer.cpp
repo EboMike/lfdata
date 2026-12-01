@@ -246,6 +246,7 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     }
     if (node["timer_mode"]) el.timer_mode = node["timer_mode"].as<std::string>();
     if (node["render_mode"]) el.render_mode = node["render_mode"].as<std::string>();
+    if (node["label"]) el.label = node["label"].as<std::string>();
     if (node["image_file"]) el.image_file = node["image_file"].as<std::string>();
     if (node["movie_file"]) el.movie_file = node["movie_file"].as<std::string>();
     if (node["feed_name"]) el.feed_name = node["feed_name"].as<std::string>();
@@ -511,6 +512,9 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (!el.render_mode.empty() && el.render_mode != "number") {
         out << YAML::Key << "render_mode" << YAML::Value << el.render_mode;
+    }
+    if (!el.label.empty() && el.label != "right_full") {
+        out << YAML::Key << "label" << YAML::Value << el.label;
     }
     EmitShakeConfigNode(out, "shake_on_down", el.shake_on_down);
     if (el.dim_while_down > 0.0f) {

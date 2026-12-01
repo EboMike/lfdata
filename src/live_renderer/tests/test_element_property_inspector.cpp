@@ -240,18 +240,23 @@ TEST_F(
         "player_special_points"
     };
 
+    const char* labels[] = {"center", "right_full", "right_short"};
     for (const char* t : bounded_types) {
-        ElementConfig el;
-        el.type = t;
-        el.render_mode = "circle";
+        for (const char* lbl : labels) {
+            ElementConfig el;
+            el.type = t;
+            el.render_mode = "circle";
+            el.label = lbl;
 
-        ImGui::NewFrame();
-        if (ImGui::Begin("InspectorHost")) {
-            inspector.Render(el, ui_config);
+            ImGui::NewFrame();
+            if (ImGui::Begin("InspectorHost")) {
+                inspector.Render(el, ui_config);
+            }
+            ImGui::End();
+            ImGui::Render();
+
+            EXPECT_EQ(el.render_mode, "circle");
+            EXPECT_EQ(el.label, lbl);
         }
-        ImGui::End();
-        ImGui::Render();
-
-        EXPECT_EQ(el.render_mode, "circle");
     }
 }

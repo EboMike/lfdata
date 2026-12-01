@@ -326,6 +326,29 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
                 IM_ARRAYSIZE(kRenderModeLabels))) {
             element.render_mode = kRenderModeValues[mode_idx];
         }
+
+        if (CounterComponent::IsCircleMode(element)) {
+            static constexpr const char* const kLabelValues[] = {
+                "center",
+                "right_full",
+                "right_short"
+            };
+            const CounterLabelMode label_mode =
+                CounterComponent::ParseLabelMode(element.label);
+            int label_idx = 1;
+            if (label_mode == CounterLabelMode::Center) {
+                label_idx = 0;
+            } else if (label_mode == CounterLabelMode::RightShort) {
+                label_idx = 2;
+            }
+            if (ImGui::Combo(
+                    "Label",
+                    &label_idx,
+                    kLabelValues,
+                    IM_ARRAYSIZE(kLabelValues))) {
+                element.label = kLabelValues[label_idx];
+            }
+        }
     }
 }
 

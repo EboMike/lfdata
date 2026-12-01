@@ -114,8 +114,10 @@ the window.
   margin and padding), **Counter Display** (`Render Mode` dropdown with
   `Number` or `Circle` for bounded numeric elements: `player_lives`,
   `player_ammo`, `player_missiles`, `player_hitpoints`,
-  `player_special_points`, where `Circle` renders an `lfdata`-style circular
-  arc with interval gaps, centered icon, and `current/max` readout),
+  `player_special_points`; when `Circle` is selected, a `Label` dropdown chooses
+  `center` [current value centered inside the circle instead of the icon],
+  `right_full` [`current/max` to the right of the circle], or `right_short`
+  [current value only to the right of the circle]),
   typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference

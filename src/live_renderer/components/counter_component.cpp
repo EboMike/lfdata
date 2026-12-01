@@ -6,6 +6,7 @@
 #include "live_renderer/components/counter_component.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include "live_renderer/render/font_renderer.hpp"
 #include "live_renderer/render/rich_text_layout.hpp"
@@ -21,6 +22,8 @@ constexpr float kMinSegmentDeg = 0.1f;
 constexpr float kIconScale = 0.55f;
 constexpr float kSpacingScale = 0.2f;
 constexpr float kThicknessScale = 0.1f;
+constexpr float kCenterInnerRadiusRatio = 0.85f;
+constexpr float kCenterOutlineMarginPx = 1.5f;
 constexpr int kMaxSpecialPoints = 99;
 
 struct RoleDefaults {
@@ -110,6 +113,17 @@ CounterRenderMode CounterComponent::ParseRenderMode(std::string_view mode) {
         return CounterRenderMode::Circle;
     }
     return CounterRenderMode::Number;
+}
+
+CounterLabelMode CounterComponent::ParseLabelMode(std::string_view label) {
+    const std::string lower = ToLowerString(label);
+    if (lower == "center") {
+        return CounterLabelMode::Center;
+    }
+    if (lower == "right_short") {
+        return CounterLabelMode::RightShort;
+    }
+    return CounterLabelMode::RightFull;
 }
 
 bool CounterComponent::IsCircleMode(const ElementConfig& element) {
@@ -257,15 +271,35 @@ void CounterComponent::GenerateCommands(
         pct, spec.always_green, opacity);
 
     const float thickness = std::max(2.0f, diameter * kThicknessScale);
+    const CounterLabelMode label_mode = ParseLabelMode(element.label);
+    const bool is_center = (label_mode == CounterLabelMode::Center);
+
+    std::string text_str;
+    if (label_mode == CounterLabelMode::RightFull) {
+        text_str = std::to_string(spec.current) + "/" + std::to_string(spec.max);
+    } else {
+        text_str = std::to_string(spec.current);
+    }
+
+    float font_size_px = 0.0f;
+    if (is_center) {
+        const float inner_r = std::max(0.0f, diameter * 0.5f - thickness);
+        const float safe_r = std::max(
+            1.0f, inner_r * kCenterInnerRadiusRatio - kCenterOutlineMarginPx);
+        const float unit_w =
+            FontRenderer::MeasureText(text_str, element.font, 100.0f) / 100.0f;
+        const float diag_factor = std::sqrt(unit_w * unit_w + 1.0f);
+        font_size_px = std::max(1.0f, (2.0f * safe_r) / diag_factor);
+    } else {
+        font_size_px = RichTextLayout::ComputePixelFontSize(
+            element.font_size > 0.0f ? element.font_size : 18.0f,
+            window_height);
+    }
+
     const float spacing = diameter * kSpacingScale;
-    const float font_size_px = RichTextLayout::ComputePixelFontSize(
-        element.font_size > 0.0f ? element.font_size : 18.0f,
-        window_height);
-    const std::string text_str =
-        std::to_string(spec.current) + "/" + std::to_string(spec.max);
     const float text_w = FontRenderer::MeasureText(
         text_str, element.font, font_size_px);
-    const float total_w = diameter + spacing + text_w;
+    const float total_w = is_center ? diameter : (diameter + spacing + text_w);
 
     float start_x = pixel_rect[0];
     if (element.alignment == "center") {
@@ -296,7 +330,7 @@ void CounterComponent::GenerateCommands(
         batch.commands.push_back(arc_cmd);
     }
 
-    if (!spec.icon_asset.empty()) {
+    if (!is_center && !spec.icon_asset.empty()) {
         const float icon_size = diameter * kIconScale;
         RenderCommand icon_cmd;
         icon_cmd.type = RenderCommand::Type::TexturedQuad;
@@ -314,17 +348,22 @@ void CounterComponent::GenerateCommands(
 
     RenderCommand text_cmd;
     text_cmd.type = RenderCommand::Type::Text;
-    text_cmd.pixel_rect = {
-        start_x + diameter + spacing,
-        circle_y,
-        text_w,
-        diameter
-    };
+    if (is_center) {
+        text_cmd.pixel_rect = circle_rect;
+        text_cmd.alignment = "center";
+    } else {
+        text_cmd.pixel_rect = {
+            start_x + diameter + spacing,
+            circle_y,
+            text_w,
+            diameter
+        };
+        text_cmd.alignment = "left";
+    }
     text_cmd.text = text_str;
     text_cmd.font = element.font;
     text_cmd.hex_color = color_hex;
     text_cmd.font_size_px = font_size_px;
-    text_cmd.alignment = "left";
     text_cmd.vertical_alignment = "middle";
     text_cmd.black_outline = true;
     text_cmd.opacity = opacity;
