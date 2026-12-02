@@ -67,6 +67,7 @@ std::mutex& PipeSpawnMutex() {
 
 bool LaunchPipeProcess(
     const std::string& cmd,
+    bool merge_stderr,
     HANDLE& out_read_pipe,
     PROCESS_INFORMATION& out_pi) {
     out_read_pipe = nullptr;
@@ -87,12 +88,26 @@ bool LaunchPipeProcess(
     }
     SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
 
+    HANDLE nul_stderr = INVALID_HANDLE_VALUE;
+    if (!merge_stderr) {
+        nul_stderr = CreateFileA(
+            "NUL",
+            GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &sa,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            nullptr);
+    }
+
     STARTUPINFOA si{};
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
     si.wShowWindow = SW_HIDE;
     si.hStdOutput = write_pipe;
-    si.hStdError = write_pipe;
+    si.hStdError = merge_stderr
+        ? write_pipe
+        : (nul_stderr != INVALID_HANDLE_VALUE ? nul_stderr : nullptr);
 
     std::vector<char> cmd_buf(cmd.begin(), cmd.end());
     cmd_buf.push_back('\0');
@@ -109,6 +124,9 @@ bool LaunchPipeProcess(
         &si,
         &out_pi);
     CloseHandle(write_pipe);
+    if (nul_stderr != INVALID_HANDLE_VALUE) {
+        CloseHandle(nul_stderr);
+    }
 
     if (!created) {
         CloseHandle(read_pipe);
@@ -141,7 +159,7 @@ bool ProbeRtspDimensions(
 
     HANDLE read_pipe = nullptr;
     PROCESS_INFORMATION pi{};
-    if (!LaunchPipeProcess(cmd, read_pipe, pi)) {
+    if (!LaunchPipeProcess(cmd, true, read_pipe, pi)) {
         out_error = "Failed to launch ffprobe. Ensure FFmpeg is installed on PATH.";
         return false;
     }
@@ -517,7 +535,7 @@ void RtspFeedReader::WorkerLoop(std::string url) {
 
     HANDLE read_pipe = nullptr;
     PROCESS_INFORMATION pi{};
-    if (!LaunchPipeProcess(cmd.str(), read_pipe, pi)) {
+    if (!LaunchPipeProcess(cmd.str(), false, read_pipe, pi)) {
         std::lock_guard<std::mutex> lock(mutex_);
         state_ = FeedConnectionState::kError;
         error_message_ = "Failed to launch ffmpeg. Ensure FFmpeg is installed on PATH.";
