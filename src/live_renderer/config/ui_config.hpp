@@ -79,6 +79,8 @@ struct ElementConfig {
     std::string font = "default";                 // Font family or asset path
     std::string color = "#ffffff";                // Hex color string (#RRGGBB or #RRGGBBAA)
     float font_size = 20.0f;                      // Relative font size (20 = 1/40th of 800px)
+    std::optional<float> text_border_alpha;       // Optional override (0.0 to 1.0)
+    std::optional<float> text_border_size;        // Optional override (<0 auto, 0 none, >0 px)
     std::string alignment = "left";               // "left", "center", "right"
     std::string vertical_alignment = "middle";    // "top", "middle", "bottom"
     std::string timer_mode = "remaining";         // For game_timer: "remaining" or "elapsed"
@@ -234,6 +236,8 @@ struct WindowConfig {
  */
 struct UIConfig {
     std::string default_font = "default";         // Global default font
+    float text_border_alpha = 1.0f;               // Global default text border alpha (0.0 to 1.0)
+    float text_border_size = -1.0f;               // Global default text border size (<0 = auto, 0 = none, >0 = px)
     std::vector<TemplateConfig> templates;
     std::vector<WindowConfig> windows;
 };

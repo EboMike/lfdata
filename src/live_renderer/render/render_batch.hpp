@@ -32,6 +32,8 @@ struct RenderCommand {
     std::string alignment = "left"; // "left", "center", "right"
     std::string vertical_alignment = "middle"; // "top", "middle", "bottom"
     bool black_outline = true;
+    float outline_alpha = 1.0f;
+    float outline_size_px = -1.0f;  // < 0.0f = auto (scaled by font_size_px), 0.0f = none
     bool rapid_fire_effect = false;
 
     // Perspective tilt / container clipping

@@ -164,6 +164,12 @@ class FontRenderer {
     static std::array<std::array<float, 2>, 8> ComputeOutlineOffsets(
         float font_size_px);
 
+    /**
+     * @brief Returns 8 radial (dx, dy) offsets for an explicit radius in px.
+     */
+    static std::array<std::array<float, 2>, 8> ComputeOutlineOffsetsForRadius(
+        float radius_px);
+
  private:
     static BakedGlyphFont* GetOrLoadFontLocked(const std::string& font_name);
     static const stbtt_bakedchar* GetOrRasterizeGlyphLocked(

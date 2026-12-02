@@ -439,6 +439,34 @@ void UIEditorWindow::RenderGlobalProperties() {
         }
         ImGui::SameLine();
         ImGui::TextUnformatted("Default Font");
+
+        ImGui::SliderFloat(
+            "Text Border Alpha##global_text_border_alpha",
+            &ui_config_.text_border_alpha,
+            0.0f,
+            1.0f,
+            "%.2f");
+
+        bool border_size_auto = (ui_config_.text_border_size < 0.0f);
+        if (ImGui::Checkbox(
+                "Auto Text Border Size##global_text_border_auto",
+                &border_size_auto)) {
+            ui_config_.text_border_size = border_size_auto ? -1.0f : 1.5f;
+        }
+        if (!border_size_auto) {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(120.0f);
+            ImGui::DragFloat(
+                "##global_text_border_size",
+                &ui_config_.text_border_size,
+                0.1f,
+                0.0f,
+                10.0f,
+                "%.1f px");
+            if (ui_config_.text_border_size < 0.0f) {
+                ui_config_.text_border_size = 0.0f;
+            }
+        }
     }
 }
 

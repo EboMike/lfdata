@@ -116,7 +116,7 @@ private:
         BorderConfig& border,
         const char* id_suffix);
     void RenderCounterControls(ElementConfig& element);
-    void RenderTextControls(ElementConfig& element);
+    void RenderTextControls(ElementConfig& element, const UIConfig& ui_config);
     void RenderImageControls(ElementConfig& element);
     void RenderMovieControls(ElementConfig& element);
     void RenderFeedControls(

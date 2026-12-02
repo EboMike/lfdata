@@ -96,7 +96,8 @@ the window.
 ### Global Properties, Templates, and Window Properties
 
 * **Global Properties**: Sets the **Default Font** (with a **Select...** font
-  picker where supported).
+  picker where supported), **Text Border Alpha** (0.0–1.0, default `1.0`), and
+  **Text Border Size** (`Auto` or explicit pixel radius, `0` to disable).
 * **Templates**: Lists all templates; click a template to edit its layout,
   **Template Extents (Width, Height)**, **Template Padding & Margin**,
   **Border**, **Background**, and (for `player_profile`) template-wide **Dim
@@ -119,7 +120,8 @@ the window.
   `right_full` [`current/max` to the right of the circle], or `right_short`
   [current value only to the right of the circle]),
   typography/timer settings (including `Alignment`, `Vertical Alignment`
-  [`top`, `middle`, `bottom`], and an information icon button next to
+  [`top`, `middle`, `bottom`], **Override Text Border Alpha** / **Override Text
+  Border Size**, and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert
   directly into the text field), image/movie assets (`Fit`,
@@ -131,14 +133,14 @@ the window.
 
 ## Feed Manager
 
-Click **Feeds** in the Control window to manage live RTSP camera feeds shown in
-a responsive grid:
+Click **Feeds** in the Control window to manage live RTSP/RTMP camera feeds or
+looping video files shown in a responsive grid:
 
 * Click **Add new feed** to open **Feed Settings** and enter a **Name** and
-  either an **RTSP URL** or pick a local **Video File** using **Browse...**
-  (video files play on repeat as a feed). The dialog validates and previews the
-  stream live.
-* Click any feed cell in the grid to edit its **Name**, **RTSP URL**, or
+  either an **RTSP/RTMP URL** or pick a local **Video File** using
+  **Browse...** (video files play on repeat as a feed). The dialog validates and
+  previews the stream live.
+* Click any feed cell in the grid to edit its **Name**, **RTSP/RTMP URL**, or
   **Video File**, or click **Remove** to delete it.
 * Use the container dropdown under a feed's name to assign that feed to one of
   the feed containers configured in the UI layout (or `(None)` to unassign it).

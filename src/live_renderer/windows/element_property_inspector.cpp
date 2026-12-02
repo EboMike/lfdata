@@ -96,7 +96,7 @@ void ElementPropertyInspector::Render(
     ImGui::Spacing();
     RenderCounterControls(element);
     ImGui::Spacing();
-    RenderTextControls(element);
+    RenderTextControls(element, ui_config);
     ImGui::Spacing();
     RenderImageControls(element);
     ImGui::Spacing();
@@ -352,7 +352,8 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
     }
 }
 
-void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
+void ElementPropertyInspector::RenderTextControls(
+    ElementConfig& element, const UIConfig& ui_config) {
     const bool is_textual = (
         element.type == "user_text" ||
         element.type == "game_timer" ||
@@ -475,6 +476,70 @@ void ElementPropertyInspector::RenderTextControls(ElementConfig& element) {
         SliderFloatWithInput::Render(
             "Vertical Spacing", &element.vertical_spacing,
             -50.0f, 50.0f, "px");
+
+        bool override_alpha = element.text_border_alpha.has_value();
+        if (ImGui::Checkbox(
+                "Override Text Border Alpha##tb_alpha_ovr",
+                &override_alpha)) {
+            if (override_alpha) {
+                element.text_border_alpha = ui_config.text_border_alpha;
+            } else {
+                element.text_border_alpha.reset();
+            }
+        }
+        float alpha_val = element.text_border_alpha.value_or(
+            ui_config.text_border_alpha);
+        if (!override_alpha) {
+            ImGui::BeginDisabled();
+        }
+        if (ImGui::SliderFloat(
+                "Text Border Alpha##tb_alpha",
+                &alpha_val,
+                0.0f,
+                1.0f,
+                "%.2f")) {
+            element.text_border_alpha = alpha_val;
+        }
+        if (!override_alpha) {
+            ImGui::EndDisabled();
+        }
+
+        bool override_size = element.text_border_size.has_value();
+        if (ImGui::Checkbox(
+                "Override Text Border Size##tb_size_ovr",
+                &override_size)) {
+            if (override_size) {
+                element.text_border_size = ui_config.text_border_size;
+            } else {
+                element.text_border_size.reset();
+            }
+        }
+        float size_val = element.text_border_size.value_or(
+            ui_config.text_border_size);
+        bool size_auto = (size_val < 0.0f);
+        if (!override_size) {
+            ImGui::BeginDisabled();
+        }
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Auto##tb_size_auto", &size_auto)) {
+            element.text_border_size = size_auto ? -1.0f : 1.5f;
+        }
+        if (!size_auto) {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(100.0f);
+            if (ImGui::DragFloat(
+                    "##tb_size_px",
+                    &size_val,
+                    0.1f,
+                    0.0f,
+                    10.0f,
+                    "%.1f px")) {
+                element.text_border_size = std::max(0.0f, size_val);
+            }
+        }
+        if (!override_size) {
+            ImGui::EndDisabled();
+        }
     }
 }
 

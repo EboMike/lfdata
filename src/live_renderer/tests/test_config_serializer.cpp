@@ -557,6 +557,49 @@ TEST(ConfigSerializerTest, RoundTripElementRenderMode) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripTextBorderOptions) {
+    const std::string ui_path = "test_text_border_ui.yaml";
+    UIConfig ui;
+    ui.text_border_alpha = 0.45f;
+    ui.text_border_size = 1.25f;
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.title = "Main";
+
+    ElementConfig el_default;
+    el_default.type = "user_text";
+    el_default.text = "Default";
+    wcfg.elements.push_back(el_default);
+
+    ElementConfig el_override;
+    el_override.type = "user_text";
+    el_override.text = "Override";
+    el_override.text_border_alpha = 0.2f;
+    el_override.text_border_size = 0.0f;
+    wcfg.elements.push_back(el_override);
+
+    ui.windows.push_back(wcfg);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    EXPECT_FLOAT_EQ(loaded.text_border_alpha, 0.45f);
+    EXPECT_FLOAT_EQ(loaded.text_border_size, 1.25f);
+    ASSERT_EQ(loaded.windows.size(), 1u);
+    ASSERT_EQ(loaded.windows[0].elements.size(), 2u);
+    EXPECT_FALSE(loaded.windows[0].elements[0].text_border_alpha.has_value());
+    EXPECT_FALSE(loaded.windows[0].elements[0].text_border_size.has_value());
+    ASSERT_TRUE(loaded.windows[0].elements[1].text_border_alpha.has_value());
+    ASSERT_TRUE(loaded.windows[0].elements[1].text_border_size.has_value());
+    EXPECT_FLOAT_EQ(*loaded.windows[0].elements[1].text_border_alpha, 0.2f);
+    EXPECT_FLOAT_EQ(*loaded.windows[0].elements[1].text_border_size, 0.0f);
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

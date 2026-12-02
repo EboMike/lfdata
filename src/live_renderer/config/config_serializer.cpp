@@ -327,6 +327,13 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["dim_while_down"]) {
         el.dim_while_down = node["dim_while_down"].as<float>();
     }
+    if (node["text_border_alpha"]) {
+        el.text_border_alpha = std::clamp(
+            node["text_border_alpha"].as<float>(), 0.0f, 1.0f);
+    }
+    if (node["text_border_size"]) {
+        el.text_border_size = node["text_border_size"].as<float>();
+    }
     return el;
 }
 
@@ -521,6 +528,14 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
         out << YAML::Key << "dim_while_down" << YAML::Value
             << el.dim_while_down;
     }
+    if (el.text_border_alpha.has_value()) {
+        out << YAML::Key << "text_border_alpha" << YAML::Value
+            << *el.text_border_alpha;
+    }
+    if (el.text_border_size.has_value()) {
+        out << YAML::Key << "text_border_size" << YAML::Value
+            << *el.text_border_size;
+    }
     out << YAML::EndMap;
 }
 
@@ -574,6 +589,18 @@ bool ConfigSerializer::LoadUIConfig(
             out_config.default_font = doc["default_font"].as<std::string>();
         } else {
             out_config.default_font = "default";
+        }
+        if (doc["default_text_border_alpha"]) {
+            out_config.text_border_alpha = std::clamp(
+                doc["default_text_border_alpha"].as<float>(), 0.0f, 1.0f);
+        } else {
+            out_config.text_border_alpha = 1.0f;
+        }
+        if (doc["default_text_border_size"]) {
+            out_config.text_border_size =
+                doc["default_text_border_size"].as<float>();
+        } else {
+            out_config.text_border_size = -1.0f;
         }
 
         if (doc["templates"] && doc["templates"].IsSequence()) {
@@ -667,6 +694,14 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
         if (!config.default_font.empty() && config.default_font != "default") {
             out << YAML::Key << "default_font"
                 << YAML::Value << config.default_font;
+        }
+        if (config.text_border_alpha != 1.0f) {
+            out << YAML::Key << "default_text_border_alpha"
+                << YAML::Value << config.text_border_alpha;
+        }
+        if (config.text_border_size >= 0.0f) {
+            out << YAML::Key << "default_text_border_size"
+                << YAML::Value << config.text_border_size;
         }
 
         // Templates

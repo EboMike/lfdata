@@ -1012,7 +1012,12 @@ float FontRenderer::ComputeOutlineRadius(float font_size_px) {
 
 std::array<std::array<float, 2>, 8> FontRenderer::ComputeOutlineOffsets(
     float font_size_px) {
-    const float d = ComputeOutlineRadius(font_size_px);
+    return ComputeOutlineOffsetsForRadius(ComputeOutlineRadius(font_size_px));
+}
+
+std::array<std::array<float, 2>, 8>
+FontRenderer::ComputeOutlineOffsetsForRadius(float radius_px) {
+    const float d = std::max(0.0f, radius_px);
     const float diag = d * kInvSqrt2;
     return {{
         {-d, 0.0f},
@@ -1077,10 +1082,16 @@ void FontRenderer::RenderText(
         }
     };
 
-    // 1. Black outline if enabled (8-way radial offsets scaled to font size)
-    if (cmd.black_outline) {
-        const float outline_black[4] = {0.0f, 0.0f, 0.0f, text_rgba[3]};
-        const auto offsets = ComputeOutlineOffsets(cmd.font_size_px);
+    // 1. Black outline if enabled (8-way radial offsets scaled to font size or
+    // explicit outline_size_px)
+    const float outline_alpha = std::clamp(cmd.outline_alpha, 0.0f, 1.0f);
+    const float outline_radius = (cmd.outline_size_px >= 0.0f)
+        ? cmd.outline_size_px
+        : ComputeOutlineRadius(cmd.font_size_px);
+    if (cmd.black_outline && outline_alpha > 0.0f && outline_radius > 0.0f) {
+        const float outline_black[4] = {
+            0.0f, 0.0f, 0.0f, text_rgba[3] * outline_alpha};
+        const auto offsets = ComputeOutlineOffsetsForRadius(outline_radius);
         for (const auto& offset : offsets) {
             DrawTextVariant(offset[0], offset[1], outline_black, false);
         }

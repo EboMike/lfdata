@@ -299,6 +299,12 @@ ElementConfig VisualizationWindow::ResolveElementFont(
     if (el.font.empty() || el.font == "default") {
         el.font = ui_config_.default_font;
     }
+    if (!el.text_border_alpha.has_value()) {
+        el.text_border_alpha = ui_config_.text_border_alpha;
+    }
+    if (!el.text_border_size.has_value()) {
+        el.text_border_size = ui_config_.text_border_size;
+    }
     return el;
 }
 
@@ -717,6 +723,10 @@ void VisualizationWindow::GenerateGameTimerCommands(
         ? "middle"
         : element.vertical_alignment;
     cmd.black_outline = true;
+    cmd.outline_alpha =
+        element.text_border_alpha.value_or(ui_config_.text_border_alpha);
+    cmd.outline_size_px =
+        element.text_border_size.value_or(ui_config_.text_border_size);
     batch.commands.push_back(cmd);
 }
 
@@ -1025,6 +1035,10 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     : element.font;
             d_name_el.font_size = 18.0f;
             d_name_el.alignment = "left";
+            d_name_el.text_border_alpha =
+                element.text_border_alpha.value_or(ui_config_.text_border_alpha);
+            d_name_el.text_border_size =
+                element.text_border_size.value_or(ui_config_.text_border_size);
             TextComponent::GeneratePlayerElementCommands(
                 d_name_el, player, team.rgb,
                 {base_px_rect[0], row_y, base_px_rect[2] * 0.60f,
@@ -1039,6 +1053,10 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     : element.font;
             d_score_el.font_size = 18.0f;
             d_score_el.alignment = "right";
+            d_score_el.text_border_alpha =
+                element.text_border_alpha.value_or(ui_config_.text_border_alpha);
+            d_score_el.text_border_size =
+                element.text_border_size.value_or(ui_config_.text_border_size);
             TextComponent::GeneratePlayerElementCommands(
                 d_score_el, player, team.rgb,
                 {base_px_rect[0] + base_px_rect[2] * 0.65f, row_y,

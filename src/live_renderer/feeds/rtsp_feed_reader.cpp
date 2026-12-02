@@ -173,7 +173,7 @@ bool ProbeRtspDimensions(
                 CloseHandle(pi.hThread);
                 CloseHandle(pi.hProcess);
                 CloseHandle(read_pipe);
-                out_error = "Timed out connecting to RTSP stream.";
+                out_error = "Timed out connecting to stream.";
                 return false;
             }
         }
@@ -197,7 +197,7 @@ bool ProbeRtspDimensions(
     if (exit_code != 0) {
         std::string trimmed = TrimAscii(output);
         out_error = trimmed.empty()
-            ? "Unable to connect to RTSP stream."
+            ? "Unable to connect to stream."
             : trimmed;
         return false;
     }
@@ -243,11 +243,11 @@ bool RtspFeedReader::ValidateFeedSource(
     std::string& out_error) {
     const std::string trimmed = TrimAscii(source);
     if (trimmed.empty()) {
-        out_error = "RTSP URL or video file path cannot be empty.";
+        out_error = "Stream URL or video file path cannot be empty.";
         return false;
     }
     if (trimmed.find("://") != std::string::npos) {
-        return ValidateRtspUrl(trimmed, out_error);
+        return ValidateStreamUrl(trimmed, true, out_error);
     }
     std::error_code ec;
     const std::filesystem::path file_path = std::filesystem::u8path(trimmed);
@@ -582,10 +582,10 @@ void RtspFeedReader::WorkerLoop(std::string url) {
         std::lock_guard<std::mutex> lock(mutex_);
         if (state_ != FeedConnectionState::kConnected) {
             state_ = FeedConnectionState::kError;
-            error_message_ = "RTSP stream ended before receiving video frames.";
+            error_message_ = "Stream ended before receiving video frames.";
         } else {
             state_ = FeedConnectionState::kError;
-            error_message_ = "RTSP stream disconnected.";
+            error_message_ = "Stream disconnected.";
         }
     }
 #endif

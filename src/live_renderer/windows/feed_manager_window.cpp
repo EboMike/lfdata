@@ -575,7 +575,7 @@ void FeedManagerWindow::RenderFeedDialog() {
     ImGui::InputText("##FeedName", dialog_name_buf_, sizeof(dialog_name_buf_));
 
     ImGui::Spacing();
-    ImGui::TextUnformatted("RTSP URL or Video File:");
+    ImGui::TextUnformatted("RTSP/RTMP URL or Video File:");
     ImGui::SetNextItemWidth(FileDialog::IsSupported() ? 292.0f : 380.0f);
     const bool submitted = ImGui::InputText(
         "##FeedUrl",
@@ -618,7 +618,7 @@ void FeedManagerWindow::RenderFeedDialog() {
             ImGui::TextColored(
                 ImVec4(0.95f, 0.30f, 0.25f, 1.0f),
                 "%s",
-                err.empty() ? "Unable to connect to RTSP stream." : err.c_str());
+                err.empty() ? "Unable to connect to stream." : err.c_str());
         }
     }
 

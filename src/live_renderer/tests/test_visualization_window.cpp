@@ -1918,6 +1918,45 @@ TEST(VisualizationWindowTest, PlayerProfileCircleCounterAndDimWhileDown) {
     EXPECT_EQ(batch.commands[4].hex_color, "#265828");
 }
 
+TEST(VisualizationWindowTest, TextBorderGlobalDefaultAndPerElementOverride) {
+    UIConfig ui;
+    ui.text_border_alpha = 0.6f;
+    ui.text_border_size = 1.2f;
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.title = "TextBorder";
+    wcfg.rect = {0, 0, 1280, 720};
+
+    ElementConfig el_inherited;
+    el_inherited.type = "user_text";
+    el_inherited.text = "Inherited";
+    wcfg.elements.push_back(el_inherited);
+
+    ElementConfig el_override;
+    el_override.type = "user_text";
+    el_override.text = "Overridden";
+    el_override.text_border_alpha = 0.25f;
+    el_override.text_border_size = 0.0f;
+    wcfg.elements.push_back(el_override);
+
+    ElementConfig el_timer;
+    el_timer.type = "game_timer";
+    wcfg.elements.push_back(el_timer);
+
+    GameStateSnapshot state;
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    ASSERT_EQ(batch.commands.size(), 3u);
+    EXPECT_FLOAT_EQ(batch.commands[0].outline_alpha, 0.6f);
+    EXPECT_FLOAT_EQ(batch.commands[0].outline_size_px, 1.2f);
+    EXPECT_FLOAT_EQ(batch.commands[1].outline_alpha, 0.25f);
+    EXPECT_FLOAT_EQ(batch.commands[1].outline_size_px, 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].outline_alpha, 0.6f);
+    EXPECT_FLOAT_EQ(batch.commands[2].outline_size_px, 1.2f);
+}
+
 
 
 

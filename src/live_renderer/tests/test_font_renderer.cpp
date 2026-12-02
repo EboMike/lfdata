@@ -200,5 +200,26 @@ TEST(FontRendererTest, RenderModeGetAndSet) {
     EXPECT_EQ(renderer.GetRenderMode(), TextRenderMode::Bitmap);
 }
 
+TEST(FontRendererTest, ExplicitOutlineRadiusOffsetsAndRenderWithAlphaAndSize) {
+    const auto offsets = FontRenderer::ComputeOutlineOffsetsForRadius(2.5f);
+    EXPECT_EQ(offsets.size(), 8u);
+    EXPECT_FLOAT_EQ(offsets[0][0], -2.5f);
+    EXPECT_FLOAT_EQ(offsets[1][0], 2.5f);
+    EXPECT_NEAR(offsets[4][0], -2.5f * 0.70710678f, 0.001f);
+
+    FontRenderer renderer;
+    RenderCommand cmd;
+    cmd.type = RenderCommand::Type::Text;
+    cmd.text = "Hello";
+    cmd.pixel_rect = {10.0f, 10.0f, 100.0f, 30.0f};
+    cmd.outline_alpha = 0.0f;
+    cmd.outline_size_px = 2.0f;
+    EXPECT_NO_THROW(renderer.RenderText(cmd));
+
+    cmd.outline_alpha = 0.5f;
+    cmd.outline_size_px = 0.0f;
+    EXPECT_NO_THROW(renderer.RenderText(cmd));
+}
+
 }  // namespace live_renderer
 

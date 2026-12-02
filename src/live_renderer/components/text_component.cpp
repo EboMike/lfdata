@@ -240,6 +240,8 @@ void TextComponent::GenerateCommands(
             ? "middle"
             : element.vertical_alignment;
         cmd.black_outline = true;
+        cmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
+        cmd.outline_size_px = element.text_border_size.value_or(-1.0f);
         cmd.rapid_fire_effect = rapid_fire;
         cmd.opacity = element.opacity;
         cmd.tilt_deg = tilt_deg;
@@ -313,6 +315,8 @@ void TextComponent::GenerateCommands(
             tcmd.alignment = "left";
             tcmd.vertical_alignment = v_align;
             tcmd.black_outline = true;
+            tcmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
+            tcmd.outline_size_px = element.text_border_size.value_or(-1.0f);
             tcmd.rapid_fire_effect = rapid_fire;
             tcmd.opacity = element.opacity;
             tcmd.tilt_deg = tilt_deg;

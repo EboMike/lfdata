@@ -374,6 +374,8 @@ TEST(FeedStreamManagerTest, ConnectsImmediatelyMaintainsAndSharesReaders) {
 TEST(RtspFeedReaderTest, ValidatesFeedSourcesIncludingVideoFiles) {
     std::string err;
     EXPECT_TRUE(RtspFeedReader::ValidateFeedSource("rtsp://10.0.0.1/live", err));
+    EXPECT_TRUE(RtspFeedReader::ValidateFeedSource("rtmp://10.0.0.1/live", err));
+    EXPECT_TRUE(RtspFeedReader::ValidateFeedSource("rtmps://10.0.0.1:1935/live/cam", err));
     EXPECT_FALSE(RtspFeedReader::ValidateFeedSource("http://10.0.0.1/live", err));
     EXPECT_FALSE(RtspFeedReader::ValidateFeedSource("nonexistent_video_file.mp4", err));
 
@@ -414,6 +416,22 @@ TEST(FeedManagerWindowTest, AcceptsExistingVideoFileAsFeed) {
     EXPECT_EQ(feeds[0].url, temp_video);
 
     std::filesystem::remove(temp_video);
+}
+
+TEST(FeedManagerWindowTest, AcceptsRtmpUrlAsFeed) {
+    std::vector<FeedConfig> feeds;
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+
+    mgr.OpenAddFeedDialog();
+    mgr.SetDialogFields("GoPro", "rtmp://127.0.0.1:1935/live/gopro");
+    EXPECT_TRUE(mgr.ValidateAndConnectDialogUrl());
+    EXPECT_EQ(mgr.GetDialogConnectionState(), FeedConnectionState::kConnected);
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].name, "GoPro");
+    EXPECT_EQ(feeds[0].url, "rtmp://127.0.0.1:1935/live/gopro");
 }
 
 }  // namespace

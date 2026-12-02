@@ -366,6 +366,8 @@ void CounterComponent::GenerateCommands(
     text_cmd.font_size_px = font_size_px;
     text_cmd.vertical_alignment = "middle";
     text_cmd.black_outline = true;
+    text_cmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
+    text_cmd.outline_size_px = element.text_border_size.value_or(-1.0f);
     text_cmd.opacity = opacity;
     batch.commands.push_back(text_cmd);
 }
