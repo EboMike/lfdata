@@ -388,6 +388,10 @@ default:
 | Resupplied shots by <ammo name>                 | An ammo resupplied this player                               |
 | Resupplied lives by <medic name>                | A medic resupplied this player                               |
 | Double-resupply by <ammo name> and <medic name> | Both ammo and medic resupplied this player within a second   |
+| Resupplied shots for <player name>              | Focus player (ammo) resupplied another player                |
+| Resupplied lives for <player name>              | Focus player (medic) resupplied another player               |
+| DOUBLE resupplied shots for <player name>       | Focus player (ammo) and medic resupplied same player in 1s   |
+| DOUBLE resupplied lives for <player name>       | Focus player (medic) and ammo resupplied same player in 1s   |
 | Shot-boosted by <ammo name>                     | An ammo used their ammo boost and this player received shots |
 | Life-boosted by <medic name>                    | A medic used their life boost and this player received lives |
 | Received a penalty                              | Focus player receives a penalty                              |

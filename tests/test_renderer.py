@@ -401,13 +401,21 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             type='player',
             desc='PlayerOne',
             team_index=0,
-            category=2,  # Heavy
+            category=4,  # Ammo
         ),
         GameEntity(
             game_id='test_giver_events',
             entity_id='P2',
             type='player',
             desc='PlayerTwo',
+            team_index=0,
+            category=2,  # Heavy
+        ),
+        GameEntity(
+            game_id='test_giver_events',
+            entity_id='P3',
+            type='player',
+            desc='PlayerThree',
             team_index=0,
             category=5,  # Medic
         ),
@@ -419,7 +427,7 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             event_type=SM5_EVENT_MISSION_START,
             action='start',
         ),
-        # 1. PlayerOne (focused player) resupplies PlayerTwo with ammo (shots)
+        # 1. PlayerOne (focused player, Ammo) resupplies PlayerTwo with shots
         GameEvent(
             game_id='test_giver_events',
             time=1000,
@@ -427,12 +435,12 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             actor_entity_id='P1',
             target_entity_id='P2',
         ),
-        # 2. PlayerOne resupplies PlayerTwo with lives (too late for a double)
+        # 2. PlayerThree (Medic) resupplies PlayerTwo with lives (too late)
         GameEvent(
             game_id='test_giver_events',
             time=3000,
             event_type=SM5_EVENT_RESUPPLY_LIVES,
-            actor_entity_id='P1',
+            actor_entity_id='P3',
             target_entity_id='P2',
         ),
         # 3. PlayerOne resupplies PlayerTwo with shots (start of double)
@@ -443,12 +451,12 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             actor_entity_id='P1',
             target_entity_id='P2',
         ),
-        # 4. PlayerOne resupplies PlayerTwo with lives 500ms later (double!)
+        # 4. PlayerThree resupplies PlayerTwo with lives 500ms later (double!)
         GameEvent(
             game_id='test_giver_events',
             time=5500,
             event_type=SM5_EVENT_RESUPPLY_LIVES,
-            actor_entity_id='P1',
+            actor_entity_id='P3',
             target_entity_id='P2',
         ),
         # 5. PlayerOne performs Ammo Boost
@@ -458,7 +466,7 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             event_type=SM5_EVENT_AMMO_BOOST,
             actor_entity_id='P1',
         ),
-        # 6. PlayerOne performs Life Boost
+        # 6. PlayerOne performs Life Boost (synthetic)
         GameEvent(
             game_id='test_giver_events',
             time=8000,
@@ -472,6 +480,21 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             event_type=SM5_EVENT_MISSILE_MISS,
             actor_entity_id='P1',
         ),
+        # 8. PlayerThree gives lives first, then PlayerOne gives shots (double)
+        GameEvent(
+            game_id='test_giver_events',
+            time=10000,
+            event_type=SM5_EVENT_RESUPPLY_LIVES,
+            actor_entity_id='P3',
+            target_entity_id='P2',
+        ),
+        GameEvent(
+            game_id='test_giver_events',
+            time=10500,
+            event_type=SM5_EVENT_RESUPPLY_AMMO,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        ),
         GameEvent(
             game_id='test_giver_events',
             time=15000,
@@ -484,7 +507,7 @@ def test_hud_giver_resupply_and_boost_events() -> None:
 
     p_evs = [ev.desc for ev in hud_gen.player_event_log]
     assert 'Resupplied shots for PlayerTwo' in p_evs
-    assert 'Resupplied lives for PlayerTwo' in p_evs
+    assert 'DOUBLE resupplied shots for PlayerTwo' in p_evs
     assert 'Ammo-boosted team' in p_evs
     assert 'Life-boosted team' in p_evs
     assert 'Missile MISSES' in p_evs
@@ -496,8 +519,30 @@ def test_hud_giver_resupply_and_boost_events() -> None:
             double_event = ev
             break
     assert double_event is not None
-    assert double_event.double_resup_desc == 'Double-resupplied PlayerTwo'
+    assert (
+        double_event.double_resup_desc
+        == 'DOUBLE resupplied shots for PlayerTwo'
+    )
     assert double_event.double_resup_time == 5500
+
+    # Verify immediate DOUBLE message when other resupply player went first
+    immediate_double = [
+        ev for ev in hud_gen.player_event_log if ev.time == 10500
+    ]
+    assert len(immediate_double) == 1
+    assert immediate_double[0].desc == 'DOUBLE resupplied shots for PlayerTwo'
+
+    # Also verify from Medic focus player perspective (PlayerThree)
+    medic_gen = VisualElementGenerator(game, 'PlayerThree')
+    medic_evs = {ev.time: ev for ev in medic_gen.player_event_log}
+    assert medic_evs[3000].desc == 'Resupplied lives for PlayerTwo'
+    assert medic_evs[5500].desc == 'DOUBLE resupplied lives for PlayerTwo'
+    assert medic_evs[10000].desc == 'Resupplied lives for PlayerTwo'
+    assert (
+        medic_evs[10000].double_resup_desc
+        == 'DOUBLE resupplied lives for PlayerTwo'
+    )
+    assert medic_evs[10000].double_resup_time == 10500
 
 
 def test_font_resolution_and_defaults() -> None:
@@ -2171,9 +2216,7 @@ def test_laserball_carrier_pulsating_hit_border() -> None:
     hud_gen.hit_borders = []
 
     # Mock player_has_ball_at to return True at 2000, False at 5000
-    hud_gen.player_has_ball_at = MagicMock(
-        side_effect=lambda t: t == 2000
-    )
+    hud_gen.player_has_ball_at = MagicMock(side_effect=lambda t: t == 2000)
 
     vg = VideoGenerator(game)
     vg.hud_gen = hud_gen
@@ -2228,7 +2271,6 @@ def test_laserball_carrier_pulsating_hit_border() -> None:
         hud_gen=hud_gen,
     )
     assert vg._draw_single_border.call_count == 0
-
 
 
 def test_laserball_scoreboard_columns_and_row_values() -> None:
@@ -3217,12 +3259,14 @@ def test_scoreboard_split_stat_cell_drawing() -> None:
         stroke_width: int = 0,
         stroke_fill: object = None,
     ) -> None:
-        calls.append({
-            'pos': pos,
-            'text': text,
-            'anchor': anchor,
-            'stroke_width': stroke_width,
-        })
+        calls.append(
+            {
+                'pos': pos,
+                'text': text,
+                'anchor': anchor,
+                'stroke_width': stroke_width,
+            }
+        )
 
     vg._draw_text_with_fallback = mock_draw_text  # type: ignore[assignment]
     vg._measure_text_width_with_fallback = (  # type: ignore[assignment]
@@ -3306,6 +3350,3 @@ def test_scoreboard_split_stat_cell_drawing() -> None:
     assert calls[1]['anchor'] == 'lm'
     assert calls[1]['pos'] == (676, 100)
     assert calls[1]['text'] == '(0.50)'
-
-
-

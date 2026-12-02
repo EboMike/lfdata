@@ -213,6 +213,8 @@ class VisualElementGenerator:
         self._last_medic_resup: LFResupplyTracker | None = None
         self._last_ammo_resup_by_me: dict[str, int] = {}
         self._last_medic_resup_by_me: dict[str, int] = {}
+        self._last_ammo_resup_by_other: dict[str, int] = {}
+        self._last_medic_resup_by_other: dict[str, int] = {}
         self._down_zap_info: dict[str, tuple[int, int]] = {}
         self.team_transitions: dict[int, list[LFTeamTransition]] = {}
         self.game_ended_at_ms: int | None = None
@@ -1454,8 +1456,8 @@ class VisualElementGenerator:
         """Processes a resupply event and returns the message description.
 
         Analyzes individual resupply events (0500 and 0502) to determine if the
-        current player is either receiving a resupply or giving one to a
-        teammate. Handles double-resupply detection for both directions.
+        current player is receiving a resupply, giving one to a teammate, or
+        if another resupply player completed a double resupply on a target.
 
         Args:
             event: The parsed GameEvent.
@@ -1469,82 +1471,167 @@ class VisualElementGenerator:
             str | None: The event message description, or None if no message
                 should be added.
         """
-        msg: str | None = None
         if target_id == self.entity_id:
-            if et == SM5_EVENT_RESUPPLY_AMMO:
-                self._last_ammo_resup = LFResupplyTracker(
-                    time_ms=event.time, actor_name=actor_name
-                )
-                if (
-                    self._last_medic_resup
-                    and event.time - self._last_medic_resup.time_ms <= 1000
-                ):
-                    msg = (
-                        f'Double-resupply by {actor_name} and '
-                        f'{self._last_medic_resup.actor_name}'
-                    )
-                    if self._update_double_resupply_event(
-                        prev_time=self._last_medic_resup.time_ms,
-                        event_time=event.time,
-                        double_resup_msg=msg,
-                        target_id=self.entity_id,
-                    ):
-                        msg = None
-                else:
-                    msg = f'Resupplied shots by {actor_name}'
-            else:
-                self._last_medic_resup = LFResupplyTracker(
-                    time_ms=event.time, actor_name=actor_name
-                )
-                if (
-                    self._last_ammo_resup
-                    and event.time - self._last_ammo_resup.time_ms <= 1000
-                ):
-                    msg = (
-                        f'Double-resupply by '
-                        f'{self._last_ammo_resup.actor_name} '
-                        f'and {actor_name}'
-                    )
-                    if self._update_double_resupply_event(
-                        prev_time=self._last_ammo_resup.time_ms,
-                        event_time=event.time,
-                        double_resup_msg=msg,
-                        target_id=self.entity_id,
-                    ):
-                        msg = None
-                else:
-                    msg = f'Resupplied lives by {actor_name}'
+            return self._process_hud_received_resupply_event(
+                event=event,
+                et=et,
+                actor_name=actor_name,
+            )
+        if actor_id == self.entity_id and target_id:
+            return self._process_hud_given_resupply_event(
+                event=event,
+                et=et,
+                target_id=target_id,
+                target_name=target_name,
+            )
+        if actor_id != self.entity_id and target_id:
+            self._process_hud_other_resupply_event(
+                event=event,
+                et=et,
+                target_id=target_id,
+                target_name=target_name,
+            )
+        return None
 
-        elif actor_id == self.entity_id and target_id:
-            if et == SM5_EVENT_RESUPPLY_AMMO:
-                self._last_ammo_resup_by_me[target_id] = event.time
-                prev_medic = self._last_medic_resup_by_me.get(target_id)
-                if prev_medic and event.time - prev_medic <= 1000:
-                    msg = f'Double-resupplied {target_name}'
-                    if self._update_double_resupply_event(
-                        prev_time=prev_medic,
-                        event_time=event.time,
-                        double_resup_msg=msg,
-                        target_id=target_id,
-                    ):
-                        msg = None
-                else:
-                    msg = f'Resupplied shots for {target_name}'
-            else:
-                self._last_medic_resup_by_me[target_id] = event.time
-                prev_ammo = self._last_ammo_resup_by_me.get(target_id)
-                if prev_ammo and event.time - prev_ammo <= 1000:
-                    msg = f'Double-resupplied {target_name}'
-                    if self._update_double_resupply_event(
-                        prev_time=prev_ammo,
-                        event_time=event.time,
-                        double_resup_msg=msg,
-                        target_id=target_id,
-                    ):
-                        msg = None
-                else:
-                    msg = f'Resupplied lives for {target_name}'
-        return msg
+    def _process_hud_received_resupply_event(
+        self,
+        event: GameEvent,
+        et: str,
+        actor_name: str,
+    ) -> str | None:
+        """Processes a resupply event received by the focus player.
+
+        Updates received resupply trackers and detects double resupplies when
+        both ammo and medic resupply the focus player within 1000ms.
+
+        Args:
+            event: The parsed GameEvent.
+            et: The event type string (e.g. '0500', '0502').
+            actor_name: The codename of the actor player.
+
+        Returns:
+            str | None: The event message description, or None if an existing
+                event was updated in-place.
+        """
+        if et == SM5_EVENT_RESUPPLY_AMMO:
+            self._last_ammo_resup = LFResupplyTracker(
+                time_ms=event.time, actor_name=actor_name
+            )
+            if (
+                self._last_medic_resup
+                and event.time - self._last_medic_resup.time_ms <= 1000
+            ):
+                msg = (
+                    f'Double-resupply by {actor_name} and '
+                    f'{self._last_medic_resup.actor_name}'
+                )
+                if self._update_double_resupply_event(
+                    prev_time=self._last_medic_resup.time_ms,
+                    event_time=event.time,
+                    double_resup_msg=msg,
+                    target_id=self.entity_id,
+                ):
+                    return None
+                return msg
+            return f'Resupplied shots by {actor_name}'
+
+        self._last_medic_resup = LFResupplyTracker(
+            time_ms=event.time, actor_name=actor_name
+        )
+        if (
+            self._last_ammo_resup
+            and event.time - self._last_ammo_resup.time_ms <= 1000
+        ):
+            msg = (
+                f'Double-resupply by '
+                f'{self._last_ammo_resup.actor_name} '
+                f'and {actor_name}'
+            )
+            if self._update_double_resupply_event(
+                prev_time=self._last_ammo_resup.time_ms,
+                event_time=event.time,
+                double_resup_msg=msg,
+                target_id=self.entity_id,
+            ):
+                return None
+            return msg
+        return f'Resupplied lives by {actor_name}'
+
+    def _process_hud_given_resupply_event(
+        self,
+        event: GameEvent,
+        et: str,
+        target_id: str,
+        target_name: str,
+    ) -> str:
+        """Processes a resupply event given by the focus player.
+
+        Checks if the other resupply player already resupplied the same target
+        within the last 1000ms, prepending 'DOUBLE ' if so.
+
+        Args:
+            event: The parsed GameEvent.
+            et: The event type string (e.g. '0500', '0502').
+            target_id: The entity ID of the target player.
+            target_name: The codename of the target player.
+
+        Returns:
+            str: The event message description.
+        """
+        if et == SM5_EVENT_RESUPPLY_AMMO:
+            self._last_ammo_resup_by_me[target_id] = event.time
+            prev_other = self._last_medic_resup_by_other.get(target_id)
+            if prev_other is not None and event.time - prev_other <= 1000:
+                return f'DOUBLE resupplied shots for {target_name}'
+            return f'Resupplied shots for {target_name}'
+
+        self._last_medic_resup_by_me[target_id] = event.time
+        prev_other = self._last_ammo_resup_by_other.get(target_id)
+        if prev_other is not None and event.time - prev_other <= 1000:
+            return f'DOUBLE resupplied lives for {target_name}'
+        return f'Resupplied lives for {target_name}'
+
+    def _process_hud_other_resupply_event(
+        self,
+        event: GameEvent,
+        et: str,
+        target_id: str,
+        target_name: str,
+    ) -> None:
+        """Processes a resupply event given by another player.
+
+        Records the resupply timestamp for the target and updates a recent
+        focus-player resupply event on the same target if within 1000ms.
+
+        Args:
+            event: The parsed GameEvent.
+            et: The event type string (e.g. '0500', '0502').
+            target_id: The entity ID of the target player.
+            target_name: The codename of the target player.
+        """
+        if et == SM5_EVENT_RESUPPLY_AMMO:
+            self._last_ammo_resup_by_other[target_id] = event.time
+            prev_me = self._last_medic_resup_by_me.get(target_id)
+            if prev_me is not None and event.time - prev_me <= 1000:
+                self._update_double_resupply_event(
+                    prev_time=prev_me,
+                    event_time=event.time,
+                    double_resup_msg=(
+                        f'DOUBLE resupplied lives for {target_name}'
+                    ),
+                    target_id=target_id,
+                )
+            return
+
+        self._last_medic_resup_by_other[target_id] = event.time
+        prev_me = self._last_ammo_resup_by_me.get(target_id)
+        if prev_me is not None and event.time - prev_me <= 1000:
+            self._update_double_resupply_event(
+                prev_time=prev_me,
+                event_time=event.time,
+                double_resup_msg=f'DOUBLE resupplied shots for {target_name}',
+                target_id=target_id,
+            )
 
     def _process_hud_boost_event(
         self,
