@@ -28,9 +28,11 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
     state.next_scheduled_game_team_2_name = "Bears";
     state.current_competition_short_game_name = "R1 M3 G2";
     state.current_competition_long_game_name = "R1 M3 G2: Tigers vs Lions";
+    state.current_competition_game_name_no_prefix = "Tigers vs Lions";
     state.next_scheduled_competition_short_game_name = "R1 M4 G1";
     state.next_scheduled_competition_long_game_name =
         "R1 M4 G1: Wolves vs Bears";
+    state.next_scheduled_competition_game_name_no_prefix = "Wolves vs Bears";
 
     std::string text =
         "Tournament: {competition_name} | "
@@ -39,25 +41,29 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
         "{competition_team_2_name} ({competition_team_2_short_name} "
         "{competition_team_2_wins}-{competition_team_2_losses}) "
         "({current_competition_short_game_name} / "
-        "{current_competition_long_game_name}) | "
+        "{current_competition_long_game_name} / "
+        "{current_competition_game_name_no_prefix}) | "
         "Next: {next_scheduled_game_team_1_name} vs "
         "{next_scheduled_game_team_2_name} "
         "({next_scheduled_competition_short_game_name} / "
-        "{next_scheduled_competition_long_game_name})";
+        "{next_scheduled_competition_long_game_name} / "
+        "{next_scheduled_competition_game_name_no_prefix})";
     std::string res = RichTextLayout::SubstitutePlaceholders(text, state);
     EXPECT_EQ(
         res,
         "Tournament: LF World Championships 2026 | "
         "Now: Tigers (TIG 3-1) vs Lions (LIO 2-2) "
-        "(R1 M3 G2 / R1 M3 G2: Tigers vs Lions) | "
-        "Next: Wolves vs Bears (R1 M4 G1 / R1 M4 G1: Wolves vs Bears)");
+        "(R1 M3 G2 / R1 M3 G2: Tigers vs Lions / Tigers vs Lions) | "
+        "Next: Wolves vs Bears "
+        "(R1 M4 G1 / R1 M4 G1: Wolves vs Bears / Wolves vs Bears)");
 
     // Empty when none selected / available
     GameStateSnapshot empty_state;
     std::string empty_res = RichTextLayout::SubstitutePlaceholders(text, empty_state);
     EXPECT_EQ(
         empty_res,
-        "Tournament:  | Now:  ( -) vs  ( -) ( / ) | Next:  vs  ( / )");
+        "Tournament:  | Now:  ( -) vs  ( -) ( /  / ) | "
+        "Next:  vs  ( /  / )");
 }
 
 TEST(RichTextLayoutTest, ParseMarkupFontColors) {

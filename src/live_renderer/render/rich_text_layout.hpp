@@ -33,8 +33,10 @@ public:
      *        {next_scheduled_game_team_1_name}, {next_scheduled_game_team_2_name},
      *        {current_competition_short_game_name},
      *        {next_scheduled_competition_short_game_name},
-     *        {current_competition_long_game_name}, and
-     *        {next_scheduled_competition_long_game_name}.
+     *        {current_competition_long_game_name},
+     *        {next_scheduled_competition_long_game_name},
+     *        {current_competition_game_name_no_prefix}, and
+     *        {next_scheduled_competition_game_name_no_prefix}.
      */
     static std::string SubstitutePlaceholders(
         std::string_view raw_text,

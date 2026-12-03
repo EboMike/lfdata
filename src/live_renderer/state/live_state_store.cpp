@@ -599,6 +599,8 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         state_.next_scheduled_competition_short_game_name.clear();
         state_.current_competition_long_game_name.clear();
         state_.next_scheduled_competition_long_game_name.clear();
+        state_.current_competition_game_name_no_prefix.clear();
+        state_.next_scheduled_competition_game_name_no_prefix.clear();
         return;
     }
 
@@ -637,6 +639,8 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             current_game.GetShortGameName();
         state_.current_competition_long_game_name =
             current_game.GetLongGameName();
+        state_.current_competition_game_name_no_prefix =
+            current_game.GetGameNameNoPrefix();
 
         std::unordered_map<std::string, int> wins_by_team;
         std::unordered_map<std::string, int> losses_by_team;
@@ -688,6 +692,7 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         state_.competition_team_2_losses.clear();
         state_.current_competition_short_game_name.clear();
         state_.current_competition_long_game_name.clear();
+        state_.current_competition_game_name_no_prefix.clear();
     }
 
     int auto_next_idx = -1;
@@ -715,11 +720,14 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             next_game.GetShortGameName();
         state_.next_scheduled_competition_long_game_name =
             next_game.GetLongGameName();
+        state_.next_scheduled_competition_game_name_no_prefix =
+            next_game.GetGameNameNoPrefix();
     } else {
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
         state_.next_scheduled_competition_short_game_name.clear();
         state_.next_scheduled_competition_long_game_name.clear();
+        state_.next_scheduled_competition_game_name_no_prefix.clear();
     }
 }
 

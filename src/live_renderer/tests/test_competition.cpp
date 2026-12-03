@@ -212,6 +212,23 @@ TEST(ScheduledGameTest, ParseGameName) {
     EXPECT_EQ(stage, "OT");
 }
 
+TEST(ScheduledGameTest, GameNameFormattingHelpers) {
+    ScheduledGame full("R1 M3 G2", {"Tigers", "Lions"});
+    EXPECT_EQ(full.GetShortGameName(), "R1 M3 G2");
+    EXPECT_EQ(full.GetLongGameName(), "R1 M3 G2: Tigers vs Lions");
+    EXPECT_EQ(full.GetGameNameNoPrefix(), "Tigers vs Lions");
+
+    ScheduledGame no_teams("R1 M3 G2");
+    EXPECT_EQ(no_teams.GetShortGameName(), "R1 M3 G2");
+    EXPECT_EQ(no_teams.GetLongGameName(), "R1 M3 G2");
+    EXPECT_TRUE(no_teams.GetGameNameNoPrefix().empty());
+
+    ScheduledGame no_short("", {"Tigers", "Lions"});
+    EXPECT_TRUE(no_short.GetShortGameName().empty());
+    EXPECT_EQ(no_short.GetLongGameName(), "Tigers vs Lions");
+    EXPECT_EQ(no_short.GetGameNameNoPrefix(), "Tigers vs Lions");
+}
+
 TEST(ScheduledGameTest, EqualityOperators) {
     ScheduledGame g1("R1 M1 G1");
     ScheduledGame g2("R1 M1 G1");
@@ -396,10 +413,16 @@ TEST(CompetitionTest, LiveStateStoreComputesCurrentAndNextGamePlaceholders) {
     EXPECT_EQ(
         s.current_competition_long_game_name,
         "R1 M1 G2: Charlie vs Delta");
+    EXPECT_EQ(
+        s.current_competition_game_name_no_prefix,
+        "Charlie vs Delta");
     EXPECT_EQ(s.next_scheduled_competition_short_game_name, "R1 M2 G1");
     EXPECT_EQ(
         s.next_scheduled_competition_long_game_name,
         "R1 M2 G1: Echo vs Foxtrot");
+    EXPECT_EQ(
+        s.next_scheduled_competition_game_name_no_prefix,
+        "Echo vs Foxtrot");
 
     // Session reset must preserve competition placeholders
     store.ResetSession();
@@ -418,6 +441,12 @@ TEST(CompetitionTest, LiveStateStoreComputesCurrentAndNextGamePlaceholders) {
     EXPECT_EQ(s_updated.competition_team_2_name, "Foxtrot");
     EXPECT_EQ(s_updated.next_scheduled_game_team_1_name, "Golf");
     EXPECT_EQ(s_updated.next_scheduled_game_team_2_name, "Hotel");
+    EXPECT_EQ(
+        s_updated.current_competition_game_name_no_prefix,
+        "Echo vs Foxtrot");
+    EXPECT_EQ(
+        s_updated.next_scheduled_competition_game_name_no_prefix,
+        "Golf vs Hotel");
 
     // When all games complete, team names are empty
     g3.SetTeamScores(std::vector<int>{19000, 17000});
@@ -433,6 +462,9 @@ TEST(CompetitionTest, LiveStateStoreComputesCurrentAndNextGamePlaceholders) {
     EXPECT_TRUE(s_finished.current_competition_long_game_name.empty());
     EXPECT_TRUE(s_finished.next_scheduled_competition_short_game_name.empty());
     EXPECT_TRUE(s_finished.next_scheduled_competition_long_game_name.empty());
+    EXPECT_TRUE(s_finished.current_competition_game_name_no_prefix.empty());
+    EXPECT_TRUE(
+        s_finished.next_scheduled_competition_game_name_no_prefix.empty());
 
     // Clear competition
     store.ClearCompetition();

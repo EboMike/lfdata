@@ -63,6 +63,14 @@ std::string RichTextLayout::SubstitutePlaceholders(
         result,
         "{next_scheduled_competition_long_game_name}",
         state.next_scheduled_competition_long_game_name);
+    replace_all(
+        result,
+        "{current_competition_game_name_no_prefix}",
+        state.current_competition_game_name_no_prefix);
+    replace_all(
+        result,
+        "{next_scheduled_competition_game_name_no_prefix}",
+        state.next_scheduled_competition_game_name_no_prefix);
 
     return result;
 }

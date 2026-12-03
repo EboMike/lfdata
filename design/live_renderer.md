@@ -86,6 +86,12 @@ Strings also support placeholders. These are:
   none.
 - **{next_scheduled_competition_long_game_name}**: Long game name for the next
   scheduled competition game, or empty string if none.
+- **{current_competition_game_name_no_prefix}**: Game name without the short
+  game name prefix for the current competition game (e.g.,
+  `Team A vs Team B`), or empty string if none.
+- **{next_scheduled_competition_game_name_no_prefix}**: Game name without the
+  short game name prefix for the next scheduled competition game (e.g.,
+  `Team A vs Team B`), or empty string if none.
 
 Some placeholders exist in the context of a template that involves one player
 (player profile, player score row):

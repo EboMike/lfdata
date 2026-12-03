@@ -38,6 +38,9 @@ A schedule game has the following data points at all times:
   `R2 M3 OT1`.
 - Long game name. This is typically the short game name, plus the names of the
   teams playing. For example, "R1 M3 G2: Team A vs Team B".
+- Game name without prefix. This is the long game name without the short game
+  name prefix, i.e., just the names of the teams playing (e.g.,
+  "Team A vs Team B").
 - A round number (optional)
 - A match number (optional)
 - A game number (optional, always an integer)

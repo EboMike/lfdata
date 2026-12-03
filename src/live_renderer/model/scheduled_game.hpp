@@ -83,6 +83,13 @@ public:
     std::string GetLongGameName() const;
 
     /**
+     * Gets the game name without the short game name prefix
+     * (e.g. 'Team A vs Team B').
+     * @return Game name without prefix string, or empty if no teams.
+     */
+    std::string GetGameNameNoPrefix() const;
+
+    /**
      * Sets the game name string.
      * @param game_name Game name string.
      */

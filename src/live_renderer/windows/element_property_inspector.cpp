@@ -1177,6 +1177,11 @@ ElementPropertyInspector::GetTemplateArguments() {
          "(e.g. R1 M3 G2: Team A vs Team B)."},
         {"{next_scheduled_competition_long_game_name}", "Game",
          "Long game name for the next scheduled competition game."},
+        {"{current_competition_game_name_no_prefix}", "Game",
+         "Game name without prefix for the current competition game "
+         "(e.g. Team A vs Team B)."},
+        {"{next_scheduled_competition_game_name_no_prefix}", "Game",
+         "Game name without prefix for the next scheduled competition game."},
         {"{name}", "Player",
          "Player display name (empty for dummy or unfilled slots)."},
         {"{player_name}", "Player",
