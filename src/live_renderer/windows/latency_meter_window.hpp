@@ -110,9 +110,11 @@ public:
 
     // Deterministic state machine API (also used by unit tests)
     void ShowModeSelection();
-    void Reset(int64_t now_ms);
+    void Reset(int64_t now_ms = -1);
     void StartAutomaticSetup();
-    bool StartAutomaticFeed(const std::string& address_or_url, int64_t now_ms);
+    bool StartAutomaticFeed(
+        const std::string& address_or_url,
+        int64_t now_ms = -1);
     void Update(int64_t now_ms);
     bool TriggerResponse(int64_t now_ms);
 

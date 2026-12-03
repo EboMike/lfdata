@@ -24,6 +24,7 @@ constexpr const char* kDefaultProfilePictureUrl =
 struct FeedConfig {
     std::string name;
     std::string url;
+    int64_t latency_ms = 0;
 
     bool operator==(const FeedConfig& other) const = default;
 };

@@ -84,6 +84,20 @@ public:
         return true;
     }
 
+    void PushSolidColor(uint8_t r, uint8_t g, uint8_t b, int w = 4, int h = 4) {
+        width_ = w;
+        height_ = h;
+        frame_rgba_.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * 4);
+        for (size_t i = 0; i < static_cast<size_t>(w) * static_cast<size_t>(h);
+             ++i) {
+            frame_rgba_[i * 4 + 0] = r;
+            frame_rgba_[i * 4 + 1] = g;
+            frame_rgba_[i * 4 + 2] = b;
+            frame_rgba_[i * 4 + 3] = 255;
+        }
+        ++seq_;
+    }
+
 private:
     std::string url_;
     FeedConnectionState state_ = FeedConnectionState::kDisconnected;
@@ -432,6 +446,156 @@ TEST(FeedManagerWindowTest, AcceptsRtmpUrlAsFeed) {
     ASSERT_EQ(feeds.size(), 1u);
     EXPECT_EQ(feeds[0].name, "GoPro");
     EXPECT_EQ(feeds[0].url, "rtmp://127.0.0.1:1935/live/gopro");
+    EXPECT_EQ(feeds[0].latency_ms, 0);
+}
+
+TEST(FeedManagerWindowTest, FeedLatencyDefaultsToZeroAndRoundTrips) {
+    FeedConfig default_feed;
+    EXPECT_EQ(default_feed.latency_ms, 0);
+
+    const std::string temp_path = "test_global_config_feed_latency.yaml";
+    GlobalConfig cfg;
+    cfg.feeds.push_back({"Cam Default", "rtsp://192.168.1.10/live"});
+    cfg.feeds.push_back({"Cam Delayed", "rtmp://192.168.1.11/live", 325});
+    cfg.feeds.push_back({"Cam Lead", "rtsp://192.168.1.12/live", -45});
+
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(temp_path, cfg));
+
+    GlobalConfig loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(temp_path, loaded));
+    ASSERT_EQ(loaded.feeds.size(), 3u);
+    EXPECT_EQ(loaded.feeds[0].latency_ms, 0);
+    EXPECT_EQ(loaded.feeds[1].latency_ms, 325);
+    EXPECT_EQ(loaded.feeds[2].latency_ms, -45);
+    std::filesystem::remove(temp_path);
+
+    // Legacy YAML without latency_ms field defaults to 0
+    const std::string legacy_path = "test_global_config_legacy_feed.yaml";
+    {
+        std::ofstream ofs(legacy_path);
+        ofs << "feeds:\n"
+            << "  - name: Legacy Cam\n"
+            << "    url: rtsp://10.0.0.5/stream\n";
+    }
+    GlobalConfig legacy_loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(legacy_path, legacy_loaded));
+    ASSERT_EQ(legacy_loaded.feeds.size(), 1u);
+    EXPECT_EQ(legacy_loaded.feeds[0].latency_ms, 0);
+    std::filesystem::remove(legacy_path);
+}
+
+TEST(FeedManagerWindowTest, FeedDialogLatencyFieldAndValidation) {
+    std::vector<FeedConfig> feeds;
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+
+    mgr.OpenAddFeedDialog();
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 0);
+    EXPECT_EQ(mgr.GetDialogLatencyText(), "0");
+    EXPECT_TRUE(mgr.IsDialogLatencyValid());
+
+    mgr.SetDialogFields("Arena Cam", "rtsp://10.0.0.10/stream");
+    EXPECT_FALSE(mgr.SetDialogLatencyFromText("not_an_int"));
+    EXPECT_FALSE(mgr.IsDialogLatencyValid());
+    EXPECT_FALSE(mgr.ConfirmFeedDialog());
+    EXPECT_FALSE(mgr.GetDialogError().empty());
+    EXPECT_TRUE(feeds.empty());
+
+    EXPECT_TRUE(mgr.SetDialogLatencyFromText("275"));
+    EXPECT_TRUE(mgr.IsDialogLatencyValid());
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 275);
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].latency_ms, 275);
+
+    mgr.OpenEditFeedDialog(0);
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 275);
+    EXPECT_EQ(mgr.GetDialogLatencyText(), "275");
+    EXPECT_TRUE(mgr.SetDialogLatencyFromText("150"));
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].latency_ms, 150);
+}
+
+TEST(FeedManagerWindowTest, FeedDialogManualLatencyMeasurementUpdatesFeed) {
+    std::vector<FeedConfig> feeds = {
+        {"Arena Cam", "rtsp://10.0.0.10/stream", 50},
+    };
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+    int beep_count = 0;
+    mgr.SetLatencyBeepCallback([&](int, int) { ++beep_count; });
+
+    // Cancel after measuring discards change to feed
+    mgr.OpenEditFeedDialog(0);
+    EXPECT_TRUE(mgr.StartDialogManualLatency(false, 1000));
+    ASSERT_NE(mgr.GetFeedLatencyMeter(), nullptr);
+    mgr.GetFeedLatencyMeter()->Update(6000);
+    EXPECT_EQ(beep_count, 1);
+    EXPECT_TRUE(mgr.GetFeedLatencyMeter()->TriggerResponse(6245));
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 245);
+    EXPECT_EQ(mgr.GetDialogLatencyText(), "245");
+    mgr.CancelFeedDialog();
+    EXPECT_EQ(feeds[0].latency_ms, 50);
+
+    // Confirm after measuring persists new latency to feed
+    mgr.OpenEditFeedDialog(0);
+    EXPECT_TRUE(mgr.StartDialogManualLatency(false, 2000));
+    mgr.GetFeedLatencyMeter()->Update(7000);
+    EXPECT_EQ(beep_count, 2);
+    EXPECT_TRUE(mgr.GetFeedLatencyMeter()->TriggerResponse(7310));
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 310);
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    EXPECT_EQ(feeds[0].latency_ms, 310);
+}
+
+TEST(FeedManagerWindowTest, FeedDialogAutomaticLatencyMeasurementUpdatesFeed) {
+    std::vector<FeedConfig> feeds = {
+        {"GoPro", "rtmp://127.0.0.1:1935/live/gopro", 0},
+    };
+    FakeFeedReader* latest_auto_reader = nullptr;
+    FeedManagerWindow mgr(feeds, [&]() {
+        auto reader = std::make_unique<FakeFeedReader>();
+        latest_auto_reader = reader.get();
+        return reader;
+    });
+
+    // Empty/invalid URL fails automatic latency startup
+    mgr.OpenAddFeedDialog();
+    mgr.SetDialogFields("Bad", "http://invalid/stream");
+    EXPECT_FALSE(mgr.StartDialogAutomaticLatency(false, 1000));
+    EXPECT_FALSE(mgr.GetDialogError().empty());
+    mgr.CancelFeedDialog();
+
+    // Valid feed URL measures red -> countdown -> green and updates feed latency
+    mgr.OpenEditFeedDialog(0);
+    EXPECT_TRUE(mgr.StartDialogAutomaticLatency(false, 1000));
+    ASSERT_NE(latest_auto_reader, nullptr);
+    EXPECT_EQ(latest_auto_reader->GetUrl(), "rtmp://127.0.0.1:1935/live/gopro");
+
+    latest_auto_reader->PushSolidColor(220, 20, 20);
+    mgr.GetFeedLatencyMeter()->Update(2000);
+    EXPECT_EQ(
+        mgr.GetFeedLatencyMeter()->GetAutoPhase(),
+        LatencyMeterWindow::AutoPhase::kCountdownToGreen);
+
+    mgr.GetFeedLatencyMeter()->Update(5000);
+    EXPECT_EQ(
+        mgr.GetFeedLatencyMeter()->GetAutoPhase(),
+        LatencyMeterWindow::AutoPhase::kWaitingForGreen);
+
+    latest_auto_reader->PushSolidColor(20, 220, 20);
+    mgr.GetFeedLatencyMeter()->Update(5420);
+    EXPECT_EQ(
+        mgr.GetFeedLatencyMeter()->GetAutoPhase(),
+        LatencyMeterWindow::AutoPhase::kMeasured);
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 420);
+    EXPECT_EQ(mgr.GetDialogLatencyText(), "420");
+
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    EXPECT_EQ(feeds[0].latency_ms, 420);
 }
 
 }  // namespace

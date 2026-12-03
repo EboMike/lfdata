@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <vector>
 
 namespace live_renderer {
@@ -290,7 +291,7 @@ void LatencyMeterWindow::ShowModeSelection() {
 void LatencyMeterWindow::Reset(int64_t now_ms) {
     ReleaseFeedResources();
     mode_ = Mode::kManual;
-    start_time_ms_ = now_ms;
+    start_time_ms_ = (now_ms >= 0) ? now_ms : GetSteadyNowMs();
     zero_time_ms_ = 0;
     current_count_ = kCountdownSeconds;
     zero_reached_ = false;
@@ -315,15 +316,36 @@ bool LatencyMeterWindow::StartAutomaticFeed(
     int64_t now_ms) {
     (void)now_ms;
     mode_ = Mode::kAutomatic;
-    const std::string normalized = NormalizeRtmpUrl(address_or_url);
-    if (normalized.empty()) {
+    const std::string trimmed = TrimString(address_or_url);
+    if (trimmed.empty()) {
         rtmp_error_ = "Please enter an RTMP IP address or URL.";
         auto_phase_ = AutoPhase::kEnterAddress;
         return false;
     }
 
+    std::string target_url;
+    bool is_local_file = false;
+    if (trimmed.find("://") != std::string::npos) {
+        target_url = trimmed;
+    } else {
+        std::error_code ec;
+        const std::filesystem::path file_path =
+            std::filesystem::u8path(trimmed);
+        if (std::filesystem::exists(file_path, ec) &&
+            std::filesystem::is_regular_file(file_path, ec)) {
+            target_url = trimmed;
+            is_local_file = true;
+        } else {
+            target_url = NormalizeRtmpUrl(trimmed);
+        }
+    }
+
     std::string validation_error;
-    if (!RtspFeedReader::ValidateStreamUrl(normalized, true, validation_error)) {
+    const bool valid = is_local_file
+        ? RtspFeedReader::ValidateFeedSource(target_url, validation_error)
+        : RtspFeedReader::ValidateStreamUrl(
+              target_url, true, validation_error);
+    if (!valid) {
         rtmp_error_ = validation_error;
         auto_phase_ = AutoPhase::kEnterAddress;
         return false;
@@ -333,13 +355,13 @@ bool LatencyMeterWindow::StartAutomaticFeed(
     if (feed_reader_factory_) {
         feed_reader_ = feed_reader_factory_();
     } else {
-        feed_reader_ = std::make_unique<RtspFeedReader>(true);
+        feed_reader_ = std::make_unique<RtspFeedReader>(!is_local_file);
     }
 
-    if (!feed_reader_ || !feed_reader_->Open(normalized)) {
+    if (!feed_reader_ || !feed_reader_->Open(target_url)) {
         rtmp_error_ = feed_reader_
             ? feed_reader_->GetErrorMessage()
-            : "Failed to create RTMP feed reader.";
+            : "Failed to create feed reader.";
         feed_reader_.reset();
         auto_phase_ = AutoPhase::kEnterAddress;
         return false;
@@ -935,7 +957,7 @@ void LatencyMeterWindow::RenderAutomaticSplitView() {
             ImVec2(img_x, img_y),
             ImVec2(img_x + draw_w, img_y + draw_h));
     } else {
-        std::string status = "Connecting to RTMP feed...";
+        std::string status = "Connecting to feed...";
         if (feed_reader_ &&
             feed_reader_->GetState() == FeedConnectionState::kError) {
             status = "Feed error: " + feed_reader_->GetErrorMessage();

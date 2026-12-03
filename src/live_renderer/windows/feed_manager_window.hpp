@@ -22,6 +22,7 @@
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
+#include "live_renderer/windows/latency_meter_window.hpp"
 
 struct ImGuiContext;
 
@@ -50,6 +51,7 @@ public:
 
     void SetCallbacks(Callbacks callbacks);
     void SetReaderFactory(FeedReaderFactory factory);
+    void SetLatencyBeepCallback(LatencyMeterWindow::BeepCallback callback);
     void SetUIConfig(UIConfig* ui_config);
     void SetFeedStreamManager(FeedStreamManager* stream_manager);
 
@@ -110,10 +112,41 @@ public:
     int GetEditingFeedIndex() const { return editing_feed_index_; }
 
     void SetDialogFields(const std::string& name, const std::string& url);
+    void SetDialogLatencyMs(int64_t latency_ms);
+    bool SetDialogLatencyFromText(const std::string& text);
     std::string GetDialogName() const { return dialog_name_buf_; }
     std::string GetDialogUrl() const { return dialog_url_buf_; }
+    int64_t GetDialogLatencyMs() const { return dialog_latency_ms_; }
+    std::string GetDialogLatencyText() const { return dialog_latency_buf_; }
+    bool IsDialogLatencyValid() const { return dialog_latency_valid_; }
     std::string GetDialogError() const { return dialog_error_message_; }
     FeedConnectionState GetDialogConnectionState() const;
+
+    /**
+     * @brief Starts automatic latency measurement for the current dialog feed.
+     *
+     * @param open_window Whether to open the LatencyMeterWindow OS window.
+     * @param now_ms Optional timestamp in milliseconds for deterministic tests.
+     * @return True if automatic measurement started, false on invalid URL/error.
+     */
+    bool StartDialogAutomaticLatency(
+        bool open_window = true,
+        int64_t now_ms = -1);
+
+    /**
+     * @brief Starts manual latency measurement for the current dialog feed.
+     *
+     * @param open_window Whether to open the LatencyMeterWindow OS window.
+     * @param now_ms Optional timestamp in milliseconds for deterministic tests.
+     * @return True if manual measurement started, false on failure.
+     */
+    bool StartDialogManualLatency(
+        bool open_window = true,
+        int64_t now_ms = -1);
+
+    LatencyMeterWindow* GetFeedLatencyMeter() const {
+        return feed_latency_meter_.get();
+    }
 
     /**
      * @brief Validates the current dialog URL and initiates connection preview.
@@ -155,6 +188,7 @@ private:
     void RenderGridContents();
     void RenderFeedDialog();
     void CloseFeedDialogInternal();
+    void EnsureLatencyMeter();
 
     std::vector<FeedConfig>& feeds_;
     FeedReaderFactory reader_factory_;
@@ -176,9 +210,14 @@ private:
     int editing_feed_index_ = -1;
     char dialog_name_buf_[256]{};
     char dialog_url_buf_[1024]{};
+    int64_t dialog_latency_ms_ = 0;
+    char dialog_latency_buf_[64]{"0"};
+    bool dialog_latency_valid_ = true;
     std::string last_validated_url_;
     std::string dialog_error_message_;
     std::unique_ptr<IFeedReader> dialog_preview_reader_;
+    LatencyMeterWindow::BeepCallback latency_beep_callback_;
+    std::unique_ptr<LatencyMeterWindow> feed_latency_meter_;
 };
 
 }  // namespace live_renderer

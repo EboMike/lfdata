@@ -84,6 +84,7 @@ FeedManagerWindow::FeedManagerWindow(
     : feeds_(feeds),
       reader_factory_(std::move(reader_factory)),
       ui_config_(ui_config) {
+    EnsureLatencyMeter();
     SyncFeedsFromConfig();
 }
 
@@ -97,6 +98,32 @@ void FeedManagerWindow::SetCallbacks(Callbacks callbacks) {
 
 void FeedManagerWindow::SetReaderFactory(FeedReaderFactory factory) {
     reader_factory_ = std::move(factory);
+    if (feed_latency_meter_) {
+        feed_latency_meter_->SetFeedReaderFactory(reader_factory_);
+    }
+}
+
+void FeedManagerWindow::SetLatencyBeepCallback(
+    LatencyMeterWindow::BeepCallback callback) {
+    latency_beep_callback_ = std::move(callback);
+    if (feed_latency_meter_) {
+        feed_latency_meter_->SetBeepCallback(latency_beep_callback_);
+    }
+}
+
+void FeedManagerWindow::EnsureLatencyMeter() {
+    if (feed_latency_meter_) {
+        return;
+    }
+    feed_latency_meter_ = std::make_unique<LatencyMeterWindow>(
+        latency_beep_callback_, reader_factory_);
+    feed_latency_meter_->SetCallbacks({
+        .on_latency_changed = [this](int64_t new_latency_ms) {
+            if (show_feed_dialog_) {
+                SetDialogLatencyMs(new_latency_ms);
+            }
+        }
+    });
 }
 
 void FeedManagerWindow::SetUIConfig(UIConfig* ui_config) {
@@ -322,6 +349,9 @@ void FeedManagerWindow::Close() {
 }
 
 bool FeedManagerWindow::HandleEvent(const SDL_Event& event) {
+    if (feed_latency_meter_ && feed_latency_meter_->HandleEvent(event)) {
+        return true;
+    }
     if (!is_open_ || !sdl_window_) {
         return false;
     }
@@ -401,6 +431,10 @@ void FeedManagerWindow::Render() {
     SDL_GL_SwapWindow(sdl_window_);
 
     ImGui::SetCurrentContext(prev_ctx);
+
+    if (feed_latency_meter_) {
+        feed_latency_meter_->Render();
+    }
 }
 
 void FeedManagerWindow::RenderGridContents() {
@@ -623,6 +657,31 @@ void FeedManagerWindow::RenderFeedDialog() {
     }
 
     ImGui::Spacing();
+    ImGui::TextUnformatted("Latency (ms):");
+    ImGui::SetNextItemWidth(380.0f);
+    if (ImGui::InputText(
+            "##FeedLatencyMs",
+            dialog_latency_buf_,
+            sizeof(dialog_latency_buf_))) {
+        SetDialogLatencyFromText(dialog_latency_buf_);
+    }
+    if (!dialog_latency_valid_) {
+        ImGui::TextColored(
+            ImVec4(0.95f, 0.30f, 0.25f, 1.0f),
+            "Enter a valid integer in milliseconds.");
+    }
+
+    const float latency_btn_w =
+        (380.0f - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    if (ImGui::Button("Automatic latency", ImVec2(latency_btn_w, 0.0f))) {
+        StartDialogAutomaticLatency(true);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Manual latency", ImVec2(latency_btn_w, 0.0f))) {
+        StartDialogManualLatency(true);
+    }
+
+    ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
@@ -731,6 +790,7 @@ void FeedManagerWindow::OpenAddFeedDialog() {
     editing_feed_index_ = -1;
     dialog_name_buf_[0] = '\0';
     dialog_url_buf_[0] = '\0';
+    SetDialogLatencyMs(0);
     last_validated_url_.clear();
     dialog_error_message_.clear();
     show_feed_dialog_ = true;
@@ -743,6 +803,7 @@ void FeedManagerWindow::OpenEditFeedDialog(size_t index) {
     editing_feed_index_ = static_cast<int>(index);
     std::snprintf(dialog_name_buf_, sizeof(dialog_name_buf_), "%s", feeds_[index].name.c_str());
     std::snprintf(dialog_url_buf_, sizeof(dialog_url_buf_), "%s", feeds_[index].url.c_str());
+    SetDialogLatencyMs(feeds_[index].latency_ms);
     last_validated_url_.clear();
     dialog_error_message_.clear();
     show_feed_dialog_ = true;
@@ -753,6 +814,75 @@ void FeedManagerWindow::OpenEditFeedDialog(size_t index) {
 void FeedManagerWindow::SetDialogFields(const std::string& name, const std::string& url) {
     std::snprintf(dialog_name_buf_, sizeof(dialog_name_buf_), "%s", name.c_str());
     std::snprintf(dialog_url_buf_, sizeof(dialog_url_buf_), "%s", url.c_str());
+}
+
+void FeedManagerWindow::SetDialogLatencyMs(int64_t latency_ms) {
+    dialog_latency_ms_ = latency_ms;
+    std::snprintf(
+        dialog_latency_buf_,
+        sizeof(dialog_latency_buf_),
+        "%lld",
+        static_cast<long long>(dialog_latency_ms_));
+    dialog_latency_valid_ = true;
+}
+
+bool FeedManagerWindow::SetDialogLatencyFromText(const std::string& text) {
+    if (std::string(dialog_latency_buf_) != text) {
+        std::snprintf(
+            dialog_latency_buf_,
+            sizeof(dialog_latency_buf_),
+            "%s",
+            text.c_str());
+    }
+    int64_t parsed = 0;
+    if (!LatencyMeterWindow::TryParseLatencyMs(text, parsed)) {
+        dialog_latency_valid_ = false;
+        return false;
+    }
+    dialog_latency_valid_ = true;
+    dialog_latency_ms_ = parsed;
+    if (dialog_error_message_ ==
+        "Latency must be a valid integer in milliseconds.") {
+        dialog_error_message_.clear();
+    }
+    return true;
+}
+
+bool FeedManagerWindow::StartDialogAutomaticLatency(
+    bool open_window,
+    int64_t now_ms) {
+    const std::string url = TrimCopy(dialog_url_buf_);
+    std::string err;
+    if (!RtspFeedReader::ValidateFeedSource(url, err)) {
+        dialog_error_message_ = err;
+        return false;
+    }
+
+    dialog_error_message_.clear();
+    EnsureLatencyMeter();
+    if (open_window && !feed_latency_meter_->Open()) {
+        dialog_error_message_ = "Failed to open latency measurement window.";
+        return false;
+    }
+    feed_latency_meter_->SetLatencyMs(dialog_latency_ms_);
+    if (!feed_latency_meter_->StartAutomaticFeed(url, now_ms)) {
+        dialog_error_message_ = feed_latency_meter_->GetRtmpError();
+        return false;
+    }
+    return true;
+}
+
+bool FeedManagerWindow::StartDialogManualLatency(
+    bool open_window,
+    int64_t now_ms) {
+    EnsureLatencyMeter();
+    if (open_window && !feed_latency_meter_->Open()) {
+        dialog_error_message_ = "Failed to open latency measurement window.";
+        return false;
+    }
+    feed_latency_meter_->SetLatencyMs(dialog_latency_ms_);
+    feed_latency_meter_->Reset(now_ms);
+    return true;
 }
 
 FeedConnectionState FeedManagerWindow::GetDialogConnectionState() const {
@@ -810,7 +940,17 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
         return false;
     }
 
-    FeedConfig cfg{name, url};
+    int64_t parsed_latency_ms = 0;
+    if (!dialog_latency_valid_ ||
+        !LatencyMeterWindow::TryParseLatencyMs(
+            dialog_latency_buf_, parsed_latency_ms)) {
+        dialog_error_message_ =
+            "Latency must be a valid integer in milliseconds.";
+        return false;
+    }
+    dialog_latency_ms_ = parsed_latency_ms;
+
+    FeedConfig cfg{name, url, dialog_latency_ms_};
     bool ui_changed = false;
     if (editing_feed_index_ >= 0 &&
         editing_feed_index_ < static_cast<int>(feeds_.size())) {
@@ -902,6 +1042,9 @@ bool FeedManagerWindow::RemoveEditingFeed() {
 }
 
 void FeedManagerWindow::CloseFeedDialogInternal() {
+    if (feed_latency_meter_) {
+        feed_latency_meter_->Close();
+    }
     if (dialog_preview_reader_) {
         dialog_preview_reader_->Close();
         dialog_preview_reader_.reset();
@@ -909,6 +1052,7 @@ void FeedManagerWindow::CloseFeedDialogInternal() {
     show_feed_dialog_ = false;
     pending_open_feed_dialog_ = false;
     editing_feed_index_ = -1;
+    SetDialogLatencyMs(0);
     last_validated_url_.clear();
     dialog_error_message_.clear();
 }

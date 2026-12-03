@@ -136,12 +136,17 @@ the window.
 Click **Feeds** in the Control window to manage live RTSP/RTMP camera feeds or
 looping video files shown in a responsive grid:
 
-* Click **Add new feed** to open **Feed Settings** and enter a **Name** and
+* Click **Add new feed** to open **Feed Settings** and enter a **Name**,
   either an **RTSP/RTMP URL** or pick a local **Video File** using
-  **Browse...** (video files play on repeat as a feed). The dialog validates and
-  previews the stream live.
-* Click any feed cell in the grid to edit its **Name**, **RTSP/RTMP URL**, or
-  **Video File**, or click **Remove** to delete it.
+  **Browse...** (video files play on repeat as a feed), and an optional
+  **Latency (ms)** offset (defaults to `0`). The dialog validates and previews
+  the stream live.
+* Use **Automatic latency** (measures delay directly against the feed's stream
+  using the red/green detector) or **Manual latency** (5-second countdown with
+  beep and space/button response) inside **Feed Settings** to measure and
+  populate **Latency (ms)** for that feed.
+* Click any feed cell in the grid to edit its **Name**, **RTSP/RTMP URL**,
+  **Video File**, or **Latency (ms)**, or click **Remove** to delete it.
 * Use the container dropdown under a feed's name to assign that feed to one of
   the feed containers configured in the UI layout (or `(None)` to unassign it).
 

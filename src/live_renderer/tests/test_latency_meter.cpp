@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
+#include <fstream>
+
 #include "live_renderer/network/protocol_parser.hpp"
 #include "live_renderer/network/tcp_consumer_client.hpp"
 #include "live_renderer/state/live_state_store.hpp"
@@ -329,6 +332,29 @@ TEST(LatencyMeterWindowTest, ManualAndAutomaticMeasurementsUpdateLatencySetting)
     EXPECT_EQ(meter.GetLatencyMs(), 310);
     EXPECT_EQ(callback_count, 2);
     EXPECT_EQ(last_callback_value, 310);
+}
+
+TEST(LatencyMeterWindowTest, AutomaticModeAcceptsRtspUrlAndLocalVideoFile) {
+    MockFeedReader* mock_ptr = nullptr;
+    LatencyMeterWindow meter(nullptr, [&]() {
+        auto ptr = std::make_unique<MockFeedReader>();
+        mock_ptr = ptr.get();
+        return ptr;
+    });
+
+    EXPECT_TRUE(meter.StartAutomaticFeed("rtsp://10.0.0.50:554/live", 1000));
+    ASSERT_NE(mock_ptr, nullptr);
+    EXPECT_EQ(mock_ptr->opened_url, "rtsp://10.0.0.50:554/live");
+
+    const std::string temp_video = "test_latency_auto_video.mp4";
+    {
+        std::ofstream ofs(temp_video, std::ios::binary);
+        ofs << "dummy";
+    }
+    EXPECT_TRUE(meter.StartAutomaticFeed(temp_video, 2000));
+    ASSERT_NE(mock_ptr, nullptr);
+    EXPECT_EQ(mock_ptr->opened_url, temp_video);
+    std::filesystem::remove(temp_video);
 }
 
 }  // namespace

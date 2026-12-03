@@ -63,6 +63,9 @@ bool ConfigSerializer::LoadGlobalConfig(
                 if (feed_node["url"]) {
                     feed.url = feed_node["url"].as<std::string>();
                 }
+                if (feed_node["latency_ms"]) {
+                    feed.latency_ms = feed_node["latency_ms"].as<int64_t>();
+                }
                 if (!feed.name.empty() || !feed.url.empty()) {
                     out_config.feeds.push_back(std::move(feed));
                 }
@@ -103,6 +106,8 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
                 out << YAML::BeginMap;
                 out << YAML::Key << "name" << YAML::Value << feed.name;
                 out << YAML::Key << "url" << YAML::Value << feed.url;
+                out << YAML::Key << "latency_ms" << YAML::Value
+                    << feed.latency_ms;
                 out << YAML::EndMap;
             }
             out << YAML::EndSeq;

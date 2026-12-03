@@ -638,15 +638,18 @@ automatic reconnect on disconnect or error), even when the Feed Manager window
 is closed, so any feed is immediately ready when assigned to a container.
 
 Clicking on "Add new feed" opens a dialog to add a feed. The dialog has a "Name"
-edit field, and a text field for the RTSP/RTMP URL or video file path (with a
-"Browse..." button to pick a local video file, which plays on repeat). There are
-"OK" and "Cancel" buttons at the bottom.
+edit field, a text field for the RTSP/RTMP URL or video file path (with a
+"Browse..." button to pick a local video file, which plays on repeat), and a
+"Latency (ms)" text field (defaulting to `0`). Underneath the latency field are
+two buttons, "Automatic latency" and "Manual latency", which launch the existing
+automatic or manual latency measurement flow to determine and update the feed's
+latency setting. There are "OK" and "Cancel" buttons at the bottom.
 
 The dialog will validate the URL and connect after the URL has been entered, and
 show an error text underneath the text field if the URL is invalid.
 
 Clicking on a feed in the grid in the feed manager brings up an edit dialog that
-is identical to the "add new feed" dialog.
+is identical to the "add new feed" dialog (plus a "Remove" button).
 
 ## Latency
 
