@@ -164,20 +164,57 @@ code changes. Be sure to maintain this order:
 
 ## Code structure
 
-The code uses the following directories:
+The repository has three main components under `src/`:
 
-- **`model/`**: Model classes, enums, definitions.
-  - **`model/constants/`**: Directory for files with enums, constants.
-  - **`model/objects/`**: Directory for model objects - typically items that are
-    created by importing data, and stored in databases.
-  - **`model/gametypes/`**: Directory for files that are specific to certain
-    game types, such as SM5. This should only be used for files that are very
-    specific to a game type, like those with "sm5" in their name.
-- **`replay/`**: Recreating the game state for a game, using events to play back
-  all actions of the game.
-- **`storage/`**: Code to interact with storage systems, like SQL databases.
-- **`video/`**: Code to generate videos.
-- **`importer/**: Code to import game data, such as from TDF files.
+- **`src/lfdata/`**: Python library, HUD overlay generator, audio tools, and
+  Tkinter UI.
+  - **`model/`**: Model classes, enums, definitions.
+    - **`model/constants/`**: Directory for files with enums, constants.
+    - **`model/objects/`**: Directory for model objects - typically items that
+      are created by importing data, and stored in databases.
+    - **`model/gametypes/`**: Directory for files that are specific to certain
+      game types, such as SM5. This should only be used for files that are very
+      specific to a game type, like those with "sm5" in their name.
+  - **`replay/`**: Recreating the game state for a game, using events to play
+    back all actions of the game.
+  - **`storage/`**: Code to interact with storage systems, like SQL databases.
+  - **`video/`**: Code to generate videos.
+  - **`importer/`**: Code to import game data, such as from TDF files.
+- **`src/lflive/`**: Python live TDF feeder and TCP server (`lflive`,
+  `tdf-feeder`).
+- **`src/live_renderer/`**: C++20/SDL2/OpenGL/Dear ImGui live renderer and
+  GoogleTest suite.
+
+## Live Renderer (C++)
+
+- **Build & Test (Windows)**:
+  - Build both executable and tests with:
+    `.\scripts\build_renderer.ps1 -Config Release -Target all`
+    (use `-Target live_renderer` or `-Target live_renderer_tests` for single
+    targets).
+  - Run all C++ unit tests with `.\build\Release\live_renderer_tests.exe`
+    (or filter with `--gtest_filter=...`).
+  - Launch the renderer with `.\scripts\run_renderer.ps1` (supports
+    `--lfstats-test-mode` and `--max-frames`).
+- **CMake registration**:
+  - Register any new `.cpp` source files in `CORE_SOURCES` and new test files
+    in `live_renderer_tests` in `src/live_renderer/CMakeLists.txt`.
+- **Versioning**:
+  - Every update to `live_renderer` must increment `kLiveRendererVersion` in
+    `src/live_renderer/version.hpp` AND update the matching version assertion
+    in `MainControlWindowTest.AboutModalAndMetadata`
+    (`src/live_renderer/tests/test_main_control_window.cpp`).
+- **Testing & UI decoupling**:
+  - Expose deterministic state-machine or programmatic dialog APIs on window
+    classes so unit tests can exercise behavior headlessly without creating
+    OS/OpenGL windows.
+
+## Python formatting and tests
+
+- Run Python tests with `pytest` (configured in `pyproject.toml` with
+  `testpaths = ["tests"]` and `pythonpath = ["src"]`).
+- Format and lint Python code with `ruff` (80-char line length, single quotes)
+  or `black`.
 
 ## Main command line tool interface
 
