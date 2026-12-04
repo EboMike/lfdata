@@ -529,6 +529,88 @@ class HudMerger:
 
         return ';'.join(filters)
 
+    def _extract_filter_parameters(
+        self,
+        ffmpeg_parameters: str | list[str] | None,
+    ) -> tuple[list[str], list[str], list[str]]:
+        """Extract -vf/-af filter arguments from extra FFmpeg parameters.
+
+        FFmpeg forbids combining -vf, -af, or -filter with -filter_complex for
+        the same output stream, so those filter chains must be folded into the
+        complex filtergraph instead.
+
+        Args:
+            ffmpeg_parameters: Raw FFmpeg parameters as a string or arg list.
+
+        Returns:
+            Tuple of (video_filters, audio_filters, remaining_args).
+        """
+        if not ffmpeg_parameters:
+            return ([], [], [])
+
+        tokens = (
+            shlex.split(ffmpeg_parameters)
+            if isinstance(ffmpeg_parameters, str)
+            else list(ffmpeg_parameters)
+        )
+        video_flags = ('-vf', '-filter:v', '-filter:v:0', '-filter')
+        audio_flags = ('-af', '-filter:a', '-filter:a:0')
+
+        video_filters: list[str] = []
+        audio_filters: list[str] = []
+        remaining_args: list[str] = []
+
+        idx = 0
+        while idx < len(tokens):
+            token = tokens[idx]
+            if token in video_flags and idx + 1 < len(tokens):
+                val = tokens[idx + 1].strip()
+                if val:
+                    video_filters.append(val)
+                idx += 2
+                continue
+            if token in audio_flags and idx + 1 < len(tokens):
+                val = tokens[idx + 1].strip()
+                if val:
+                    audio_filters.append(val)
+                idx += 2
+                continue
+            remaining_args.append(token)
+            idx += 1
+
+        return (video_filters, audio_filters, remaining_args)
+
+    def _append_output_filters(
+        self,
+        filter_complex: str,
+        video_filters: list[str],
+        audio_filters: list[str],
+        has_audio: bool,
+    ) -> str:
+        """Append extracted video/audio filters to [outv]/[outa] streams.
+
+        Args:
+            filter_complex: Base FFmpeg filter_complex graph string.
+            video_filters: Video filter expressions to apply to [outv].
+            audio_filters: Audio filter expressions to apply to [outa].
+            has_audio: Whether the filtergraph produces an [outa] stream.
+
+        Returns:
+            Updated filter_complex string with output filters appended.
+        """
+        result = filter_complex
+        if video_filters:
+            vf_expr = ','.join(video_filters)
+            result = result.replace('[outv]', '[pre_outv]')
+            result = f'{result};[pre_outv]{vf_expr}[outv]'
+
+        if audio_filters and has_audio:
+            af_expr = ','.join(audio_filters)
+            result = result.replace('[outa]', '[pre_outa]')
+            result = f'{result};[pre_outa]{af_expr}[outa]'
+
+        return result
+
     def build_ffmpeg_command(
         self,
         options: HudMergeOptions,
@@ -560,6 +642,12 @@ class HudMerger:
             start_ms=options.start_ms,
         )
 
+        video_filters, audio_filters, extra_args = (
+            self._extract_filter_parameters(
+                ffmpeg_parameters=options.ffmpeg_parameters
+            )
+        )
+
         filter_complex = self.build_filter_complex(
             gopro_meta=gopro_meta,
             hud_meta=hud_meta,
@@ -568,6 +656,12 @@ class HudMerger:
             fade_start_ms=fade_st_ms,
             lut_path=options.lut_path,
             start_ms=options.start_ms,
+        )
+        filter_complex = self._append_output_filters(
+            filter_complex=filter_complex,
+            video_filters=video_filters,
+            audio_filters=audio_filters,
+            has_audio=all_have_audio,
         )
 
         cmd: list[str] = [
@@ -606,11 +700,8 @@ class HudMerger:
             ]
         )
 
-        if options.ffmpeg_parameters:
-            if isinstance(options.ffmpeg_parameters, str):
-                cmd.extend(shlex.split(options.ffmpeg_parameters))
-            else:
-                cmd.extend(options.ffmpeg_parameters)
+        if extra_args:
+            cmd.extend(extra_args)
 
         cmd.append(str(options.output_path))
         return cmd

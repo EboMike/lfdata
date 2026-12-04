@@ -938,3 +938,114 @@ def test_merger_get_best_h264_encoder_cached():
         assert enc2 == 'h264_nvenc'
         mock_detect.assert_called_once()
 
+
+def test_build_ffmpeg_command_folds_vf_into_filter_complex():
+    merger = HudMerger()
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        ffmpeg_parameters='-vf "hqdn3d=4.0:3.0:6.0:4.5" -b:v 15M',
+    )
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=40000,
+        has_audio=True,
+    )
+    hud = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=50000,
+        has_audio=False,
+    )
+
+    cmd = merger.build_ffmpeg_command(
+        options=options,
+        gopro_meta=gopro,
+        hud_meta=hud,
+    )
+
+    assert '-vf' not in cmd
+    assert '-b:v' in cmd
+    assert '15M' in cmd
+    fc_idx = cmd.index('-filter_complex')
+    fc = cmd[fc_idx + 1]
+    assert '[pre_outv]' in fc
+    assert '[pre_outv]hqdn3d=4.0:3.0:6.0:4.5[outv]' in fc
+
+
+def test_build_ffmpeg_command_folds_af_and_filter_v_into_filter_complex():
+    merger = HudMerger()
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        ffmpeg_parameters=[
+            '-filter:v',
+            'eq=brightness=0.05',
+            '-af',
+            'volume=0.8',
+        ],
+    )
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=40000,
+        has_audio=True,
+    )
+    hud = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=50000,
+        has_audio=False,
+    )
+
+    cmd = merger.build_ffmpeg_command(
+        options=options,
+        gopro_meta=gopro,
+        hud_meta=hud,
+    )
+
+    assert '-filter:v' not in cmd
+    assert '-af' not in cmd
+    fc = cmd[cmd.index('-filter_complex') + 1]
+    assert '[pre_outv]eq=brightness=0.05[outv]' in fc
+    assert '[pre_outa]volume=0.8[outa]' in fc
+
+
+def test_build_ffmpeg_command_ignores_af_when_no_audio_stream():
+    merger = HudMerger()
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        ffmpeg_parameters='-af volume=0.8 -filter hqdn3d=4.0:3.0:6.0:4.5',
+    )
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=40000,
+        has_audio=False,
+    )
+    hud = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=50000,
+        has_audio=False,
+    )
+
+    cmd = merger.build_ffmpeg_command(
+        options=options,
+        gopro_meta=gopro,
+        hud_meta=hud,
+    )
+
+    assert '-af' not in cmd
+    assert '-filter' not in cmd
+    fc = cmd[cmd.index('-filter_complex') + 1]
+    assert '[pre_outv]hqdn3d=4.0:3.0:6.0:4.5[outv]' in fc
+    assert '[outa]' not in fc
