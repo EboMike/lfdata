@@ -340,7 +340,26 @@ void VisualizationWindow::GenerateElementCommands(
             batch);
     }
 
-    if (resolved_el.type == "user_text" ||
+    if (resolved_el.type == "team_point_diff") {
+        std::string leading_rgb;
+        const std::string diff_str = RichTextLayout::ComputeTeamPointDiff(
+            state, &leading_rgb);
+        if (!diff_str.empty()) {
+            ElementConfig text_el = resolved_el;
+            if (text_el.text.empty()) {
+                text_el.text = "{team_point_diff}";
+            }
+            if (!leading_rgb.empty()) {
+                text_el.color = leading_rgb;
+            }
+            TextComponent::GenerateUserTextCommands(
+                text_el,
+                state,
+                content_px_rect,
+                static_cast<float>(GetHeight()),
+                batch);
+        }
+    } else if (resolved_el.type == "user_text" ||
         resolved_el.type == "competition_name" ||
         resolved_el.type == "competition_team_1_name" ||
         resolved_el.type == "competition_team_2_name" ||

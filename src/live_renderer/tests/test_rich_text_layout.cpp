@@ -113,3 +113,40 @@ TEST(RichTextLayoutTest, VerticalSpacingCalculation) {
     EXPECT_FLOAT_EQ(sp400, 2.5f);
 }
 
+TEST(RichTextLayoutTest, TeamPointDiffPlaceholderAndLeadingColor) {
+    GameStateSnapshot state;
+    std::string leading_rgb;
+
+    // Fewer than 2 teams -> empty
+    EXPECT_EQ(RichTextLayout::ComputeTeamPointDiff(state, &leading_rgb), "");
+    EXPECT_EQ(leading_rgb, "");
+
+    TeamSnapshot t1{1, "Red", "#ff0000", 5000, 0, {}};
+    state.teams[1] = t1;
+    EXPECT_EQ(RichTextLayout::ComputeTeamPointDiff(state, &leading_rgb), "");
+
+    // Tied teams -> empty
+    TeamSnapshot t2{2, "Blue", "#0000ff", 5000, 0, {}};
+    state.teams[2] = t2;
+    EXPECT_EQ(RichTextLayout::ComputeTeamPointDiff(state, &leading_rgb), "");
+    EXPECT_EQ(leading_rgb, "");
+    EXPECT_EQ(
+        RichTextLayout::SubstitutePlaceholders("Lead: {team_point_diff}", state),
+        "Lead: ");
+
+    // Team 2 ahead -> positive diff + Team 2 color
+    state.teams[2].score = 6250;
+    EXPECT_EQ(
+        RichTextLayout::ComputeTeamPointDiff(state, &leading_rgb), "1250");
+    EXPECT_EQ(leading_rgb, "#0000ff");
+    EXPECT_EQ(
+        RichTextLayout::SubstitutePlaceholders("+{team_point_diff}", state),
+        "+1250");
+
+    // Team 1 ahead -> positive diff + Team 1 color
+    state.teams[1].score = 7000;
+    EXPECT_EQ(
+        RichTextLayout::ComputeTeamPointDiff(state, &leading_rgb), "750");
+    EXPECT_EQ(leading_rgb, "#ff0000");
+}
+

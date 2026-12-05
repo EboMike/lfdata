@@ -35,12 +35,24 @@ public:
      *        {next_scheduled_competition_short_game_name},
      *        {current_competition_long_game_name},
      *        {next_scheduled_competition_long_game_name},
-     *        {current_competition_game_name_no_prefix}, and
-     *        {next_scheduled_competition_game_name_no_prefix}.
+     *        {current_competition_game_name_no_prefix},
+     *        {next_scheduled_competition_game_name_no_prefix}, and
+     *        {team_point_diff}.
      */
     static std::string SubstitutePlaceholders(
         std::string_view raw_text,
         const GameStateSnapshot& state);
+
+    /**
+     * @brief Computes the positive score difference between the top two teams.
+     *
+     * Returns an empty string if fewer than two teams exist or if the top
+     * two teams are tied (difference is 0). Optionally outputs the leading
+     * team's RGB hex color.
+     */
+    static std::string ComputeTeamPointDiff(
+        const GameStateSnapshot& state,
+        std::string* out_leading_team_rgb = nullptr);
 
     /**
      * @brief Parses <font color="#RRGGBB">...</font> tags and [img:path] into styled TextRuns.

@@ -371,6 +371,7 @@ void ElementPropertyInspector::RenderTextControls(
     ElementConfig& element, const UIConfig& ui_config) {
     const bool is_textual = (
         element.type == "user_text" ||
+        element.type == "team_point_diff" ||
         element.type == "game_timer" ||
         element.type == "event_scroller" ||
         element.type == "important_game_messages" ||
@@ -1216,6 +1217,8 @@ ElementPropertyInspector::GetTemplateArguments() {
          "(e.g. Team A vs Team B)."},
         {"{next_scheduled_competition_game_name_no_prefix}", "Game",
          "Game name without prefix for the next scheduled competition game."},
+        {"{team_point_diff}", "Game",
+         "Positive score difference between the two teams, or empty when tied."},
         {"{name}", "Player",
          "Player display name (empty for dummy or unfilled slots)."},
         {"{player_name}", "Player",

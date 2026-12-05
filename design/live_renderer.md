@@ -93,6 +93,9 @@ Strings also support placeholders. These are:
 - **{next_scheduled_competition_game_name_no_prefix}**: Game name without the
   short game name prefix for the next scheduled competition game (e.g.,
   `Team A vs Team B`), or empty string if none.
+- **{team_point_diff}**: Positive score difference between the two teams, or
+  empty string if the score difference is 0 (tied) or fewer than two teams
+  exist.
 
 Some placeholders exist in the context of a template that involves one player
 (player profile, player score row):

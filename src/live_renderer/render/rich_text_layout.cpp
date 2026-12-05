@@ -3,6 +3,41 @@
 
 namespace live_renderer {
 
+std::string RichTextLayout::ComputeTeamPointDiff(
+    const GameStateSnapshot& state,
+    std::string* out_leading_team_rgb) {
+    if (out_leading_team_rgb) {
+        out_leading_team_rgb->clear();
+    }
+    if (state.teams.size() < 2) {
+        return "";
+    }
+
+    const TeamSnapshot* best = nullptr;
+    const TeamSnapshot* second = nullptr;
+    for (const auto& [id, team] : state.teams) {
+        (void)id;
+        if (best == nullptr || team.score > best->score) {
+            second = best;
+            best = &team;
+        } else if (second == nullptr || team.score > second->score) {
+            second = &team;
+        }
+    }
+
+    if (best == nullptr || second == nullptr) {
+        return "";
+    }
+    const int diff = best->score - second->score;
+    if (diff <= 0) {
+        return "";
+    }
+    if (out_leading_team_rgb) {
+        *out_leading_team_rgb = best->rgb;
+    }
+    return std::to_string(diff);
+}
+
 std::string RichTextLayout::SubstitutePlaceholders(
     std::string_view raw_text,
     const GameStateSnapshot& state) {
@@ -71,6 +106,7 @@ std::string RichTextLayout::SubstitutePlaceholders(
         result,
         "{next_scheduled_competition_game_name_no_prefix}",
         state.next_scheduled_competition_game_name_no_prefix);
+    replace_all(result, "{team_point_diff}", ComputeTeamPointDiff(state));
 
     return result;
 }

@@ -1964,6 +1964,50 @@ TEST(VisualizationWindowTest, TextBorderGlobalDefaultAndPerElementOverride) {
     EXPECT_FLOAT_EQ(batch.commands[2].outline_size_px, 1.2f);
 }
 
+TEST(VisualizationWindowTest, TeamPointDiffElementBehavior) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1280, 720};
+
+    ElementConfig diff_el;
+    diff_el.type = "team_point_diff";
+    diff_el.rect = {0.4f, 0.05f, 0.2f, 0.1f};
+    wcfg.elements.push_back(diff_el);
+
+    VisualizationWindow win(wcfg, ui);
+
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 5000, 0, {}};
+    state.teams[2] = TeamSnapshot{2, "Blue", "#0000ff", 5000, 0, {}};
+
+    // Tied (diff == 0) -> nothing shown
+    auto tied_batch = win.GenerateBatch(state);
+    EXPECT_TRUE(tied_batch.commands.empty());
+
+    // Team 2 ahead -> shows "1500" in Blue (#0000ff)
+    state.teams[2].score = 6500;
+    auto blue_batch = win.GenerateBatch(state);
+    ASSERT_EQ(blue_batch.commands.size(), 1u);
+    EXPECT_EQ(blue_batch.commands[0].type, RenderCommand::Type::Text);
+    EXPECT_EQ(blue_batch.commands[0].text, "1500");
+    EXPECT_EQ(blue_batch.commands[0].hex_color, "#0000ff");
+
+    // Team 1 ahead with custom text pattern -> shows "+500" in Red (#ff0000)
+    wcfg.elements[0].text = "+{team_point_diff}";
+    VisualizationWindow custom_win(wcfg, ui);
+    state.teams[1].score = 7000;
+    auto red_batch = custom_win.GenerateBatch(state);
+    ASSERT_EQ(red_batch.commands.size(), 1u);
+    EXPECT_EQ(red_batch.commands[0].text, "+500");
+    EXPECT_EQ(red_batch.commands[0].hex_color, "#ff0000");
+
+    // Tied with custom text pattern -> still nothing shown
+    state.teams[2].score = 7000;
+    auto custom_tied_batch = custom_win.GenerateBatch(state);
+    EXPECT_TRUE(custom_tied_batch.commands.empty());
+}
+
 
 
 

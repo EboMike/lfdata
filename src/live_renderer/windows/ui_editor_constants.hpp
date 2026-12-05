@@ -10,6 +10,7 @@ inline constexpr const char* const kTopLevelElementTypes[] = {
     "competition_team_2_name",
     "next_scheduled_game_team_1_name",
     "next_scheduled_game_team_2_name",
+    "team_point_diff",
     "game_timer",
     "user_image",
     "movie",

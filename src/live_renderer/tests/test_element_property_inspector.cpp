@@ -74,6 +74,7 @@ TEST_F(
         has_placeholder("{current_competition_game_name_no_prefix}"));
     EXPECT_TRUE(
         has_placeholder("{next_scheduled_competition_game_name_no_prefix}"));
+    EXPECT_TRUE(has_placeholder("{team_point_diff}"));
 
     EXPECT_TRUE(has_placeholder("{name}"));
     EXPECT_TRUE(has_placeholder("{player_name}"));
