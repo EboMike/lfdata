@@ -1690,6 +1690,138 @@ TEST(VisualizationWindowTest, ScorecardRowRendersTeamLogo) {
     EXPECT_EQ(logos[1], "assets/custom_fallback.png");
 }
 
+TEST(VisualizationWindowTest, ScorecardRowRespectsZPositionAndOpacity) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 12;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.05f};
+
+    // Place player_profile_picture (z=1, opacity=1.0) BEFORE team_logo (z=0, opacity=0.4)
+    ElementConfig pic_el;
+    pic_el.type = "player_profile_picture";
+    pic_el.rect = {0.0f, 0.0f, 0.1f, 1.0f};
+    pic_el.z_position = 1;
+    pic_el.opacity = 1.0f;
+    row_tmpl.elements.push_back(pic_el);
+
+    ElementConfig logo_el;
+    logo_el.type = "team_logo";
+    logo_el.rect = {0.0f, 0.0f, 0.1f, 1.0f};
+    logo_el.z_position = 0;
+    logo_el.opacity = 0.4f;
+    row_tmpl.elements.push_back(logo_el);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 3;
+    wcfg.rect = {0, 0, 1000, 1000};
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 12;
+    sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
+    wcfg.elements.push_back(sc_el);
+
+    GameStateSnapshot state;
+    TeamSnapshot team;
+    team.id = 1;
+    team.rgb = "#ff0000";
+    team.player_ids = {1};
+    state.teams[1] = team;
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1};
+
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.picture_url = "https://example.com/alpha.png";
+    p1.team_logo_url = "https://example.com/team_alpha.png";
+    state.players[1] = p1;
+
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    std::vector<RenderCommand> quads;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::TexturedQuad) {
+            quads.push_back(cmd);
+        }
+    }
+    // team_logo (z=0, opacity=0.4) must render first, then player_profile_picture (z=1, opacity=1.0)
+    ASSERT_EQ(quads.size(), 2u);
+    EXPECT_EQ(quads[0].texture_asset, "https://example.com/team_alpha.png");
+    EXPECT_FLOAT_EQ(quads[0].opacity, 0.4f);
+    EXPECT_EQ(quads[1].texture_asset, "https://example.com/alpha.png");
+    EXPECT_FLOAT_EQ(quads[1].opacity, 1.0f);
+}
+
+TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
+    UIConfig ui;
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 13;
+    prof_tmpl.type = "player_profile";
+    prof_tmpl.size = {0.2f, 0.2f};
+
+    ElementConfig pic_el;
+    pic_el.type = "player_profile_picture";
+    pic_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    pic_el.z_position = 1;
+    pic_el.opacity = 1.0f;
+    prof_tmpl.elements.push_back(pic_el);
+
+    ElementConfig logo_el;
+    logo_el.type = "team_logo";
+    logo_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    logo_el.z_position = 0;
+    logo_el.opacity = 0.4f;
+    prof_tmpl.elements.push_back(logo_el);
+    ui.templates.push_back(prof_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 4;
+    wcfg.rect = {0, 0, 1000, 1000};
+    ElementConfig roster;
+    roster.type = "team_roster";
+    roster.team_index = 0;
+    roster.player_profile_template_id = 13;
+    roster.rect = {0.0f, 0.0f, 0.5f, 0.5f};
+    wcfg.elements.push_back(roster);
+
+    GameStateSnapshot state;
+    TeamSnapshot team;
+    team.id = 1;
+    team.rgb = "#ff0000";
+    team.player_ids = {1};
+    state.teams[1] = team;
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1};
+
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.picture_url = "https://example.com/alpha.png";
+    p1.team_logo_url = "https://example.com/team_alpha.png";
+    state.players[1] = p1;
+
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    std::vector<RenderCommand> quads;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::TexturedQuad) {
+            quads.push_back(cmd);
+        }
+    }
+    ASSERT_EQ(quads.size(), 2u);
+    EXPECT_EQ(quads[0].texture_asset, "https://example.com/team_alpha.png");
+    EXPECT_FLOAT_EQ(quads[0].opacity, 0.4f);
+    EXPECT_EQ(quads[1].texture_asset, "https://example.com/alpha.png");
+    EXPECT_FLOAT_EQ(quads[1].opacity, 1.0f);
+}
+
 TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
     UIConfig ui;
     WindowConfig wcfg;

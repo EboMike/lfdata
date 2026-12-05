@@ -77,6 +77,21 @@ bool IsTopLevelPlayerElementType(const std::string& type) {
         type != "team_logo";
 }
 
+std::vector<size_t> GetZSortedElementIndices(
+    const std::vector<ElementConfig>& elements) {
+    std::vector<size_t> indices(elements.size());
+    for (size_t i = 0; i < elements.size(); ++i) {
+        indices[i] = i;
+    }
+    std::stable_sort(
+        indices.begin(),
+        indices.end(),
+        [&elements](size_t a, size_t b) {
+            return elements[a].z_position < elements[b].z_position;
+        });
+    return indices;
+}
+
 }  // namespace
 
 VisualizationWindow::VisualizationWindow(WindowConfig config, const UIConfig& ui_config)
@@ -995,7 +1010,10 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
         GenerateBackgroundCommands(
             header_tmpl->background, header_pad_rect, team_id, state, batch);
 
-        for (const auto& hel : header_tmpl->elements) {
+        const auto header_order = GetZSortedElementIndices(
+            header_tmpl->elements);
+        for (size_t h_idx : header_order) {
+            const auto& hel = header_tmpl->elements[h_idx];
             std::array<float, 4> hp_rect{
                 header_rect[0] + (hel.rect[0] * header_width_px),
                 header_rect[1] + (hel.rect[1] * header_height_px),
@@ -1064,6 +1082,9 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
     const float r_mar_u = row_tmpl ? (row_tmpl->margin.up * row_height_px) : 0.0f;
     const float r_mar_d = row_tmpl ? (row_tmpl->margin.down * row_height_px) : 0.0f;
     const float row_spacing = 2.0f + scaled_spacing;
+    const std::vector<size_t> row_order = row_tmpl
+        ? GetZSortedElementIndices(row_tmpl->elements)
+        : std::vector<size_t>{};
     for (size_t row_idx = 0; row_idx < player_ids.size(); ++row_idx) {
         int pid = player_ids[row_idx];
         auto pit = state.players.find(pid);
@@ -1136,9 +1157,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
             GenerateBackgroundCommands(
                 row_tmpl->background, row_pad_rect, team_id, state, batch);
 
-            for (size_t rel_idx = 0;
-                 rel_idx < row_tmpl->elements.size();
-                 ++rel_idx) {
+            for (size_t rel_idx : row_order) {
                 const auto& rel = row_tmpl->elements[rel_idx];
                 std::pair<float, float> el_shake{0.0f, 0.0f};
                 if (rel.shake_on_down.IsEnabled()) {
@@ -1496,7 +1515,9 @@ void VisualizationWindow::RenderPlayerProfileCard(
         }
     }
 
-    for (size_t el_idx = 0; el_idx < profile_tmpl->elements.size(); ++el_idx) {
+    const auto profile_order = GetZSortedElementIndices(
+        profile_tmpl->elements);
+    for (size_t el_idx : profile_order) {
         const auto& pel = profile_tmpl->elements[el_idx];
 
         std::pair<float, float> el_shake{0.0f, 0.0f};
