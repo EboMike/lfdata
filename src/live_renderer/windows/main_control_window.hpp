@@ -39,7 +39,6 @@ public:
         std::function<void()> on_reconnect;
         std::function<void()> on_enter_ui_editor;
         std::function<void()> on_open_feeds;
-        std::function<void()> on_open_latency_meter;
         std::function<void(const std::string& config_path)> on_open_configuration;
         std::function<void(const GlobalConfig& new_config)> on_save_settings;
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
@@ -127,7 +126,6 @@ public:
     void ClickReconnect();
     void ClickUIEditor();
     void ClickFeeds();
-    void ClickLatencyMeter();
     void ClickQuit();
     void ConfirmQuit();
     void CancelQuit();

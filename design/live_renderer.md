@@ -641,7 +641,6 @@ Underneath, it has buttons with the following options:
 - **Tournament**: Opens the tournament settings dialog, described below.
 - **UI Editor**: Begins the UI editor mode, described below.
 - **Feeds**: Opens a window with the feed manager, described below.
-- **Latency**: Opens a window with the latency adjustments, described below.
 - **Stream Settings**: Opens a dialog with `Add realtime delay` (checkbox) and
   `Stream Latency` (ms). When enabled, incoming protocol events are delayed
   until `game_start_wall_time_ms + event_offset_ms + stream_latency_ms`, and
@@ -704,20 +703,10 @@ show an error text underneath the text field if the URL is invalid.
 Clicking on a feed in the grid in the feed manager brings up an edit dialog that
 is identical to the "add new feed" dialog (plus a "Remove" button).
 
-## Latency
+## Feed Latency Measurement
 
-The latency window shows the current latency in milliseconds. It allows for
-adjusting it through a textfield.
-
-Changes to the latency setting will be immediate.
-
-Underneath are two buttons:
-
-- Automatic latency (RTMP)
-
-- Manual latency measurement
-
-If either of the buttons is pressed, a latency measurement system will begin:
+Inside **Feed Settings** (under **Feeds**), clicking **Automatic latency** or
+**Manual latency** opens the latency measurement window:
 
 ### Manual
 

@@ -50,7 +50,6 @@ local preferences file.
 * **Tournament**: Opens the **Tournament Settings** dialog.
 * **UI Editor**: Switches the Control window into **UI Editor Mode**.
 * **Feeds**: Opens the **Feed Manager** window.
-* **Latency**: Opens the **Latency** adjustment and measurement window.
 * **Stream Settings**: Opens the **Stream Settings** dialog to configure
   realtime event delay.
 * **Quit**: Opens a confirmation dialog to exit the application.
@@ -162,21 +161,6 @@ looping video files shown in a responsive grid:
   the feed containers configured in the UI layout (or `(None)` to unassign it).
 
 Changes are saved to the global configuration YAML file.
-
-## Latency Window
-
-Click **Latency** in the Control window to view or calibrate livestream delay:
-
-* **Latency (ms)**: Enter an integer offset in milliseconds; changes take effect
-  immediately and are saved to the global configuration file.
-* **Automatic latency (RTMP)**: Enter an RTMP stream URL (for example,
-  `rtmp://127.0.0.1:1935/live/gopro`) and click **Go**. Point the camera at
-  the red top half of the split window; after the 3-second countdown switches to
-  green, the tool detects green in the RTMP feed and updates the latency
-  setting automatically.
-* **Manual latency measurement**: Counts down from `5` to `0`, plays a beep at
-  `0`, and records the elapsed milliseconds until you press **Space** or click
-  the button.
 
 ## Stream Settings
 

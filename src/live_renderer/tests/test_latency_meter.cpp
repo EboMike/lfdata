@@ -62,23 +62,6 @@ TEST(LatencyMeterWindowTest, CountdownPlaysBeepAtZeroAndMeasuresLatency) {
     EXPECT_EQ(meter.GetMeasuredLatencyMs(), 235);
 }
 
-TEST(LatencyMeterWindowTest, MainControlWindowLatencyMeterButtonTriggersCallback) {
-    GlobalConfig global_cfg;
-    UIConfig ui_cfg;
-    LiveStateStore store;
-    ProtocolParser parser(store);
-    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
-
-    MainControlWindow win("test_ctrl_latency.yaml", global_cfg, ui_cfg, store, client);
-    bool opened = false;
-    MainControlWindow::Callbacks cbs;
-    cbs.on_open_latency_meter = [&]() { opened = true; };
-    win.SetCallbacks(cbs);
-
-    win.ClickLatencyMeter();
-    EXPECT_TRUE(opened);
-}
-
 class MockFeedReader : public IFeedReader {
 public:
     bool Open(const std::string& url) override {

@@ -25,7 +25,6 @@
 #include "live_renderer/state/live_state_store.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
 #include "live_renderer/windows/feed_manager_window.hpp"
-#include "live_renderer/windows/latency_meter_window.hpp"
 #include "live_renderer/windows/main_control_window.hpp"
 #include "live_renderer/windows/ui_editor_window.hpp"
 #include "live_renderer/diagnostics/crash_handler.hpp"
@@ -202,8 +201,6 @@ int main(int argc, char* argv[]) {
     live_renderer::FeedManagerWindow feed_manager_window(
         global_cfg.feeds, nullptr, &ui_cfg);
     feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
-    live_renderer::LatencyMeterWindow latency_meter_window;
-    latency_meter_window.SetLatencyMs(global_cfg.latency_ms);
 
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
@@ -277,9 +274,6 @@ int main(int argc, char* argv[]) {
         .on_open_feeds = [&]() {
             feed_manager_window.Open();
         },
-        .on_open_latency_meter = [&]() {
-            latency_meter_window.Open();
-        },
         .on_open_configuration = [&](const std::string&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
             editor_window.SetAvailableFeeds(global_cfg.feeds);
@@ -289,7 +283,6 @@ int main(int argc, char* argv[]) {
             window_manager.SetFeeds(global_cfg.feeds);
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
-            latency_meter_window.SetLatencyMs(global_cfg.latency_ms);
         },
         .on_save_settings = [&](const live_renderer::GlobalConfig&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
@@ -334,13 +327,6 @@ int main(int argc, char* argv[]) {
         }
     });
 
-    latency_meter_window.SetCallbacks({
-        .on_latency_changed = [&](int64_t new_latency_ms) {
-            global_cfg.latency_ms = new_latency_ms;
-            live_renderer::ConfigSerializer::SaveGlobalConfig(config_path, global_cfg);
-        }
-    });
-
     editor_window.SetCallbacks({
         .on_save_and_back = [&]() {
             control_window.SetUIEditorMode(false);
@@ -360,9 +346,6 @@ int main(int argc, char* argv[]) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (feed_manager_window.HandleEvent(event)) {
-                continue;
-            }
-            if (latency_meter_window.HandleEvent(event)) {
                 continue;
             }
             ImGui_ImplSDL2_ProcessEvent(&event);
@@ -440,7 +423,6 @@ int main(int argc, char* argv[]) {
         SDL_GL_SwapWindow(main_window);
 
         feed_manager_window.Render();
-        latency_meter_window.Render();
 
         if (max_frames > 0 && ++frame_count >= max_frames) {
             break;
@@ -448,7 +430,6 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "[live_renderer] Shutting down...\n";
-    latency_meter_window.Close();
     feed_manager_window.Close();
     feed_stream_manager.CloseAll();
     window_manager.DestroyAllWindows();
