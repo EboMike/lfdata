@@ -1137,10 +1137,11 @@ void ElementPropertyInspector::RenderBackgroundSection(
 
 void ElementPropertyInspector::RenderBackgroundControls(
     ElementConfig& element) {
-    const bool is_container = (
+    const bool supports_background = (
         element.type == "game_scorecard" ||
         element.type == "team_scorecard" ||
-        element.type == "team_roster");
+        element.type == "team_roster" ||
+        element.type == "user_text");
 
     if (element.type == "game_scorecard") {
         RenderBackgroundSection(
@@ -1150,7 +1151,7 @@ void ElementPropertyInspector::RenderBackgroundControls(
         return;
     }
 
-    if (!is_container && !element.background.enabled) return;
+    if (!supports_background && !element.background.enabled) return;
 
     RenderBackgroundSection("Background", "##bg", element.background);
 }

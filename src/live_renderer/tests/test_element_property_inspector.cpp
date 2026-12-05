@@ -284,3 +284,37 @@ TEST_F(
         }
     }
 }
+
+TEST_F(ElementPropertyInspectorTest, RenderUserTextBackgroundControlsWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    ElementConfig el;
+    el.type = "user_text";
+    el.text = "Hello";
+    el.background.enabled = false;
+    UIConfig ui_config;
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_FALSE(el.background.enabled);
+    el.background.enabled = true;
+    el.background.color = "#224466";
+    el.background.opacity = 0.75f;
+    el.background.corner_radius = 6.0f;
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_TRUE(el.background.enabled);
+    EXPECT_EQ(el.background.color, "#224466");
+    EXPECT_FLOAT_EQ(el.background.opacity, 0.75f);
+    EXPECT_FLOAT_EQ(el.background.corner_radius, 6.0f);
+}

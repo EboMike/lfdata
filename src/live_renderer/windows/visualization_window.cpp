@@ -1219,6 +1219,12 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     rel.rect[2] * row_width_px,
                     rel.rect[3] * row_height_px
                 };
+                if (rel.background.enabled) {
+                    const auto rel_pad_rect = ComputePaddingRect(
+                        rpx_rect, rel.padding, row_width_px, row_height_px);
+                    GenerateBackgroundCommands(
+                        rel.background, rel_pad_rect, team_id, state, batch);
+                }
                 if (rel.type == "user_image" || rel.type == "image") {
                     if (!rel.image_file.empty()) {
                         RenderCommand cmd;
