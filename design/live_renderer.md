@@ -456,6 +456,7 @@ elements:
 - Player name
 - Player role
 - Player profile picture
+- Team logo
 - Player score
 - Player lives
 - Player ammo

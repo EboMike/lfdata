@@ -1619,6 +1619,77 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     EXPECT_EQ(pics[1], "assets/default_player.png");
 }
 
+TEST(VisualizationWindowTest, ScorecardRowRendersTeamLogo) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 11;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.05f};
+
+    ElementConfig logo_el;
+    logo_el.type = "team_logo";
+    logo_el.rect = {0.0f, 0.0f, 0.1f, 1.0f};
+    logo_el.fit = "scale";
+    logo_el.image_file = "assets/custom_fallback.png";
+    row_tmpl.elements.push_back(logo_el);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 2;
+    wcfg.rect = {0, 0, 1000, 1000};
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 11;
+    sc_el.add_totals = true;
+    sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
+    wcfg.elements.push_back(sc_el);
+
+    GameStateSnapshot state;
+    TeamSnapshot team;
+    team.id = 1;
+    team.rgb = "#ff0000";
+    team.dummy_player_id = 99;
+    team.player_ids = {1, 2};
+    state.teams[1] = team;
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1, 2};
+
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.team_logo_url = "https://example.com/team_alpha.png";
+    state.players[1] = p1;
+
+    PlayerSnapshot p2;
+    p2.id = 2;
+    p2.name = "Bravo";
+    p2.team_id = 1;
+    p2.team_logo_url = "";
+    state.players[2] = p2;
+
+    PlayerSnapshot dummy;
+    dummy.id = 99;
+    dummy.is_dummy = true;
+    dummy.team_id = 1;
+    state.players[99] = dummy;
+
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+
+    std::vector<std::string> logos;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::TexturedQuad) {
+            logos.push_back(cmd.texture_asset);
+            EXPECT_EQ(cmd.fit, "scale");
+        }
+    }
+    ASSERT_EQ(logos.size(), 2u);
+    EXPECT_EQ(logos[0], "https://example.com/team_alpha.png");
+    EXPECT_EQ(logos[1], "assets/custom_fallback.png");
+}
+
 TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
     UIConfig ui;
     WindowConfig wcfg;

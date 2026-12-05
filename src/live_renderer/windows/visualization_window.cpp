@@ -1215,6 +1215,27 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         }
                         batch.commands.push_back(cmd);
                     }
+                } else if (rel.type == "team_logo") {
+                    if (!player.is_dummy) {
+                        RenderCommand cmd;
+                        cmd.type = RenderCommand::Type::TexturedQuad;
+                        cmd.pixel_rect = rpx_rect;
+                        std::string logo = !player.team_logo_url.empty()
+                            ? player.team_logo_url
+                            : (!rel.image_file.empty()
+                                   ? rel.image_file
+                                   : "assets/ball.png");
+                        cmd.texture_asset = logo;
+                        cmd.opacity = rel.opacity;
+                        cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        cmd.aliasing = rel.aliasing.empty()
+                            ? "trilinear" : rel.aliasing;
+                        if (rel.tint_team_color > 0.0f) {
+                            cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
+                                team.rgb, rel.tint_team_color);
+                        }
+                        batch.commands.push_back(cmd);
+                    }
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),
