@@ -383,7 +383,9 @@ A bounded numeric element with the player's current missiles. Supports
 ### Player hitpoints
 
 A bounded numeric element with the player's current hitpoints (shields).
-Supports `render_mode` (`number` or `circle`).
+Supports `render_mode` (`number` or `circle`). Nothing is shown for players
+whose role cannot have more than 1 hitpoint (anyone other than Commander and
+Heavy).
 
 ### Player special points
 

@@ -164,7 +164,9 @@ CounterSpec CounterComponent::ResolveCounterSpec(
         spec.always_green = true;
     }
 
-    spec.applicable = (spec.max > 0);
+    spec.applicable = (element_type == "player_hitpoints")
+        ? (spec.max > 1)
+        : (spec.max > 0);
     return spec;
 }
 

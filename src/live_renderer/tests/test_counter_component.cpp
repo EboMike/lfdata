@@ -102,6 +102,9 @@ TEST(CounterComponentTest, ResolvesRoleMaxValuesAndIntervals) {
     EXPECT_FALSE(
         CounterComponent::ResolveCounterSpec("player_missiles", scout)
             .applicable);
+    EXPECT_FALSE(
+        CounterComponent::ResolveCounterSpec("player_hitpoints", scout)
+            .applicable);
     EXPECT_EQ(CounterComponent::ResolveCounterSpec("player_hitpoints", scout).max, 1);
     EXPECT_EQ(
         CounterComponent::ResolveCounterSpec("player_special_points", scout)

@@ -601,6 +601,47 @@ TEST(TextComponentTest, PlayerHitpointsAndCircleModeDelegation) {
     ASSERT_EQ(dummy_batch.commands.size(), 1u);
     EXPECT_EQ(dummy_batch.commands[0].type, RenderCommand::Type::Text);
     EXPECT_EQ(dummy_batch.commands[0].text, "8");
+
+    // Heavy shows hitpoints in both number and circle modes
+    PlayerSnapshot heavy;
+    heavy.name = "HeavyBravo";
+    heavy.role = "Heavy";
+    heavy.hitpoints = 3;
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_hitpoints", heavy), "3");
+    RenderBatch heavy_circle_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        circle_el, heavy, "#00ff00", {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        heavy_circle_batch);
+    EXPECT_FALSE(heavy_circle_batch.commands.empty());
+
+    // Roles that cannot have > 1 hitpoint render nothing for player_hitpoints
+    ElementConfig number_el;
+    number_el.type = "player_hitpoints";
+    number_el.render_mode = "number";
+    number_el.font_size = 18.0f;
+
+    for (const char* role_name : {"Scout", "Medic", "Ammo Carrier"}) {
+        PlayerSnapshot single_hp;
+        single_hp.name = "SingleHpPlayer";
+        single_hp.role = role_name;
+        single_hp.hitpoints = 1;
+
+        EXPECT_EQ(
+            TextComponent::ResolvePlayerText("player_hitpoints", single_hp),
+            "");
+
+        RenderBatch num_batch;
+        TextComponent::GeneratePlayerElementCommands(
+            number_el, single_hp, "#ff0000", {0.0f, 0.0f, 160.0f, 40.0f},
+            800.0f, num_batch);
+        EXPECT_TRUE(num_batch.commands.empty());
+
+        RenderBatch circ_batch;
+        TextComponent::GeneratePlayerElementCommands(
+            circle_el, single_hp, "#ff0000", {0.0f, 0.0f, 160.0f, 40.0f},
+            800.0f, circ_batch);
+        EXPECT_TRUE(circ_batch.commands.empty());
+    }
 }
 
 TEST(TextComponentTest, EscapedNewlineForcesLineBreak) {

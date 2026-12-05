@@ -39,6 +39,18 @@ std::string TextComponent::ResolvePlayerText(
         return std::to_string(player.missiles);
     }
     if (element_type == "player_hitpoints") {
+        if (!player.is_dummy && !player.role.empty()) {
+            std::string role_lower = player.role;
+            std::transform(
+                role_lower.begin(),
+                role_lower.end(),
+                role_lower.begin(),
+                ::tolower);
+            if (role_lower.find("commander") == std::string::npos &&
+                role_lower.find("heavy") == std::string::npos) {
+                return "";
+            }
+        }
         return std::to_string(player.hitpoints);
     }
     if (element_type == "player_special_points") {
