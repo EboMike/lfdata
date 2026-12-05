@@ -20,6 +20,7 @@
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/network/protocol_parser.hpp"
+#include "live_renderer/network/stream_event_delayer.hpp"
 #include "live_renderer/network/tcp_consumer_client.hpp"
 #include "live_renderer/state/live_state_store.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
@@ -173,7 +174,11 @@ int main(int argc, char* argv[]) {
     live_renderer::LiveStateStore state_store;
     state_store.SetDefaultProfilePictureUrl(global_cfg.default_profile_picture_url);
     live_renderer::ProtocolParser parser(state_store);
+    live_renderer::StreamEventDelayer event_delayer(parser);
+    event_delayer.SetEnabled(global_cfg.stream_realtime_delay);
+    event_delayer.SetLatencyMs(global_cfg.stream_latency_ms);
     live_renderer::TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    client.SetEventDelayer(&event_delayer);
     std::string resolved_test_dir =
         live_renderer::LFStatsFetcher::ResolveDefaultTestDataDir(
             lfstats_test_data_dir);
@@ -289,6 +294,10 @@ int main(int argc, char* argv[]) {
                 pref_manager.GetPreferences().selected_competition_slug);
             window_manager.SyncWithConfig(ui_cfg);
         },
+        .on_stream_settings_changed = [&](bool enabled, int64_t latency_ms) {
+            event_delayer.SetEnabled(enabled);
+            event_delayer.SetLatencyMs(latency_ms);
+        },
         .on_competition_selected = [&](const live_renderer::CompetitionInfo& comp) {
             pref_manager.GetPreferences().selected_competition_slug =
                 comp.GetSlug();
@@ -381,6 +390,7 @@ int main(int argc, char* argv[]) {
         }
 
         feed_stream_manager.MaintainConnections();
+        event_delayer.ProcessDueEvents();
 
         // Render all visualization windows with current game state (or mock state in editor)
         live_renderer::GameStateSnapshot current_state = state_store.GetSnapshot();

@@ -97,6 +97,7 @@ set(CORE_SOURCES
     state/live_state_store.cpp
     state/mock_game_state.cpp
     network/protocol_parser.cpp
+    network/stream_event_delayer.cpp
     network/tcp_consumer_client.cpp
     render/rich_text_layout.cpp
     render/font_renderer.cpp
@@ -191,6 +192,7 @@ add_executable(live_renderer_tests
     tests/test_shake_tracker.cpp
     tests/test_element_property_inspector.cpp
     tests/test_game_momentum_component.cpp
+    tests/test_stream_event_delayer.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

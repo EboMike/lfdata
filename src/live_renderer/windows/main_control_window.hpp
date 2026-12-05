@@ -42,6 +42,7 @@ public:
         std::function<void()> on_open_latency_meter;
         std::function<void(const std::string& config_path)> on_open_configuration;
         std::function<void(const GlobalConfig& new_config)> on_save_settings;
+        std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
         std::function<void(const CompetitionInfo& competition)> on_competition_selected;
         std::function<void(const std::vector<ScheduledGame>& schedule)> on_schedule_loaded;
     };
@@ -139,6 +140,21 @@ public:
     bool SaveSettingsDialog();
     void CancelSettingsDialog();
 
+    void ClickStreamSettings();
+    void OpenStreamSettingsDialog();
+    bool SaveStreamSettingsDialog();
+    void CancelStreamSettingsDialog();
+    void SetDraftStreamSettings(bool enabled, int64_t latency_ms);
+    bool IsStreamSettingsDialogOpen() const {
+        return show_stream_settings_modal_;
+    }
+    bool GetDraftStreamDelayEnabled() const {
+        return stream_delay_enabled_buf_;
+    }
+    int64_t GetDraftStreamLatencyMs() const {
+        return static_cast<int64_t>(stream_latency_ms_buf_);
+    }
+
     void OpenAboutDialog();
     void CloseAboutDialog();
 
@@ -173,6 +189,7 @@ private:
     void RenderMainButtons();
     void RenderModals();
     void RenderTournamentModal();
+    void RenderStreamSettingsModal();
     void RenderTournamentMatchSelector(
         const char* label,
         const char* combo_id,
@@ -232,6 +249,11 @@ private:
 
     bool show_tournament_modal_ = false;
     bool pending_open_tournament_modal_ = false;
+
+    bool show_stream_settings_modal_ = false;
+    bool pending_open_stream_settings_modal_ = false;
+    bool stream_delay_enabled_buf_ = false;
+    int stream_latency_ms_buf_ = 0;
 
     bool show_about_modal_ = false;
     bool pending_open_about_modal_ = false;

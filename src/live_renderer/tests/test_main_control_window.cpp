@@ -221,7 +221,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.109");
+        MainControlWindow::GetApplicationVersion(), "0.1.110");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -662,4 +662,59 @@ TEST(MainControlWindowTest, PreferredCompetitionAutoSelectsOnFetchAndClears) {
     EXPECT_TRUE(last_comp.GetSlug().empty());
     EXPECT_TRUE(win.GetSelectedCompetitionSlug().empty());
     EXPECT_TRUE(win.GetPreferredCompetitionSlug().empty());
+}
+
+TEST(MainControlWindowTest, StreamSettingsDialogSaveAndCancel) {
+    const std::string cfg_path = "test_stream_settings_cfg.yaml";
+    std::filesystem::remove(cfg_path);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    auto fetcher = std::make_shared<LFStatsFetcher>(
+        true, "tests/fixtures/lfstats");
+    MainControlWindow win(
+        cfg_path, global_cfg, ui_cfg, store, client, fetcher);
+
+    bool cb_called = false;
+    bool cb_enabled = false;
+    int64_t cb_latency = -1;
+    MainControlWindow::Callbacks cbs;
+    cbs.on_stream_settings_changed = [&](bool enabled, int64_t latency_ms) {
+        cb_called = true;
+        cb_enabled = enabled;
+        cb_latency = latency_ms;
+    };
+    win.SetCallbacks(cbs);
+
+    EXPECT_FALSE(win.IsStreamSettingsDialogOpen());
+    win.ClickStreamSettings();
+    EXPECT_TRUE(win.IsStreamSettingsDialogOpen());
+
+    win.SetDraftStreamSettings(true, 2000);
+    win.CancelStreamSettingsDialog();
+    EXPECT_FALSE(win.IsStreamSettingsDialogOpen());
+    EXPECT_FALSE(global_cfg.stream_realtime_delay);
+    EXPECT_EQ(global_cfg.stream_latency_ms, 0);
+    EXPECT_FALSE(cb_called);
+
+    win.OpenStreamSettingsDialog();
+    win.SetDraftStreamSettings(true, 2500);
+    EXPECT_TRUE(win.SaveStreamSettingsDialog());
+    EXPECT_FALSE(win.IsStreamSettingsDialogOpen());
+    EXPECT_TRUE(global_cfg.stream_realtime_delay);
+    EXPECT_EQ(global_cfg.stream_latency_ms, 2500);
+    EXPECT_TRUE(cb_called);
+    EXPECT_TRUE(cb_enabled);
+    EXPECT_EQ(cb_latency, 2500);
+
+    GlobalConfig reloaded;
+    EXPECT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path, reloaded));
+    EXPECT_TRUE(reloaded.stream_realtime_delay);
+    EXPECT_EQ(reloaded.stream_latency_ms, 2500);
+
+    std::filesystem::remove(cfg_path);
 }

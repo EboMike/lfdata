@@ -51,6 +51,8 @@ local preferences file.
 * **UI Editor**: Switches the Control window into **UI Editor Mode**.
 * **Feeds**: Opens the **Feed Manager** window.
 * **Latency**: Opens the **Latency** adjustment and measurement window.
+* **Stream Settings**: Opens the **Stream Settings** dialog to configure
+  realtime event delay.
 * **Quit**: Opens a confirmation dialog to exit the application.
 
 ## Tournament Settings
@@ -175,3 +177,14 @@ Click **Latency** in the Control window to view or calibrate livestream delay:
 * **Manual latency measurement**: Counts down from `5` to `0`, plays a beep at
   `0`, and records the elapsed milliseconds until you press **Space** or click
   the button.
+
+## Stream Settings
+
+Click **Stream Settings** in the Control window to delay incoming game events so
+the overlay stays synchronized with a delayed video stream:
+
+* **Add realtime delay**: Enables or disables wall-clock event delaying.
+* **Stream Latency (ms)**: When **Add realtime delay** is checked, specifies the
+  delay in milliseconds relative to the game's start timestamp (`YYYYMMDDHHMMSSmmm`).
+  For example, if the game started at `4:23:10 PM` and **Stream Latency** is
+  `2000`, an event at offset `5000 ms` is held until `4:23:17 PM`.

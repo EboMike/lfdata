@@ -62,6 +62,10 @@ void TcpConsumerClient::UpdateTarget(const std::string& host, int port) {
     reconnect_requested_.store(true);
 }
 
+void TcpConsumerClient::SetEventDelayer(StreamEventDelayer* delayer) {
+    delayer_.store(delayer);
+}
+
 std::string TcpConsumerClient::GetHost() const {
     return host_;
 }
@@ -179,7 +183,11 @@ void TcpConsumerClient::WorkerLoop() {
             while ((pos = line_buffer.find('\n')) != std::string::npos) {
                 std::string line = line_buffer.substr(0, pos);
                 line_buffer.erase(0, pos + 1);
-                parser_.ParseLine(line);
+                if (auto* delayer = delayer_.load()) {
+                    delayer->SubmitLine(line);
+                } else {
+                    parser_.ParseLine(line);
+                }
             }
         }
     }

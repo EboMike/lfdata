@@ -12,6 +12,8 @@ TEST(ConfigSerializerTest, RoundTripGlobalConfig) {
     cfg.ui_config_file = "custom_layout.yaml";
     cfg.default_profile_picture_url = "https://custom.example.com/avatar.png";
     cfg.latency_ms = 245;
+    cfg.stream_realtime_delay = true;
+    cfg.stream_latency_ms = 2000;
 
     std::string path = "test_global_config.yaml";
     EXPECT_TRUE(ConfigSerializer::SaveGlobalConfig(path, cfg));
@@ -23,6 +25,8 @@ TEST(ConfigSerializerTest, RoundTripGlobalConfig) {
     EXPECT_EQ(loaded.ui_config_file, "custom_layout.yaml");
     EXPECT_EQ(loaded.default_profile_picture_url, "https://custom.example.com/avatar.png");
     EXPECT_EQ(loaded.latency_ms, 245);
+    EXPECT_TRUE(loaded.stream_realtime_delay);
+    EXPECT_EQ(loaded.stream_latency_ms, 2000);
 
     std::filesystem::remove(path);
 }

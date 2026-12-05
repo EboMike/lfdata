@@ -891,6 +891,11 @@ void MainControlWindow::RenderMainButtons() {
     }
     ImGui::Spacing();
 
+    if (ImGui::Button("Stream Settings", button_size)) {
+        ClickStreamSettings();
+    }
+    ImGui::Spacing();
+
     if (ImGui::Button("Quit", button_size)) {
         ClickQuit();
     }
@@ -1086,6 +1091,112 @@ void MainControlWindow::RenderModals() {
     }
 
     RenderTournamentModal();
+    RenderStreamSettingsModal();
+}
+
+void MainControlWindow::ClickStreamSettings() {
+    OpenStreamSettingsDialog();
+}
+
+void MainControlWindow::OpenStreamSettingsDialog() {
+    stream_delay_enabled_buf_ = global_config_.stream_realtime_delay;
+    stream_latency_ms_buf_ = static_cast<int>(
+        std::max<int64_t>(0, global_config_.stream_latency_ms));
+    modal_error_message_.clear();
+    show_stream_settings_modal_ = true;
+    pending_open_stream_settings_modal_ = true;
+}
+
+void MainControlWindow::SetDraftStreamSettings(
+    bool enabled,
+    int64_t latency_ms) {
+    stream_delay_enabled_buf_ = enabled;
+    stream_latency_ms_buf_ = static_cast<int>(std::max<int64_t>(0, latency_ms));
+}
+
+bool MainControlWindow::SaveStreamSettingsDialog() {
+    global_config_.stream_realtime_delay = stream_delay_enabled_buf_;
+    global_config_.stream_latency_ms =
+        std::max<int64_t>(0, static_cast<int64_t>(stream_latency_ms_buf_));
+
+    if (!global_config_path_.empty()) {
+        if (!ConfigSerializer::SaveGlobalConfig(
+                global_config_path_, global_config_)) {
+            modal_error_message_ =
+                "Failed to save global config to: " + global_config_path_;
+            return false;
+        }
+    }
+
+    if (callbacks_.on_stream_settings_changed) {
+        callbacks_.on_stream_settings_changed(
+            global_config_.stream_realtime_delay,
+            global_config_.stream_latency_ms);
+    }
+
+    show_stream_settings_modal_ = false;
+    pending_open_stream_settings_modal_ = false;
+    return true;
+}
+
+void MainControlWindow::CancelStreamSettingsDialog() {
+    show_stream_settings_modal_ = false;
+    pending_open_stream_settings_modal_ = false;
+    modal_error_message_.clear();
+}
+
+void MainControlWindow::RenderStreamSettingsModal() {
+    if (pending_open_stream_settings_modal_) {
+        ImGui::OpenPopup("Stream Settings");
+        pending_open_stream_settings_modal_ = false;
+    }
+
+    bool modal_open = true;
+    if (ImGui::BeginPopupModal(
+            "Stream Settings",
+            &modal_open,
+            ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::Checkbox("Add realtime delay", &stream_delay_enabled_buf_);
+
+        if (stream_delay_enabled_buf_) {
+            ImGui::Spacing();
+            ImGui::SetNextItemWidth(180.0f);
+            if (ImGui::InputInt(
+                    "Stream Latency (ms)",
+                    &stream_latency_ms_buf_,
+                    100,
+                    1000)) {
+                stream_latency_ms_buf_ = std::max(0, stream_latency_ms_buf_);
+            }
+        }
+
+        if (!modal_error_message_.empty()) {
+            ImGui::Spacing();
+            ImGui::TextColored(
+                ImVec4(1.0f, 0.35f, 0.35f, 1.0f),
+                "%s",
+                modal_error_message_.c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("Save", ImVec2(120.0f, 0.0f))) {
+            if (SaveStreamSettingsDialog()) {
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
+            CancelStreamSettingsDialog();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!modal_open && show_stream_settings_modal_) {
+        CancelStreamSettingsDialog();
+    }
 }
 
 void MainControlWindow::RenderTournamentMatchSelector(

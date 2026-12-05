@@ -5,6 +5,7 @@
 #include <thread>
 #include <atomic>
 #include "live_renderer/network/protocol_parser.hpp"
+#include "live_renderer/network/stream_event_delayer.hpp"
 
 namespace live_renderer {
 
@@ -26,6 +27,7 @@ public:
     void Stop();
     void Reconnect();
     void UpdateTarget(const std::string& host, int port);
+    void SetEventDelayer(StreamEventDelayer* delayer);
 
     ConnectionStatus GetStatus() const { return status_.load(); }
     std::string GetHost() const;
@@ -37,6 +39,7 @@ private:
     void CloseSocket(uintptr_t& sock);
 
     ProtocolParser& parser_;
+    std::atomic<StreamEventDelayer*> delayer_{nullptr};
     std::string host_;
     int port_;
     std::atomic<ConnectionStatus> status_{ConnectionStatus::Disconnected};

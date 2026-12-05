@@ -53,6 +53,14 @@ bool ConfigSerializer::LoadGlobalConfig(
         if (doc["latency_ms"]) {
             out_config.latency_ms = doc["latency_ms"].as<int64_t>();
         }
+        if (doc["stream_realtime_delay"]) {
+            out_config.stream_realtime_delay =
+                doc["stream_realtime_delay"].as<bool>();
+        }
+        if (doc["stream_latency_ms"]) {
+            out_config.stream_latency_ms = std::max<int64_t>(
+                0, doc["stream_latency_ms"].as<int64_t>());
+        }
         out_config.feeds.clear();
         if (doc["feeds"] && doc["feeds"].IsSequence()) {
             for (const auto& feed_node : doc["feeds"]) {
@@ -100,6 +108,14 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
         out << YAML::Key << "default_profile_picture_url" << YAML::Value
             << config.default_profile_picture_url;
         out << YAML::Key << "latency_ms" << YAML::Value << config.latency_ms;
+        if (config.stream_realtime_delay) {
+            out << YAML::Key << "stream_realtime_delay" << YAML::Value
+                << config.stream_realtime_delay;
+        }
+        if (config.stream_latency_ms > 0) {
+            out << YAML::Key << "stream_latency_ms" << YAML::Value
+                << config.stream_latency_ms;
+        }
         if (!config.feeds.empty()) {
             out << YAML::Key << "feeds" << YAML::Value << YAML::BeginSeq;
             for (const auto& feed : config.feeds) {

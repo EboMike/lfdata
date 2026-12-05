@@ -43,6 +43,8 @@ struct GlobalConfig {
     std::string preferences_file = "preferences.yaml";
     std::string default_profile_picture_url = kDefaultProfilePictureUrl;
     int64_t latency_ms = 0;
+    bool stream_realtime_delay = false;
+    int64_t stream_latency_ms = 0;
     std::vector<FeedConfig> feeds;
 
     bool operator==(const GlobalConfig& other) const = default;
