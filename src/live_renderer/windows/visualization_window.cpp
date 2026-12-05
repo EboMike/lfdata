@@ -632,18 +632,52 @@ void VisualizationWindow::GenerateElementCommands(
         }
         batch.commands.push_back(cmd);
     } else if (resolved_el.type == "team_logo") {
+        int team_id = resolved_team_id;
+        if (team_id <= 0 && resolved_el.team_index < 0) {
+            const auto team_ids = ScorecardHelper::GetSortedTeamIds(
+                state, TeamSortOrder::Index);
+            if (!team_ids.empty()) {
+                team_id = team_ids[0];
+            }
+        }
+        std::string logo;
+        if (team_id > 0) {
+            auto tit = state.teams.find(team_id);
+            if (tit != state.teams.end()) {
+                for (int pid : tit->second.player_ids) {
+                    auto pit = state.players.find(pid);
+                    if (pit != state.players.end() && !pit->second.is_dummy &&
+                        !pit->second.team_logo_url.empty()) {
+                        logo = pit->second.team_logo_url;
+                        break;
+                    }
+                }
+            }
+            if (logo.empty()) {
+                for (const auto& [pid, p] : state.players) {
+                    if (!p.is_dummy && p.team_id == team_id &&
+                        !p.team_logo_url.empty()) {
+                        logo = p.team_logo_url;
+                        break;
+                    }
+                }
+            }
+        }
+        if (logo.empty()) {
+            logo = resolved_el.image_file.empty()
+                ? "assets/ball.png"
+                : resolved_el.image_file;
+        }
         RenderCommand cmd;
         cmd.type = RenderCommand::Type::TexturedQuad;
         cmd.pixel_rect = content_px_rect;
-        cmd.texture_asset = resolved_el.image_file.empty()
-            ? "assets/ball.png" : resolved_el.image_file;
+        cmd.texture_asset = logo;
         cmd.opacity = resolved_el.opacity;
         cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
         cmd.aliasing = resolved_el.aliasing.empty()
             ? "trilinear" : resolved_el.aliasing;
-        if (resolved_el.tint_team_color > 0.0f &&
-            resolved_team_id > 0) {
-            auto tit = state.teams.find(resolved_team_id);
+        if (resolved_el.tint_team_color > 0.0f && team_id > 0) {
+            auto tit = state.teams.find(team_id);
             if (tit != state.teams.end()) {
                 cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                     tit->second.rgb, resolved_el.tint_team_color);

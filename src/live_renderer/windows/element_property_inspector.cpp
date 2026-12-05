@@ -698,6 +698,11 @@ void ElementPropertyInspector::RenderImageControls(ElementConfig& element) {
 
         ImGui::SliderFloat(
             "Tint Team Color", &element.tint_team_color, 0.0f, 1.0f, "%.2f");
+
+        if (element.type == "team_logo") {
+            ImGui::InputInt(
+                "Team Index (0-based, -1 for all)", &element.team_index);
+        }
     }
 }
 

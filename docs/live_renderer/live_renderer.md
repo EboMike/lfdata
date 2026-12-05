@@ -130,7 +130,7 @@ the window.
   image/movie assets (`Fit`, `Aliasing` [`Trilinear (High Quality)` by default,
   `Bilinear`, or `Nearest (Pixelated)` for image assets and backgrounds],
   `Opacity`, `Playback Speed`, `Tint Team Color`), feed settings (`Feed`
-  dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster
+  dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster/`team_logo`
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
   backgrounds, event scroller `Tilt`, message
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or

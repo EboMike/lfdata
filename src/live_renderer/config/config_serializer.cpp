@@ -484,11 +484,13 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (el.opacity < 1.0f) out << YAML::Key << "opacity" << YAML::Value << el.opacity;
     if (el.tilt != 10.0f) out << YAML::Key << "tilt" << YAML::Value << el.tilt;
+    if (el.team_index >= 0) {
+        out << YAML::Key << "team_index" << YAML::Value << el.team_index;
+    }
     if (el.type == "game_scorecard" || el.type == "team_scorecard" || el.type == "team_roster") {
         out << YAML::Key << "orientation" << YAML::Value << el.orientation;
         out << YAML::Key << "sort_order" << YAML::Value << el.sort_order;
         out << YAML::Key << "add_totals" << YAML::Value << el.add_totals;
-        if (el.team_index >= 0) out << YAML::Key << "team_index" << YAML::Value << el.team_index;
         if (el.row_template_id >= 0) out << YAML::Key << "row_template_id" << YAML::Value << el.row_template_id;
         if (el.header_template_id >= 0) out << YAML::Key << "header_template_id" << YAML::Value << el.header_template_id;
         if (el.player_profile_template_id >= 0) {

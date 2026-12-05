@@ -118,6 +118,12 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
     }
     EXPECT_TRUE(has_game_timer);
 
+    bool has_team_logo_top = false;
+    for (const auto& t : top_types) {
+        if (t == "team_logo") has_team_logo_top = true;
+    }
+    EXPECT_TRUE(has_team_logo_top);
+
     editor.ClickAddElement();
     EXPECT_TRUE(editor.IsAddElementModalOpen());
     EXPECT_TRUE(editor.ConfirmAddElement("game_timer"));

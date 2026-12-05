@@ -1822,6 +1822,80 @@ TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
     EXPECT_FLOAT_EQ(quads[1].opacity, 1.0f);
 }
 
+TEST(VisualizationWindowTest, TopLevelTeamLogoResolvesSelectedTeam) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 80;
+    wcfg.rect = {0, 0, 1000, 1000};
+
+    ElementConfig logo0;
+    logo0.type = "team_logo";
+    logo0.team_index = 0;
+    logo0.rect = {0.0f, 0.0f, 0.2f, 0.2f};
+    logo0.fit = "scale";
+    logo0.opacity = 0.75f;
+    logo0.tint_team_color = 0.5f;
+    wcfg.elements.push_back(logo0);
+
+    ElementConfig logo1;
+    logo1.type = "team_logo";
+    logo1.team_index = 1;
+    logo1.rect = {0.3f, 0.0f, 0.2f, 0.2f};
+    wcfg.elements.push_back(logo1);
+
+    ElementConfig logo_default;
+    logo_default.type = "team_logo";
+    logo_default.team_index = -1;
+    logo_default.rect = {0.6f, 0.0f, 0.2f, 0.2f};
+    wcfg.elements.push_back(logo_default);
+
+    ElementConfig logo_missing;
+    logo_missing.type = "team_logo";
+    logo_missing.team_index = 2;  // out of range -> fallback image_file
+    logo_missing.image_file = "assets/custom_team_fallback.png";
+    logo_missing.rect = {0.8f, 0.0f, 0.2f, 0.2f};
+    wcfg.elements.push_back(logo_missing);
+
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 100, 0, {11}};
+    state.teams[2] = TeamSnapshot{2, "Blue", "#0000ff", 200, 0, {21}};
+
+    PlayerSnapshot p1;
+    p1.id = 11;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.team_logo_url = "https://example.com/red_logo.png";
+    state.players[11] = p1;
+
+    PlayerSnapshot p2;
+    p2.id = 21;
+    p2.name = "Beta";
+    p2.team_id = 2;
+    p2.team_logo_url = "https://example.com/blue_logo.png";
+    state.players[21] = p2;
+
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+    ASSERT_EQ(batch.commands.size(), 4u);
+
+    // team_index 0 -> Red team logo + tint
+    EXPECT_EQ(batch.commands[0].texture_asset, "https://example.com/red_logo.png");
+    EXPECT_EQ(batch.commands[0].fit, "scale");
+    EXPECT_FLOAT_EQ(batch.commands[0].opacity, 0.75f);
+    EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[1], 0.5f);
+    EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[2], 0.5f);
+
+    // team_index 1 -> Blue team logo
+    EXPECT_EQ(batch.commands[1].texture_asset, "https://example.com/blue_logo.png");
+
+    // team_index -1 -> defaults to first team (Red), matching team_scorecard
+    EXPECT_EQ(batch.commands[2].texture_asset, "https://example.com/red_logo.png");
+
+    // team_index 2 (out of range) -> falls back to configured image_file
+    EXPECT_EQ(batch.commands[3].texture_asset, "assets/custom_team_fallback.png");
+}
+
 TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
     UIConfig ui;
     WindowConfig wcfg;

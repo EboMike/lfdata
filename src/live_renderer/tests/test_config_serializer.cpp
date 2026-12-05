@@ -607,6 +607,39 @@ TEST(ConfigSerializerTest, RoundTripTextBorderOptions) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripTopLevelTeamLogoWithTeamIndex) {
+    const std::string ui_path = "test_team_logo_ui.yaml";
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.title = "Main";
+
+    ElementConfig logo_el;
+    logo_el.type = "team_logo";
+    logo_el.team_index = 1;
+    logo_el.fit = "scale";
+    logo_el.opacity = 0.85f;
+    logo_el.image_file = "assets/fallback_logo.png";
+    wcfg.elements.push_back(logo_el);
+    ui.windows.push_back(wcfg);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.windows.size(), 1u);
+    ASSERT_EQ(loaded.windows[0].elements.size(), 1u);
+    const auto& el = loaded.windows[0].elements[0];
+    EXPECT_EQ(el.type, "team_logo");
+    EXPECT_EQ(el.team_index, 1);
+    EXPECT_EQ(el.fit, "scale");
+    EXPECT_FLOAT_EQ(el.opacity, 0.85f);
+    EXPECT_EQ(el.image_file, "assets/fallback_logo.png");
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

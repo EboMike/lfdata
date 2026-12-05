@@ -215,6 +215,25 @@ TEST_F(ElementPropertyInspectorTest, RenderElementBorderControlsWithoutCrashing)
     EXPECT_FLOAT_EQ(el.border.roundness, 0.02f);
 }
 
+TEST_F(ElementPropertyInspectorTest, RenderTopLevelTeamLogoWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    ElementConfig el;
+    el.type = "team_logo";
+    el.team_index = 1;
+    el.image_file = "assets/ball.png";
+    UIConfig ui_config;
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_EQ(el.team_index, 1);
+    EXPECT_EQ(el.image_file, "assets/ball.png");
+}
+
 TEST_F(ElementPropertyInspectorTest, RgbaToHexPreservesAlpha) {
     float half_alpha[4] = {1.0f, 0.5f, 0.0f, 0.5f};
     std::string hex = ElementPropertyInspector::RgbaToHex(half_alpha);

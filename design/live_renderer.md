@@ -336,6 +336,14 @@ Parameters:
 
 An image component with a user-defined image.
 
+### Team Logo
+
+An image component displaying a team's logo (loaded from the team's `lfstats`
+logo URL, falling back to `image_file` or `assets/ball.png`). Supports `Team
+Index (0-based, -1 for all)` (`team_index`, defaulting to the first team when
+`< 0`, matching `team_scorecard`), along with image fit, aliasing, opacity, and
+team color tinting.
+
 ### Team Scorecard
 
 A team scorecard component.
