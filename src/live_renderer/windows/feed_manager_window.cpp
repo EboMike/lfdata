@@ -187,8 +187,11 @@ void FeedManagerWindow::StartAllFeeds() {
 
 void FeedManagerWindow::StopAllFeeds() {
     if (dialog_preview_reader_) {
-        dialog_preview_reader_->Close();
+        if (!dialog_preview_is_shared_) {
+            dialog_preview_reader_->Close();
+        }
         dialog_preview_reader_.reset();
+        dialog_preview_is_shared_ = false;
     }
     for (auto& rt : runtimes_) {
         if (!stream_manager_ && rt.reader) {
@@ -865,7 +868,24 @@ bool FeedManagerWindow::StartDialogAutomaticLatency(
         return false;
     }
     feed_latency_meter_->SetLatencyMs(dialog_latency_ms_);
-    if (!feed_latency_meter_->StartAutomaticFeed(url, now_ms)) {
+
+    std::shared_ptr<IFeedReader> existing_reader;
+    if (editing_feed_index_ >= 0 &&
+        editing_feed_index_ < static_cast<int>(feeds_.size()) &&
+        url == feeds_[editing_feed_index_].url) {
+        existing_reader =
+            GetReaderForIndex(static_cast<size_t>(editing_feed_index_));
+    }
+    if (!existing_reader && dialog_preview_reader_ &&
+        dialog_preview_reader_->IsOpen() && last_validated_url_ == url) {
+        existing_reader = dialog_preview_reader_;
+    }
+
+    const bool started = existing_reader
+        ? feed_latency_meter_->StartAutomaticWithReader(
+              existing_reader, now_ms)
+        : feed_latency_meter_->StartAutomaticFeed(url, now_ms);
+    if (!started) {
         dialog_error_message_ = feed_latency_meter_->GetRtmpError();
         return false;
     }
@@ -898,22 +918,46 @@ bool FeedManagerWindow::ValidateAndConnectDialogUrl() {
     if (!RtspFeedReader::ValidateFeedSource(url, err)) {
         dialog_error_message_ = err;
         if (dialog_preview_reader_) {
-            dialog_preview_reader_->Close();
+            if (!dialog_preview_is_shared_) {
+                dialog_preview_reader_->Close();
+            }
             dialog_preview_reader_.reset();
+            dialog_preview_is_shared_ = false;
         }
         last_validated_url_.clear();
         return false;
     }
 
     dialog_error_message_.clear();
+    if (editing_feed_index_ >= 0 &&
+        editing_feed_index_ < static_cast<int>(feeds_.size()) &&
+        url == feeds_[editing_feed_index_].url) {
+        auto shared =
+            GetReaderForIndex(static_cast<size_t>(editing_feed_index_));
+        if (shared) {
+            if (dialog_preview_reader_ && !dialog_preview_is_shared_) {
+                dialog_preview_reader_->Close();
+            }
+            dialog_preview_reader_ = std::move(shared);
+            dialog_preview_is_shared_ = true;
+            last_validated_url_ = url;
+            return true;
+        }
+    }
+
     if (url == last_validated_url_ && dialog_preview_reader_ &&
         dialog_preview_reader_->IsOpen()) {
         return true;
     }
 
     last_validated_url_ = url;
+    if (dialog_preview_reader_ && dialog_preview_is_shared_) {
+        dialog_preview_reader_.reset();
+        dialog_preview_is_shared_ = false;
+    }
     if (!dialog_preview_reader_) {
         dialog_preview_reader_ = CreateReader();
+        dialog_preview_is_shared_ = false;
     } else {
         dialog_preview_reader_->Close();
     }
@@ -1046,8 +1090,11 @@ void FeedManagerWindow::CloseFeedDialogInternal() {
         feed_latency_meter_->Close();
     }
     if (dialog_preview_reader_) {
-        dialog_preview_reader_->Close();
+        if (!dialog_preview_is_shared_) {
+            dialog_preview_reader_->Close();
+        }
         dialog_preview_reader_.reset();
+        dialog_preview_is_shared_ = false;
     }
     show_feed_dialog_ = false;
     pending_open_feed_dialog_ = false;

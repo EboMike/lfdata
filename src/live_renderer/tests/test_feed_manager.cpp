@@ -598,6 +598,54 @@ TEST(FeedManagerWindowTest, FeedDialogAutomaticLatencyMeasurementUpdatesFeed) {
     EXPECT_EQ(feeds[0].latency_ms, 420);
 }
 
+TEST(FeedManagerWindowTest, AutomaticLatencyReusesExistingStreamConnection) {
+    int created_count = 0;
+    FakeFeedReader* shared_raw = nullptr;
+    FeedStreamManager stream_mgr([&]() -> std::unique_ptr<IFeedReader> {
+        ++created_count;
+        auto r = std::make_unique<FakeFeedReader>();
+        shared_raw = r.get();
+        return r;
+    });
+
+    std::vector<FeedConfig> feeds = {
+        {"Cam 1", "rtmp://127.0.0.1:1935/live/gopro", 0},
+    };
+    stream_mgr.SetFeeds(feeds);
+    ASSERT_EQ(created_count, 1);
+    ASSERT_NE(shared_raw, nullptr);
+    EXPECT_EQ(shared_raw->open_calls, 1);
+
+    FeedManagerWindow mgr(feeds, [&]() -> std::unique_ptr<IFeedReader> {
+        ++created_count;
+        return std::make_unique<FakeFeedReader>();
+    });
+    mgr.SetFeedStreamManager(&stream_mgr);
+
+    mgr.OpenEditFeedDialog(0);
+    // Editing an existing feed reuses the FeedStreamManager reader
+    EXPECT_EQ(created_count, 1);
+    EXPECT_EQ(shared_raw->open_calls, 1);
+
+    // Starting automatic latency reuses the existing reader without opening a
+    // second connection
+    ASSERT_TRUE(mgr.StartDialogAutomaticLatency(false, 0));
+    EXPECT_EQ(created_count, 1);
+    EXPECT_EQ(shared_raw->open_calls, 1);
+
+    shared_raw->PushSolidColor(220, 20, 20);
+    mgr.GetFeedLatencyMeter()->Update(2000);
+    mgr.GetFeedLatencyMeter()->Update(5000);
+    shared_raw->PushSolidColor(20, 220, 20);
+    mgr.GetFeedLatencyMeter()->Update(5350);
+    EXPECT_EQ(mgr.GetDialogLatencyMs(), 350);
+
+    // Closing the edit dialog / latency meter must NOT close the shared reader
+    mgr.CancelFeedDialog();
+    EXPECT_EQ(shared_raw->close_calls, 0);
+    EXPECT_EQ(shared_raw->GetState(), FeedConnectionState::kConnected);
+}
+
 TEST(FeedStreamManagerTest, ComputesEffectiveFeedDelayClampedToZero) {
     EXPECT_EQ(
         FeedStreamManager::ComputeEffectiveFeedDelayMs(false, 2000, 500), 0);

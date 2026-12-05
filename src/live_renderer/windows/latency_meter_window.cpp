@@ -352,10 +352,11 @@ bool LatencyMeterWindow::StartAutomaticFeed(
     }
 
     ReleaseFeedResources();
+    owns_feed_reader_ = true;
     if (feed_reader_factory_) {
         feed_reader_ = feed_reader_factory_();
     } else {
-        feed_reader_ = std::make_unique<RtspFeedReader>(!is_local_file);
+        feed_reader_ = std::make_shared<RtspFeedReader>(!is_local_file);
     }
 
     if (!feed_reader_ || !feed_reader_->Open(target_url)) {
@@ -367,6 +368,30 @@ bool LatencyMeterWindow::StartAutomaticFeed(
         return false;
     }
 
+    rtmp_error_.clear();
+    measured_ = false;
+    measured_latency_ms_ = 0;
+    auto_count_ = kAutoCountdownSeconds;
+    auto_countdown_start_ms_ = 0;
+    green_start_ms_ = 0;
+    auto_phase_ = AutoPhase::kWaitingForRed;
+    return true;
+}
+
+bool LatencyMeterWindow::StartAutomaticWithReader(
+    std::shared_ptr<IFeedReader> reader,
+    int64_t now_ms) {
+    (void)now_ms;
+    if (!reader) {
+        rtmp_error_ = "Feed reader is not available.";
+        auto_phase_ = AutoPhase::kEnterAddress;
+        return false;
+    }
+
+    ReleaseFeedResources();
+    mode_ = Mode::kAutomatic;
+    feed_reader_ = std::move(reader);
+    owns_feed_reader_ = false;
     rtmp_error_.clear();
     measured_ = false;
     measured_latency_ms_ = 0;
@@ -485,9 +510,12 @@ bool LatencyMeterWindow::TriggerResponse(int64_t now_ms) {
 
 void LatencyMeterWindow::ReleaseFeedResources() {
     if (feed_reader_) {
-        feed_reader_->Close();
+        if (owns_feed_reader_) {
+            feed_reader_->Close();
+        }
         feed_reader_.reset();
     }
+    owns_feed_reader_ = true;
     frame_rgba_.clear();
     frame_width_ = 0;
     frame_height_ = 0;

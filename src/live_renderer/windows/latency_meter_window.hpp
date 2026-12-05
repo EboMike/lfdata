@@ -115,6 +115,9 @@ public:
     bool StartAutomaticFeed(
         const std::string& address_or_url,
         int64_t now_ms = -1);
+    bool StartAutomaticWithReader(
+        std::shared_ptr<IFeedReader> reader,
+        int64_t now_ms = -1);
     void Update(int64_t now_ms);
     bool TriggerResponse(int64_t now_ms);
 
@@ -183,7 +186,8 @@ private:
     AutoPhase auto_phase_ = AutoPhase::kEnterAddress;
     char rtmp_address_buf_[256]{};
     std::string rtmp_error_;
-    std::unique_ptr<IFeedReader> feed_reader_;
+    std::shared_ptr<IFeedReader> feed_reader_;
+    bool owns_feed_reader_ = true;
     std::vector<uint8_t> frame_rgba_;
     int frame_width_ = 0;
     int frame_height_ = 0;

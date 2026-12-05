@@ -215,7 +215,8 @@ private:
     bool dialog_latency_valid_ = true;
     std::string last_validated_url_;
     std::string dialog_error_message_;
-    std::unique_ptr<IFeedReader> dialog_preview_reader_;
+    std::shared_ptr<IFeedReader> dialog_preview_reader_;
+    bool dialog_preview_is_shared_ = false;
     LatencyMeterWindow::BeepCallback latency_beep_callback_;
     std::unique_ptr<LatencyMeterWindow> feed_latency_meter_;
 };
