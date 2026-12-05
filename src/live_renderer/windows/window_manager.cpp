@@ -176,8 +176,12 @@ void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
 
     int fw = 0;
     int fh = 0;
-    if (reader->CopyLatestFrameRgba(
-            slot.rgba_buf, fw, fh, slot.frame_seq) &&
+    const bool got_frame = stream_manager_
+        ? stream_manager_->CopyFeedFrameRgba(
+              cmd.texture_asset, slot.rgba_buf, fw, fh, slot.frame_seq)
+        : reader->CopyLatestFrameRgba(
+              slot.rgba_buf, fw, fh, slot.frame_seq);
+    if (got_frame &&
         fw > 0 && fh > 0 && !slot.rgba_buf.empty()) {
         if (slot.texture_id == 0) {
             GLuint tex = 0;

@@ -32,6 +32,35 @@ std::shared_ptr<IFeedReader> FeedStreamManager::CreateReader() const {
     return std::make_shared<RtspFeedReader>();
 }
 
+int64_t FeedStreamManager::ComputeEffectiveFeedDelayMs(
+    bool stream_delay_enabled,
+    int64_t stream_latency_ms,
+    int64_t feed_latency_ms) {
+    if (!stream_delay_enabled) {
+        return 0;
+    }
+    const int64_t effective_stream = std::max<int64_t>(0, stream_latency_ms);
+    return std::max<int64_t>(0, effective_stream - feed_latency_ms);
+}
+
+void FeedStreamManager::SetStreamDelay(
+    bool enabled,
+    int64_t stream_latency_ms) {
+    stream_delay_enabled_ = enabled;
+    stream_latency_ms_ = std::max<int64_t>(0, stream_latency_ms);
+    UpdateEntryDelays();
+}
+
+void FeedStreamManager::UpdateEntryDelays() {
+    for (auto& [name, entry] : entries_) {
+        (void)name;
+        entry.buffer.SetDelayMs(ComputeEffectiveFeedDelayMs(
+            stream_delay_enabled_,
+            stream_latency_ms_,
+            entry.feed_latency_ms));
+    }
+}
+
 void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
     // Close and erase entries that were removed or had their URL changed.
     for (auto it = entries_.begin(); it != entries_.end(); ) {
@@ -58,11 +87,22 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
         if (it == entries_.end()) {
             StreamEntry entry;
             entry.url = feed.url;
+            entry.feed_latency_ms = feed.latency_ms;
             entry.reader = CreateReader();
             if (entry.reader) {
                 entry.reader->Open(entry.url);
             }
+            entry.buffer.SetDelayMs(ComputeEffectiveFeedDelayMs(
+                stream_delay_enabled_,
+                stream_latency_ms_,
+                entry.feed_latency_ms));
             entries_.emplace(feed.name, std::move(entry));
+        } else {
+            it->second.feed_latency_ms = feed.latency_ms;
+            it->second.buffer.SetDelayMs(ComputeEffectiveFeedDelayMs(
+                stream_delay_enabled_,
+                stream_latency_ms_,
+                it->second.feed_latency_ms));
         }
     }
 }
@@ -88,7 +128,27 @@ void FeedStreamManager::MaintainConnections(int64_t now_ms) {
         } else {
             entry.disconnected_since_ms = -1;
         }
+        if (entry.buffer.GetDelayMs() > 0) {
+            entry.buffer.Poll(*entry.reader, current_ms);
+        }
     }
+}
+
+bool FeedStreamManager::CopyFeedFrameRgba(
+    const std::string& feed_name,
+    std::vector<uint8_t>& out_rgba,
+    int& out_width,
+    int& out_height,
+    uint64_t& in_out_seq,
+    int64_t now_ms) {
+    const auto it = entries_.find(feed_name);
+    if (it == entries_.end() || !it->second.reader) {
+        return false;
+    }
+    const int64_t current_ms = (now_ms >= 0) ? now_ms : CurrentSteadyMs();
+    return it->second.buffer.CopyLatestFrameRgba(
+        *it->second.reader, out_rgba, out_width, out_height, in_out_seq,
+        current_ms);
 }
 
 std::shared_ptr<IFeedReader> FeedStreamManager::GetReader(

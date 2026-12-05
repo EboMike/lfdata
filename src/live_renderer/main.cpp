@@ -197,6 +197,8 @@ int main(int argc, char* argv[]) {
     editor_window.SetAvailableFeeds(global_cfg.feeds);
     live_renderer::FeedStreamManager feed_stream_manager;
     feed_stream_manager.SetFeeds(global_cfg.feeds);
+    feed_stream_manager.SetStreamDelay(
+        global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);
     live_renderer::FeedManagerWindow feed_manager_window(
         global_cfg.feeds, nullptr, &ui_cfg);
     feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
@@ -282,6 +284,8 @@ int main(int argc, char* argv[]) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
             editor_window.SetAvailableFeeds(global_cfg.feeds);
             feed_stream_manager.SetFeeds(global_cfg.feeds);
+            feed_stream_manager.SetStreamDelay(
+                global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);
             window_manager.SetFeeds(global_cfg.feeds);
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
@@ -297,6 +301,7 @@ int main(int argc, char* argv[]) {
         .on_stream_settings_changed = [&](bool enabled, int64_t latency_ms) {
             event_delayer.SetEnabled(enabled);
             event_delayer.SetLatencyMs(latency_ms);
+            feed_stream_manager.SetStreamDelay(enabled, latency_ms);
         },
         .on_competition_selected = [&](const live_renderer::CompetitionInfo& comp) {
             pref_manager.GetPreferences().selected_competition_slug =
@@ -317,6 +322,8 @@ int main(int argc, char* argv[]) {
         .on_feeds_changed = [&](const std::vector<live_renderer::FeedConfig>&) {
             editor_window.SetAvailableFeeds(global_cfg.feeds);
             feed_stream_manager.SetFeeds(global_cfg.feeds);
+            feed_stream_manager.SetStreamDelay(
+                global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);
             window_manager.SetFeeds(global_cfg.feeds);
             live_renderer::ConfigSerializer::SaveGlobalConfig(config_path, global_cfg);
         },

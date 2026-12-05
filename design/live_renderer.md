@@ -644,7 +644,9 @@ Underneath, it has buttons with the following options:
 - **Latency**: Opens a window with the latency adjustments, described below.
 - **Stream Settings**: Opens a dialog with `Add realtime delay` (checkbox) and
   `Stream Latency` (ms). When enabled, incoming protocol events are delayed
-  until `game_start_wall_time_ms + event_offset_ms + stream_latency_ms`.
+  until `game_start_wall_time_ms + event_offset_ms + stream_latency_ms`, and
+  live feeds are buffered in memory and delayed by
+  `max(0, stream_latency_ms - feed_latency_ms)`.
 - **Quit**: Terminate the program, with a confirmation dialog.
 
 The main window also has a menu:

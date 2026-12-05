@@ -110,6 +110,7 @@ set(CORE_SOURCES
     windows/feed_manager_window.cpp
     windows/latency_meter_window.cpp
     windows/main_control_window.cpp
+    feeds/delayed_feed_buffer.cpp
     feeds/feed_stream_manager.cpp
     feeds/rtsp_feed_reader.cpp
     windows/ui_editor_window.cpp

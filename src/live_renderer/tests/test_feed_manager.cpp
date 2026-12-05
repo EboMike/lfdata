@@ -598,4 +598,59 @@ TEST(FeedManagerWindowTest, FeedDialogAutomaticLatencyMeasurementUpdatesFeed) {
     EXPECT_EQ(feeds[0].latency_ms, 420);
 }
 
+TEST(FeedStreamManagerTest, ComputesEffectiveFeedDelayClampedToZero) {
+    EXPECT_EQ(
+        FeedStreamManager::ComputeEffectiveFeedDelayMs(false, 2000, 500), 0);
+    EXPECT_EQ(
+        FeedStreamManager::ComputeEffectiveFeedDelayMs(true, 2000, 500), 1500);
+    EXPECT_EQ(
+        FeedStreamManager::ComputeEffectiveFeedDelayMs(true, 2000, 2500), 0);
+    EXPECT_EQ(
+        FeedStreamManager::ComputeEffectiveFeedDelayMs(true, 2000, 0), 2000);
+}
+
+TEST(FeedStreamManagerTest, BuffersAndDelaysFeedFramesInMemory) {
+    FakeFeedReader* raw_reader = nullptr;
+    FeedStreamManager stream_mgr([&]() -> std::unique_ptr<IFeedReader> {
+        auto r = std::make_unique<FakeFeedReader>();
+        raw_reader = r.get();
+        return r;
+    });
+
+    std::vector<FeedConfig> feeds = {
+        {"Cam 1", "rtsp://10.0.0.1/cam1", 500},
+    };
+    stream_mgr.SetFeeds(feeds);
+    stream_mgr.SetStreamDelay(true, 2000);  // Effective delay = 1500ms
+    ASSERT_NE(raw_reader, nullptr);
+
+    // Frame 1 arrives at t=1000ms (due at t=2500ms)
+    raw_reader->PushSolidColor(100, 10, 10, 2, 2);
+    stream_mgr.MaintainConnections(1000);
+
+    std::vector<uint8_t> out_rgba;
+    int out_w = 0, out_h = 0;
+    uint64_t out_seq = 0;
+
+    // Not due yet at t=2499ms
+    EXPECT_FALSE(stream_mgr.CopyFeedFrameRgba(
+        "Cam 1", out_rgba, out_w, out_h, out_seq, 2499));
+
+    // Frame 2 arrives at t=1500ms (due at t=3000ms)
+    raw_reader->PushSolidColor(200, 20, 20, 2, 2);
+    stream_mgr.MaintainConnections(1500);
+
+    // At t=2500ms, Frame 1 is due and returned (not Frame 2!)
+    EXPECT_TRUE(stream_mgr.CopyFeedFrameRgba(
+        "Cam 1", out_rgba, out_w, out_h, out_seq, 2500));
+    ASSERT_EQ(out_rgba.size(), 16u);
+    EXPECT_EQ(out_rgba[0], 100);
+
+    // At t=3000ms, Frame 2 is due and returned
+    EXPECT_TRUE(stream_mgr.CopyFeedFrameRgba(
+        "Cam 1", out_rgba, out_w, out_h, out_seq, 3000));
+    ASSERT_EQ(out_rgba.size(), 16u);
+    EXPECT_EQ(out_rgba[0], 200);
+}
+
 }  // namespace

@@ -187,4 +187,6 @@ the overlay stays synchronized with a delayed video stream:
 * **Stream Latency (ms)**: When **Add realtime delay** is checked, specifies the
   delay in milliseconds relative to the game's start timestamp (`YYYYMMDDHHMMSSmmm`).
   For example, if the game started at `4:23:10 PM` and **Stream Latency** is
-  `2000`, an event at offset `5000 ms` is held until `4:23:17 PM`.
+  `2000`, an event at offset `5000 ms` is held until `4:23:17 PM`. Live video
+  feeds are also buffered in memory and delayed by
+  `max(0, Stream Latency - feed Latency)`.
