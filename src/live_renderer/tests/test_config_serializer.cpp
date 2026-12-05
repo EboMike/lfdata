@@ -70,6 +70,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     scorecard.background.image_file = "assets/bg.png";
     scorecard.background.movie_file = "assets/bg.mp4";
     scorecard.background.fit = "crop";
+    scorecard.background.aliasing = "nearest";
     scorecard.background.playback_speed = 0.5f;
     scorecard.background.tint_team_color = 0.8f;
     scorecard.background.opacity = 0.9f;
@@ -78,6 +79,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     scorecard.team_background.color = "#445566";
     scorecard.team_background.image_file = "assets/team_bg.png";
     scorecard.team_background.fit = "scale";
+    scorecard.team_background.aliasing = "bilinear";
     scorecard.team_background.tint_team_color = 0.5f;
     scorecard.team_background.opacity = 0.85f;
     scorecard.team_background.corner_radius = 4.0f;
@@ -94,6 +96,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     img.type = "user_image";
     img.image_file = "assets/logo.png";
     img.fit = "crop";
+    img.aliasing = "nearest";
     img.tint_team_color = 0.75f;
     win.elements.push_back(img);
 
@@ -144,6 +147,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     EXPECT_EQ(
         loaded.windows[0].elements[1].background.movie_file, "assets/bg.mp4");
     EXPECT_EQ(loaded.windows[0].elements[1].background.fit, "crop");
+    EXPECT_EQ(loaded.windows[0].elements[1].background.aliasing, "nearest");
     EXPECT_FLOAT_EQ(
         loaded.windows[0].elements[1].background.playback_speed, 0.5f);
     EXPECT_FLOAT_EQ(
@@ -158,6 +162,8 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
         loaded.windows[0].elements[1].team_background.image_file,
         "assets/team_bg.png");
     EXPECT_EQ(loaded.windows[0].elements[1].team_background.fit, "scale");
+    EXPECT_EQ(
+        loaded.windows[0].elements[1].team_background.aliasing, "bilinear");
     EXPECT_FLOAT_EQ(
         loaded.windows[0].elements[1].team_background.tint_team_color, 0.5f);
     EXPECT_FLOAT_EQ(
@@ -172,6 +178,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     EXPECT_EQ(loaded.windows[0].elements[3].type, "user_image");
     EXPECT_EQ(loaded.windows[0].elements[3].image_file, "assets/logo.png");
     EXPECT_EQ(loaded.windows[0].elements[3].fit, "crop");
+    EXPECT_EQ(loaded.windows[0].elements[3].aliasing, "nearest");
     EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].tint_team_color, 0.75f);
 
     EXPECT_EQ(loaded.windows[0].elements[4].type, "movie");

@@ -367,6 +367,8 @@ void VisualizationWindow::GenerateElementCommands(
             cmd.texture_asset = resolved_el.image_file;
             cmd.opacity = resolved_el.opacity;
             cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+            cmd.aliasing = resolved_el.aliasing.empty()
+                ? "trilinear" : resolved_el.aliasing;
             if (resolved_el.tint_team_color > 0.0f &&
                 resolved_team_id > 0) {
                 auto tit = state.teams.find(resolved_team_id);
@@ -465,6 +467,8 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.texture_asset = pic;
         cmd.opacity = resolved_el.opacity;
         cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+        cmd.aliasing = resolved_el.aliasing.empty()
+            ? "trilinear" : resolved_el.aliasing;
         if (resolved_el.tint_team_color > 0.0f &&
             resolved_team_id > 0) {
             auto tit = state.teams.find(resolved_team_id);
@@ -482,6 +486,8 @@ void VisualizationWindow::GenerateElementCommands(
             ? "assets/ball.png" : resolved_el.image_file;
         cmd.opacity = resolved_el.opacity;
         cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+        cmd.aliasing = resolved_el.aliasing.empty()
+            ? "trilinear" : resolved_el.aliasing;
         if (resolved_el.tint_team_color > 0.0f &&
             resolved_team_id > 0) {
             auto tit = state.teams.find(resolved_team_id);
@@ -513,6 +519,8 @@ void VisualizationWindow::GenerateElementCommands(
                 : kDefaultEliminationImageAsset;
             cmd.opacity = resolved_el.opacity;
             cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+            cmd.aliasing = resolved_el.aliasing.empty()
+                ? "trilinear" : resolved_el.aliasing;
             if (resolved_el.tint_team_color > 0.0f &&
                 resolved_team_id > 0) {
                 auto tit = state.teams.find(resolved_team_id);
@@ -690,6 +698,7 @@ void VisualizationWindow::GenerateBackgroundCommands(
         cmd.texture_asset = bg.image_file;
         cmd.opacity = alpha;
         cmd.fit = bg.fit.empty() ? "stretch" : bg.fit;
+        cmd.aliasing = bg.aliasing.empty() ? "trilinear" : bg.aliasing;
         cmd.corner_radius = scaled_radius;
         if (bg.tint_team_color > 0.0f && !team_rgb.empty()) {
             cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
@@ -863,6 +872,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     cmd.texture_asset = hel.image_file;
                     cmd.opacity = hel.opacity;
                     cmd.fit = hel.fit.empty() ? "stretch" : hel.fit;
+                    cmd.aliasing = hel.aliasing.empty()
+                        ? "trilinear" : hel.aliasing;
                     if (hel.tint_team_color > 0.0f) {
                         cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                             team.rgb, hel.tint_team_color);
@@ -973,6 +984,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         cmd.texture_asset = rel.image_file;
                         cmd.opacity = rel.opacity;
                         cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        cmd.aliasing = rel.aliasing.empty()
+                            ? "trilinear" : rel.aliasing;
                         if (rel.tint_team_color > 0.0f) {
                             cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                                 team.rgb, rel.tint_team_color);
@@ -1008,6 +1021,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         cmd.texture_asset = pic;
                         cmd.opacity = rel.opacity;
                         cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        cmd.aliasing = rel.aliasing.empty()
+                            ? "trilinear" : rel.aliasing;
                         if (rel.tint_team_color > 0.0f) {
                             cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                                 team.rgb, rel.tint_team_color);
@@ -1311,6 +1326,8 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 cmd.texture_asset = pel.image_file;
                 cmd.opacity = pel.opacity;
                 cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+                cmd.aliasing = pel.aliasing.empty()
+                    ? "trilinear" : pel.aliasing;
                 if (pel.tint_team_color > 0.0f) {
                     cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                         team_rgb, pel.tint_team_color);
@@ -1345,6 +1362,8 @@ void VisualizationWindow::RenderPlayerProfileCard(
             cmd.texture_asset = pic;
             cmd.opacity = pel.opacity;
             cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+            cmd.aliasing = pel.aliasing.empty()
+                ? "trilinear" : pel.aliasing;
             if (pel.tint_team_color > 0.0f) {
                 cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                     team_rgb, pel.tint_team_color);
@@ -1362,6 +1381,8 @@ void VisualizationWindow::RenderPlayerProfileCard(
                     : kDefaultEliminationImageAsset;
                 cmd.opacity = pel.opacity;
                 cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+                cmd.aliasing = pel.aliasing.empty()
+                    ? "trilinear" : pel.aliasing;
                 if (pel.tint_team_color > 0.0f) {
                     cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                         team_rgb, pel.tint_team_color);
@@ -1380,6 +1401,8 @@ void VisualizationWindow::RenderPlayerProfileCard(
             cmd.texture_asset = logo;
             cmd.opacity = pel.opacity;
             cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+            cmd.aliasing = pel.aliasing.empty()
+                ? "trilinear" : pel.aliasing;
             if (pel.tint_team_color > 0.0f) {
                 cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                     team_rgb, pel.tint_team_color);

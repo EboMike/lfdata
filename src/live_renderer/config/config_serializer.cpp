@@ -148,6 +148,9 @@ static void ParseBackgroundConfigNode(
     if (bg["fit"]) {
         out_bg.fit = bg["fit"].as<std::string>();
     }
+    if (bg["aliasing"]) {
+        out_bg.aliasing = bg["aliasing"].as<std::string>();
+    }
     if (bg["playback_speed"]) {
         out_bg.playback_speed = bg["playback_speed"].as<float>();
     }
@@ -259,6 +262,7 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
         el.feed_container_name = node["feed_container_name"].as<std::string>();
     }
     if (node["fit"]) el.fit = node["fit"].as<std::string>();
+    if (node["aliasing"]) el.aliasing = node["aliasing"].as<std::string>();
     if (node["playback_speed"]) {
         el.playback_speed = node["playback_speed"].as<float>();
     }
@@ -364,6 +368,9 @@ static void EmitBackgroundConfigNode(
     if (!bg.fit.empty() && bg.fit != "stretch") {
         out << YAML::Key << "fit" << YAML::Value << bg.fit;
     }
+    if (!bg.aliasing.empty() && bg.aliasing != "trilinear") {
+        out << YAML::Key << "aliasing" << YAML::Value << bg.aliasing;
+    }
     if (bg.playback_speed != 1.0f) {
         out << YAML::Key << "playback_speed" << YAML::Value
             << bg.playback_speed;
@@ -457,6 +464,9 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (!el.fit.empty() && el.fit != "stretch") {
         out << YAML::Key << "fit" << YAML::Value << el.fit;
+    }
+    if (!el.aliasing.empty() && el.aliasing != "trilinear") {
+        out << YAML::Key << "aliasing" << YAML::Value << el.aliasing;
     }
     if (el.playback_speed != 1.0f) {
         out << YAML::Key << "playback_speed" << YAML::Value << el.playback_speed;

@@ -95,11 +95,26 @@ class TextureManager {
     const std::string& GetCallerDirectory() const { return caller_dir_; }
     std::string ResolveAssetPath(const std::string& asset_path) const;
 
+    /**
+     * @brief Resolves OpenGL min/mag filter constants for an aliasing mode.
+     *
+     * @param aliasing Aliasing mode ("trilinear", "bilinear", "nearest").
+     * @param has_mipmaps True if the bound texture has generated mipmaps.
+     * @param out_min_filter Receives GL_TEXTURE_MIN_FILTER value.
+     * @param out_mag_filter Receives GL_TEXTURE_MAG_FILTER value.
+     */
+    static void ResolveFilterParams(
+        const std::string& aliasing,
+        bool has_mipmaps,
+        GLint& out_min_filter,
+        GLint& out_mag_filter);
+
  private:
     struct TextureInfo {
         GLuint texture_id = 0;
         int width = 0;
         int height = 0;
+        bool has_mipmaps = false;
     };
 
     std::unordered_map<std::string, TextureInfo> cache_;

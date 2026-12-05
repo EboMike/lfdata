@@ -125,4 +125,34 @@ TEST(TextureManagerTest, ResolvesRelativeAssetFromCallerDirectory) {
     fs::remove_all(caller_dir);
 }
 
+TEST(TextureManagerTest, ResolvesFilterParamsForAliasingModes) {
+    GLint min_f = 0;
+    GLint mag_f = 0;
+
+    // Default / trilinear with mipmaps uses GL_LINEAR_MIPMAP_LINEAR + GL_LINEAR
+    TextureManager::ResolveFilterParams("trilinear", true, min_f, mag_f);
+    EXPECT_EQ(min_f, GL_LINEAR_MIPMAP_LINEAR);
+    EXPECT_EQ(mag_f, GL_LINEAR);
+
+    // Empty aliasing falls back to trilinear
+    TextureManager::ResolveFilterParams("", true, min_f, mag_f);
+    EXPECT_EQ(min_f, GL_LINEAR_MIPMAP_LINEAR);
+    EXPECT_EQ(mag_f, GL_LINEAR);
+
+    // Trilinear without mipmaps falls back safely to GL_LINEAR
+    TextureManager::ResolveFilterParams("trilinear", false, min_f, mag_f);
+    EXPECT_EQ(min_f, GL_LINEAR);
+    EXPECT_EQ(mag_f, GL_LINEAR);
+
+    // Bilinear uses GL_LINEAR even when mipmaps exist
+    TextureManager::ResolveFilterParams("bilinear", true, min_f, mag_f);
+    EXPECT_EQ(min_f, GL_LINEAR);
+    EXPECT_EQ(mag_f, GL_LINEAR);
+
+    // Nearest uses GL_NEAREST for both min and mag
+    TextureManager::ResolveFilterParams("nearest", true, min_f, mag_f);
+    EXPECT_EQ(min_f, GL_NEAREST);
+    EXPECT_EQ(mag_f, GL_NEAREST);
+}
+
 }  // namespace live_renderer

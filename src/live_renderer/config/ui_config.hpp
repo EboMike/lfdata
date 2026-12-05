@@ -19,6 +19,7 @@ struct BackgroundConfig {
     std::string image_file;           // Path to image asset
     std::string movie_file;           // Path to movie/video asset
     std::string fit = "stretch";      // "stretch", "scale", "crop"
+    std::string aliasing = "trilinear"; // "trilinear", "bilinear", "nearest"
     float playback_speed = 1.0f;      // Playback speed multiplier
     float tint_team_color = 0.0f;     // Tint team color (0 to 1)
     float opacity = 1.0f;             // 0.0 to 1.0
@@ -91,6 +92,7 @@ struct ElementConfig {
     std::string feed_name;                        // Feed name from GlobalConfig::feeds
     std::string feed_container_name;              // Feed container name
     std::string fit = "stretch";                  // "stretch", "scale", "crop"
+    std::string aliasing = "trilinear";           // "trilinear", "bilinear", "nearest"
     float playback_speed = 1.0f;                  // Playback speed multiplier
     float tint_team_color = 0.0f;                 // Tint team color (0 to 1)
     float opacity = 1.0f;                         // 0.0 to 1.0

@@ -309,6 +309,8 @@ void TextComponent::GenerateCommands(
             };
             icmd.texture_asset = run.image_asset;
             icmd.opacity = element.opacity;
+            icmd.aliasing = element.aliasing.empty()
+                ? "trilinear" : element.aliasing;
             icmd.tilt_deg = tilt_deg;
             icmd.container_rect = container_rect;
             icmd.clip_to_container = clip_to_container;
@@ -426,6 +428,8 @@ void TextComponent::GeneratePlayerElementCommands(
             cmd.pixel_rect = {icon_x, icon_y, icon_size, icon_size};
             cmd.texture_asset = role_asset;
             cmd.opacity = element.opacity;
+            cmd.aliasing = element.aliasing.empty()
+                ? "trilinear" : element.aliasing;
             const float tint_amount =
                 element.tint_team_color > 0.0f ? element.tint_team_color : 1.0f;
             cmd.color_rgba = ScorecardHelper::ComputeTeamTint(

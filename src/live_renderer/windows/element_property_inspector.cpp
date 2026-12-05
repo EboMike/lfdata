@@ -20,6 +20,18 @@ const char* const kVerticalAlignments[] = {"top", "middle", "bottom"};
 const char* const kOrientations[] = {"vertical", "horizontal"};
 const char* const kSortOrders[] = {"ranking", "index"};
 const char* const kFitModes[] = {"stretch", "scale", "crop"};
+const char* const kAliasingModes[] = {"trilinear", "bilinear", "nearest"};
+const char* const kAliasingLabels[] = {
+    "Trilinear (High Quality)",
+    "Bilinear",
+    "Nearest (Pixelated)",
+};
+
+int AliasingIndex(const std::string& aliasing) {
+    if (aliasing == "bilinear") return 1;
+    if (aliasing == "nearest") return 2;
+    return 0;
+}
 
 bool RenderInfoIconButton(const char* id, float size) {
     const bool clicked = ImGui::Button(id, ImVec2(size, size));
@@ -624,6 +636,15 @@ void ElementPropertyInspector::RenderImageControls(ElementConfig& element) {
             element.fit = kFitModes[current_fit];
         }
 
+        int current_aliasing = AliasingIndex(element.aliasing);
+        if (ImGui::Combo(
+                "Aliasing",
+                &current_aliasing,
+                kAliasingLabels,
+                IM_ARRAYSIZE(kAliasingLabels))) {
+            element.aliasing = kAliasingModes[current_aliasing];
+        }
+
         ImGui::SliderFloat(
             "Tint Team Color", &element.tint_team_color, 0.0f, 1.0f, "%.2f");
     }
@@ -1014,6 +1035,16 @@ void ElementPropertyInspector::RenderBackgroundSection(
                     kFitModes,
                     IM_ARRAYSIZE(kFitModes))) {
                 bg.fit = kFitModes[fit_idx];
+            }
+
+            int aliasing_idx = AliasingIndex(bg.aliasing);
+            std::string aliasing_label = std::string("Aliasing") + id_suffix;
+            if (ImGui::Combo(
+                    aliasing_label.c_str(),
+                    &aliasing_idx,
+                    kAliasingLabels,
+                    IM_ARRAYSIZE(kAliasingLabels))) {
+                bg.aliasing = kAliasingModes[aliasing_idx];
             }
 
             if (!bg.movie_file.empty()) {

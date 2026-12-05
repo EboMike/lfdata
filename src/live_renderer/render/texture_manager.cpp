@@ -11,11 +11,51 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+#include <SDL.h>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
 
 namespace live_renderer {
+
+namespace {
+
+using GlGenerateMipmapFn = void (APIENTRY*)(GLenum target);
+
+GlGenerateMipmapFn ResolveGlGenerateMipmap() {
+    static GlGenerateMipmapFn fn = nullptr;
+    static bool resolved = false;
+    if (!resolved) {
+        resolved = true;
+        if (SDL_GL_GetCurrentContext() != nullptr) {
+            fn = reinterpret_cast<GlGenerateMipmapFn>(
+                SDL_GL_GetProcAddress("glGenerateMipmap"));
+        }
+    }
+    return fn;
+}
+
+}  // namespace
+
+void TextureManager::ResolveFilterParams(
+    const std::string& aliasing,
+    bool has_mipmaps,
+    GLint& out_min_filter,
+    GLint& out_mag_filter) {
+    if (aliasing == "nearest") {
+        out_min_filter = GL_NEAREST;
+        out_mag_filter = GL_NEAREST;
+        return;
+    }
+    if (aliasing == "bilinear") {
+        out_min_filter = GL_LINEAR;
+        out_mag_filter = GL_LINEAR;
+        return;
+    }
+    // Default / "trilinear": use mipmapped trilinear filtering when available.
+    out_min_filter = has_mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR;
+    out_mag_filter = GL_LINEAR;
+}
 
 TextureManager::TextureManager(
     std::unique_ptr<TextureDownloader> downloader)
@@ -87,10 +127,16 @@ bool TextureManager::LoadTextureFromFile(
         return false;
     }
 
+    const GlGenerateMipmapFn gen_mipmap = ResolveGlGenerateMipmap();
+    const bool has_mipmaps = (gen_mipmap != nullptr);
+
     GLuint tex_id = 0;
     glGenTextures(1, &tex_id);
     glBindTexture(GL_TEXTURE_2D, tex_id);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(
+        GL_TEXTURE_2D,
+        GL_TEXTURE_MIN_FILTER,
+        has_mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -104,6 +150,9 @@ bool TextureManager::LoadTextureFromFile(
         GL_RGBA,
         GL_UNSIGNED_BYTE,
         data);
+    if (gen_mipmap) {
+        gen_mipmap(GL_TEXTURE_2D);
+    }
     glBindTexture(GL_TEXTURE_2D, 0);
 
     stbi_image_free(data);
@@ -111,6 +160,7 @@ bool TextureManager::LoadTextureFromFile(
     out_info.texture_id = tex_id;
     out_info.width = w;
     out_info.height = h;
+    out_info.has_mipmaps = has_mipmaps;
     return true;
 }
 
@@ -215,16 +265,19 @@ void TextureManager::RenderTexturedQuad(const RenderCommand& cmd) {
 
     int tex_w = 0;
     int tex_h = 0;
+    bool tex_has_mipmaps = false;
     if (tex != 0) {
         auto it = cache_.find(cmd.texture_asset);
         if (it != cache_.end() && it->second.texture_id != 0) {
             tex_w = it->second.width;
             tex_h = it->second.height;
+            tex_has_mipmaps = it->second.has_mipmaps;
         } else {
             it = cache_.find(kDefaultProfilePictureAsset);
             if (it != cache_.end() && it->second.texture_id != 0) {
                 tex_w = it->second.width;
                 tex_h = it->second.height;
+                tex_has_mipmaps = it->second.has_mipmaps;
             }
         }
     }
@@ -253,6 +306,12 @@ void TextureManager::RenderTexturedQuad(const RenderCommand& cmd) {
     if (tex != 0) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, tex);
+        GLint min_filter = GL_LINEAR;
+        GLint mag_filter = GL_LINEAR;
+        ResolveFilterParams(
+            cmd.aliasing, tex_has_mipmaps, min_filter, mag_filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min_filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag_filter);
         glColor4f(
             cmd.color_rgba[0],
             cmd.color_rgba[1],

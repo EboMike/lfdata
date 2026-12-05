@@ -560,7 +560,14 @@ TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
     EXPECT_EQ(batch.commands[0].texture_asset, "assets/ball.png");
     EXPECT_FLOAT_EQ(batch.commands[0].opacity, 0.75f);
     EXPECT_EQ(batch.commands[0].fit, "crop");
+    EXPECT_EQ(batch.commands[0].aliasing, "trilinear");
     EXPECT_FALSE(batch.commands[0].is_movie);
+
+    wcfg.elements[0].aliasing = "nearest";
+    VisualizationWindow nearest_win(wcfg, ui);
+    auto nearest_batch = nearest_win.GenerateBatch(state, 0, -1);
+    ASSERT_EQ(nearest_batch.commands.size(), 1u);
+    EXPECT_EQ(nearest_batch.commands[0].aliasing, "nearest");
 }
 
 TEST(VisualizationWindowTest, MovieComponentGeneratesMovieCommand) {

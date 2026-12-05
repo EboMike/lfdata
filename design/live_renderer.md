@@ -155,6 +155,11 @@ Parameters:
   - **Scale**: Scale to fit within boundaries, keeping aspect ratio.
   - **Crop**: Scale to fill boundaries, keeping aspect ratio.
   - **Stretch**: Stretch to fill boundaries, ignoring aspect ratio.
+- **Aliasing**: Texture filtering mode when scaling the image.
+  - **Trilinear** (`trilinear`, default): Mipmapped trilinear filtering for
+    higher-quality downscaling and smooth upscaling.
+  - **Bilinear** (`bilinear`): Standard linear filtering without mipmaps.
+  - **Nearest** (`nearest`): Nearest-neighbor sampling for crisp pixel art.
 - **Tint team color**: Can be used only if the image is in the context of a team
   (for example a team score card). Float value. If >0.0, the image will be
   tinted with the team color (higher value = higher tint).
