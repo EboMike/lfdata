@@ -257,7 +257,7 @@ def test_ingestor_with_emitter() -> None:
     assert f'{DATA_TYPE_TEAM_RANKING}\t1000\t1' in emitter.emitted_lines
 
     ingestor.ingest_line('9\t0002000\t#P1\t2')
-    assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t1\t2' in emitter.emitted_lines
+    assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t1\t2\t0' in emitter.emitted_lines
 
     ingestor.ingest_line('12\t0003000\t#P1\t30\t28')
     assert (
@@ -273,7 +273,7 @@ def test_ingestor_with_emitter() -> None:
 
     ingestor.ingest_line('11\t0005000\t#P1\t1\t0')
     assert f'{DATA_TYPE_PLAYER_LIVES}\t5000\t1\t0' in emitter.emitted_lines
-    assert f'{DATA_TYPE_PLAYER_STATE}\t5000\t1\t4' in emitter.emitted_lines
+    assert f'{DATA_TYPE_PLAYER_STATE}\t5000\t1\t4\t0' in emitter.emitted_lines
 
     ingestor.reset()
     assert f'{DATA_TYPE_NEW_GAME}\t0' in emitter.emitted_lines
@@ -390,3 +390,42 @@ def test_ingestor_hitpoints_on_state_and_playback() -> None:
         ev.startswith(f'{DATA_TYPE_PLAYER_HITPOINTS}\t')
         for ev in emitter.emitted_lines
     )
+
+
+def test_ingestor_down_by_resupply_flag() -> None:
+    state = LiveGameState()
+    emitter = OutputEmitter()
+    ingestor = TdfIngestor(game_state=state, emitter=emitter)
+
+    ingestor.ingest_line('1\t5\tSpace Marines 5\t20261103100000\t900000\t-1000')
+    ingestor.ingest_line('2\t0\tFire Team\t11\tFire\t#FF5000')
+    ingestor.ingest_line('2\t1\tIce Team\t12\tIce\t#0050FF')
+    ingestor.ingest_line('3\t0000001\t#M1\tplayer\tMed\t0\t1\t1\tMedic')
+    ingestor.ingest_line('3\t0000002\t#P1\tplayer\tAce\t0\t0\t1\tHeavy')
+    ingestor.ingest_line('3\t0000003\t#E1\tplayer\tEnm\t1\t0\t1\tScout')
+
+    p1 = state.get_player_by_entity('#P1')
+    assert p1 is not None
+
+    # Resupply event followed by state=3 marks down_by_resupply=1
+    emitter.clear()
+    ingestor.ingest_line('4\t0001000\t0502\t#M1\tresupplies\t#P1')
+    assert p1.down_by_resupply is True
+    ingestor.ingest_line('9\t0001020\t#P1\t3')
+    assert f'{DATA_TYPE_PLAYER_STATE}\t1020\t2\t3\t1' in emitter.emitted_lines
+
+    # Transitioning to resettable (2) keeps down_by_resupply=1
+    ingestor.ingest_line('9\t0005020\t#P1\t2')
+    assert f'{DATA_TYPE_PLAYER_STATE}\t5020\t2\t2\t1' in emitter.emitted_lines
+
+    # Coming back up (0) clears down_by_resupply
+    ingestor.ingest_line('9\t0009020\t#P1\t0')
+    assert p1.down_by_resupply is False
+    assert f'{DATA_TYPE_PLAYER_STATE}\t9020\t2\t0\t0' in emitter.emitted_lines
+
+    # Zapped down emits down_by_resupply=0
+    emitter.clear()
+    ingestor.ingest_line('4\t0012000\t0206\t#E1\tzaps\t#P1')
+    assert p1.down_by_resupply is False
+    ingestor.ingest_line('9\t0012010\t#P1\t3')
+    assert f'{DATA_TYPE_PLAYER_STATE}\t12010\t2\t3\t0' in emitter.emitted_lines

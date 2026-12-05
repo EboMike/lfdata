@@ -327,6 +327,7 @@ class SM5EventHandler:
         )
         if new_lives <= 0 and player.state != 4:
             player.state = 4
+            player.down_by_resupply = False
             self.game_state.record_change(
                 time_ms, 'player', player.player_id, 'state', '4'
             )
@@ -336,6 +337,7 @@ class SM5EventHandler:
                     time_ms,
                     player.player_id,
                     4,
+                    0,
                 )
             update_player_hitpoints(
                 emitter=self.emitter,
@@ -529,6 +531,15 @@ class SM5EventHandler:
                 )
 
         for enemy in affected_enemies:
+            enemy.down_by_resupply = False
+            if self.emitter and enemy.state in (2, 3):
+                self.emitter.emit(
+                    DATA_TYPE_PLAYER_STATE,
+                    time_ms,
+                    enemy.player_id,
+                    enemy.state,
+                    0,
+                )
             update_player_hitpoints(
                 emitter=self.emitter,
                 game_state=self.game_state,
@@ -862,6 +873,15 @@ class SM5EventHandler:
                 time_ms=time_ms, actor=actor, target=target
             )
             if target:
+                target.down_by_resupply = False
+                if self.emitter and target.state in (2, 3):
+                    self.emitter.emit(
+                        DATA_TYPE_PLAYER_STATE,
+                        time_ms,
+                        target.player_id,
+                        target.state,
+                        0,
+                    )
                 update_player_hitpoints(
                     emitter=self.emitter,
                     game_state=self.game_state,
@@ -882,6 +902,15 @@ class SM5EventHandler:
                 time_ms=time_ms, actor=actor, target=target
             )
             if target:
+                target.down_by_resupply = False
+                if self.emitter and target.state in (2, 3):
+                    self.emitter.emit(
+                        DATA_TYPE_PLAYER_STATE,
+                        time_ms,
+                        target.player_id,
+                        target.state,
+                        0,
+                    )
                 update_player_hitpoints(
                     emitter=self.emitter,
                     game_state=self.game_state,
@@ -900,6 +929,16 @@ class SM5EventHandler:
                 player=target,
                 reason_suffix='nuke canceled by own resup',
             )
+            if target:
+                target.down_by_resupply = True
+                if self.emitter and target.state in (2, 3):
+                    self.emitter.emit(
+                        DATA_TYPE_PLAYER_STATE,
+                        time_ms,
+                        target.player_id,
+                        target.state,
+                        1,
+                    )
             if target and target.rapid_fire:
                 target.rapid_fire = False
                 self.game_state.record_change(
@@ -921,6 +960,15 @@ class SM5EventHandler:
                         delta=role_stats.medic_lives_gain,
                     )
         elif code == SM5_EVENT_PENALTY:
+            actor.down_by_resupply = False
+            if self.emitter and actor.state in (2, 3):
+                self.emitter.emit(
+                    DATA_TYPE_PLAYER_STATE,
+                    time_ms,
+                    actor.player_id,
+                    actor.state,
+                    0,
+                )
             self._cancel_nuke_with_reason(
                 time_ms=time_ms,
                 player=actor,

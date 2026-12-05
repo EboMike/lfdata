@@ -334,6 +334,8 @@ class TdfIngestor:
         player = self.game_state.get_player_by_entity(entity_id=parts[2])
         if player:
             player.state = new_state
+            if new_state in (0, 4):
+                player.down_by_resupply = False
             self.game_state.record_change(
                 time_offset_ms,
                 'player',
@@ -347,6 +349,7 @@ class TdfIngestor:
                     time_offset_ms,
                     player.player_id,
                     new_state,
+                    1 if player.down_by_resupply else 0,
                 )
             if new_state != 0:
                 update_player_hitpoints(
@@ -406,6 +409,7 @@ class TdfIngestor:
             )
             if lives_val <= 0 and player.state != 4:
                 player.state = 4
+                player.down_by_resupply = False
                 self.game_state.record_change(
                     time_offset_ms, 'player', player.player_id, 'state', '4'
                 )
@@ -415,6 +419,7 @@ class TdfIngestor:
                         time_offset_ms,
                         player.player_id,
                         4,
+                        0,
                     )
                 update_player_hitpoints(
                     emitter=self.emitter,

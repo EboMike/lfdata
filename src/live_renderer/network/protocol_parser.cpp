@@ -110,9 +110,14 @@ bool ProtocolParser::ParseLine(std::string_view line) {
             store_.AddEventScrollerItem(time_ms, std::string(tokens[2]));
             return true;
         }
-        case 9: { // Player state: type, time, player_id, state
+        case 9: { // Player state: type, time, player_id, state [, down_by_resupply]
             if (tokens.size() < 4) return false;
-            store_.UpdatePlayerState(ParseInt(tokens[2]), ParseInt(tokens[3]));
+            const bool down_by_resupply =
+                (tokens.size() >= 5) ? (ParseInt(tokens[4]) != 0) : false;
+            store_.UpdatePlayerState(
+                ParseInt(tokens[2]),
+                ParseInt(tokens[3]),
+                down_by_resupply);
             return true;
         }
         case 10: { // Player missiles: type, time, pid, missiles [, fired]

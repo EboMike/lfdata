@@ -222,7 +222,7 @@ Additional data should be calculated as necessary so it can be sent as part of t
 | 6 | Current special points for a player | Player primary key | New number of special points |   |   |   |
 | 7 | Current hitpoints for a player | Player primary key | New number of hitpoints |   |   |   |
 | 8 | Event for the event scroller | Formatted event message |   |   |   |   |
-| 9 | Current player state | Player primary key ID | Numerical player state value |   |   |   |
+| 9 | Current player state | Player primary key ID | Numerical player state value | Optional `down_by_resupply` flag (`1` if down due to resupply, `0` otherwise) |   |   |
 | 10 | Current missiles for a player | Player primary key | New number of missiles | Number of missiles fired | Number of missiles landed  |   |
 | 11 | Current goals for a player | Player primary key | New number of goals |   |   |   |
 | 12 | Current assists for a player | Player primary key | New number of assists |   |   |   |

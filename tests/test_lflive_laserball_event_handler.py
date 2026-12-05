@@ -107,7 +107,7 @@ def test_laserball_event_handler() -> None:
     assert p2.blocks == 1
     assert p1.state == 3
     assert f'{DATA_TYPE_PLAYER_BLOCKS}\t80000\t2\t1' in emitter.emitted_lines
-    assert f'{DATA_TYPE_PLAYER_STATE}\t80000\t1\t3' in emitter.emitted_lines
+    assert f'{DATA_TYPE_PLAYER_STATE}\t80000\t1\t3\t0' in emitter.emitted_lines
 
     handler.handle_event(
         85000, LASERBALL_EVENT_STEAL, ['#P1', 'steals from', '#P2']
@@ -116,7 +116,7 @@ def test_laserball_event_handler() -> None:
     assert state.ball_carrier_id == 1
     assert p2.state == 3
     assert f'{DATA_TYPE_PLAYER_STEALS}\t85000\t1\t1' in emitter.emitted_lines
-    assert f'{DATA_TYPE_PLAYER_STATE}\t85000\t2\t3' in emitter.emitted_lines
+    assert f'{DATA_TYPE_PLAYER_STATE}\t85000\t2\t3\t0' in emitter.emitted_lines
 
     handler.handle_event(
         90000, LASERBALL_EVENT_CLEAR, ['#P1', 'clears to', '#P3']

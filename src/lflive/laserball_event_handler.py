@@ -362,12 +362,13 @@ class LaserballEventHandler:
             )
         if target:
             target.state = 3
+            target.down_by_resupply = False
             self.game_state.record_change(
                 time_ms, 'player', target.player_id, 'state', '3'
             )
             if self.emitter:
                 self.emitter.emit(
-                    DATA_TYPE_PLAYER_STATE, time_ms, target.player_id, 3
+                    DATA_TYPE_PLAYER_STATE, time_ms, target.player_id, 3, 0
                 )
         if self.emitter:
             act_str = self._colored_player(actor)
@@ -401,12 +402,13 @@ class LaserballEventHandler:
             self.emitter.emit(DATA_TYPE_BALL_CARRIER, time_ms, actor.player_id)
         if target:
             target.state = 3
+            target.down_by_resupply = False
             self.game_state.record_change(
                 time_ms, 'player', target.player_id, 'state', '3'
             )
             if self.emitter:
                 self.emitter.emit(
-                    DATA_TYPE_PLAYER_STATE, time_ms, target.player_id, 3
+                    DATA_TYPE_PLAYER_STATE, time_ms, target.player_id, 3, 0
                 )
         if self.emitter:
             act_str = self._colored_player(actor)

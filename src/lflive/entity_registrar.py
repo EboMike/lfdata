@@ -172,7 +172,7 @@ class EntityRegistrar:
             self.emitter.emit(DATA_TYPE_PLAYER_MISSILES, 0, player_pk, missiles)
             self.emitter.emit(DATA_TYPE_PLAYER_SPECIAL_POINTS, 0, player_pk, 0)
             self.emitter.emit(DATA_TYPE_PLAYER_HITPOINTS, 0, player_pk, max_hp)
-            self.emitter.emit(DATA_TYPE_PLAYER_STATE, 0, player_pk, 0)
+            self.emitter.emit(DATA_TYPE_PLAYER_STATE, 0, player_pk, 0, 0)
             self.emitter.emit(DATA_TYPE_PLAYER_SCORE, 0, player_pk, 0)
 
         return player

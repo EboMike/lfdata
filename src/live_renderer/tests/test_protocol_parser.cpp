@@ -274,3 +274,28 @@ TEST(ProtocolParserTest, PlayerProfilePictureMatchesByNameAndPackSuffix) {
     EXPECT_EQ(s.players[14].picture_url, "https://example.com/cheer.png");
 }
 
+TEST(ProtocolParserTest, PlayerStateParsesOptionalDownByResupplyFlag) {
+    LiveStateStore store;
+    ProtocolParser parser(store);
+
+    EXPECT_TRUE(parser.ParseLine("16\t0\t1\tAce\t#101\t1\theavy\r\n"));
+
+    // 5-token resupply down -> down_by_resupply = true
+    EXPECT_TRUE(parser.ParseLine("9\t1000\t1\t3\t1\r\n"));
+    auto s1 = store.GetSnapshot();
+    EXPECT_EQ(s1.players[1].state, 3);
+    EXPECT_TRUE(s1.players[1].down_by_resupply);
+
+    // 4-token legacy down -> down_by_resupply = false
+    EXPECT_TRUE(parser.ParseLine("9\t2000\t1\t3\r\n"));
+    auto s2 = store.GetSnapshot();
+    EXPECT_EQ(s2.players[1].state, 3);
+    EXPECT_FALSE(s2.players[1].down_by_resupply);
+
+    // 5-token non-resupply down -> down_by_resupply = false
+    EXPECT_TRUE(parser.ParseLine("9\t3000\t1\t2\t0\r\n"));
+    auto s3 = store.GetSnapshot();
+    EXPECT_EQ(s3.players[1].state, 2);
+    EXPECT_FALSE(s3.players[1].down_by_resupply);
+}
+

@@ -74,7 +74,11 @@ public:
     );
     void UpdatePlayerSpecialPoints(int player_id, int sp);
     void UpdatePlayerHitpoints(int player_id, int hp);
-    void UpdatePlayerState(int player_id, int state);
+    void UpdatePlayerState(
+        int player_id,
+        int state,
+        bool down_by_resupply = false
+    );
     void UpdatePlayerRapidFire(int player_id, bool has_rapid_fire);
     void UpdatePlayerGoals(int player_id, int goals);
     void UpdatePlayerAssists(int player_id, int assists);

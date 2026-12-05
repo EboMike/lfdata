@@ -40,6 +40,7 @@ class LivePlayerState:
         clears: Clears executed (Laserball).
         steals: Steals executed (Laserball).
         state: Numerical player state (0=Up, 2=Resettable, 3=Down, 4=Dead).
+        down_by_resupply: Whether current down/resettable state is from resupply.
         rapid_fire: Whether rapid fire is currently active.
         ranking: 1-based scoreboard position ranking.
         shots_fired: Total shots/zaps fired.
@@ -71,6 +72,7 @@ class LivePlayerState:
     clears: int = 0
     steals: int = 0
     state: int = 0
+    down_by_resupply: bool = False
     rapid_fire: bool = False
     ranking: int = 1
     shots_fired: int = 0

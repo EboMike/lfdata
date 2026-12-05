@@ -571,7 +571,9 @@ All elements with a player context support **Shake on down**, including:
   shake)
 
 - **Shake on down**: How much this element (or player row/card) will shake if
-  the player is down (out of hit points, or missiled, or nuked).
+  the player is down (out of hit points, or missiled, or nuked, or zapped in a
+  role without hit points; does not play when the player is down due to being
+  resupplied).
 - **Dim while down**: A number between 0.0 and 1.0 that indicates by how much
   the profile will be made darker while the player is down (`player_profile`
   templates and elements within them).

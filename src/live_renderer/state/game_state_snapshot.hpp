@@ -43,6 +43,7 @@ struct PlayerSnapshot {
     std::string picture_url;
     std::string team_name;
     std::string team_logo_url;
+    bool down_by_resupply = false;
 };
 
 /**

@@ -326,13 +326,18 @@ void LiveStateStore::UpdatePlayerHitpoints(int player_id, int hp) {
     BumpVersionLocked();
 }
 
-void LiveStateStore::UpdatePlayerState(int player_id, int pstate) {
+void LiveStateStore::UpdatePlayerState(
+    int player_id,
+    int pstate,
+    bool down_by_resupply) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto& p = state_.players[player_id];
     p.state = pstate;
     if (pstate != 0) {
         p.hitpoints = 0;
     }
+    p.down_by_resupply =
+        (pstate == 2 || pstate == 3) ? down_by_resupply : false;
     BumpVersionLocked();
 }
 

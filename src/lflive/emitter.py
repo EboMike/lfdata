@@ -282,7 +282,7 @@ class OutputEmitter:
             )
             events.append(
                 f'{DATA_TYPE_PLAYER_STATE}\t{cur_ms}\t{player.player_id}\t'
-                f'{player.state}'
+                f'{player.state}\t{1 if player.down_by_resupply else 0}'
             )
             events.append(
                 f'{DATA_TYPE_PLAYER_SCORE}\t{cur_ms}\t{player.player_id}\t'

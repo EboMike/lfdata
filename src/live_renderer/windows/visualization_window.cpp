@@ -36,6 +36,10 @@ bool IsPlayerDown(const PlayerSnapshot& player) {
         (player.state == 2 || player.state == 3 || player.hitpoints <= 0);
 }
 
+bool ShouldShakeOnDown(const PlayerSnapshot& player) {
+    return IsPlayerDown(player) && !player.down_by_resupply;
+}
+
 std::pair<float, float> ComputeShakeOffset(
     ShakeTracker& tracker,
     const std::string& key,
@@ -394,7 +398,7 @@ void VisualizationWindow::GenerateElementCommands(
 
     if (resolved_el.shake_on_down.IsEnabled() &&
         IsTopLevelPlayerElementType(resolved_el.type)) {
-        bool is_down = false;
+        bool should_shake = false;
         if (resolved_el.type == "player_profile_picture") {
             const PlayerSnapshot* target_player = nullptr;
             for (const auto& [pid, p] : state.players) {
@@ -411,7 +415,7 @@ void VisualizationWindow::GenerateElementCommands(
                 }
             }
             if (target_player != nullptr) {
-                is_down = IsPlayerDown(*target_player);
+                should_shake = ShouldShakeOnDown(*target_player);
             }
         } else if (resolved_el.type == "elimination_image") {
             PlayerSnapshot sample_player{
@@ -425,7 +429,7 @@ void VisualizationWindow::GenerateElementCommands(
                     break;
                 }
             }
-            is_down = IsPlayerDown(sample_player);
+            should_shake = ShouldShakeOnDown(sample_player);
         } else {
             PlayerSnapshot sample_player{
                 11, "AlphaCommander", "#101", 1, "commander",
@@ -436,7 +440,7 @@ void VisualizationWindow::GenerateElementCommands(
                     break;
                 }
             }
-            is_down = IsPlayerDown(sample_player);
+            should_shake = ShouldShakeOnDown(sample_player);
         }
 
         const std::string el_key = std::to_string(config_.id) +
@@ -447,7 +451,7 @@ void VisualizationWindow::GenerateElementCommands(
         const auto el_shake = ComputeShakeOffset(
             shake_tracker_,
             el_key,
-            is_down,
+            should_shake,
             resolved_el.shake_on_down,
             current_time_ms);
         content_px_rect[0] += el_shake.first;
@@ -1150,7 +1154,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
             player_anim,
             player_dur);
 
-        const bool is_down = IsPlayerDown(player);
+        const bool should_shake = ShouldShakeOnDown(player);
         const std::string sc_key = std::to_string(config_.id) +
             "_sc_" + std::to_string(team_id) +
             "_z_" + std::to_string(element.z_position) +
@@ -1159,7 +1163,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
         const auto sc_shake = ComputeShakeOffset(
             shake_tracker_,
             sc_key,
-            is_down,
+            should_shake,
             element.shake_on_down,
             current_time_ms);
 
@@ -1172,7 +1176,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
             tmpl_shake = ComputeShakeOffset(
                 shake_tracker_,
                 tmpl_key,
-                is_down,
+                should_shake,
                 row_tmpl->shake_on_down,
                 current_time_ms);
         }
@@ -1203,7 +1207,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     el_shake = ComputeShakeOffset(
                         shake_tracker_,
                         el_key,
-                        is_down,
+                        should_shake,
                         rel.shake_on_down,
                         current_time_ms);
                 }
@@ -1453,6 +1457,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
     int64_t current_time_ms,
     const ShakeConfig& container_shake) const {
     const bool is_down = IsPlayerDown(player);
+    const bool should_shake = ShouldShakeOnDown(player);
 
     const float tmpl_dim = (profile_tmpl && is_down)
         ? std::clamp(profile_tmpl->dim_while_down, 0.0f, 1.0f)
@@ -1465,7 +1470,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
         container_offset = ComputeShakeOffset(
             shake_tracker_,
             roster_key,
-            is_down,
+            should_shake,
             container_shake,
             current_time_ms);
     }
@@ -1478,7 +1483,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
         tmpl_shake = ComputeShakeOffset(
             shake_tracker_,
             tmpl_key,
-            is_down,
+            should_shake,
             profile_tmpl->shake_on_down,
             current_time_ms);
     }
@@ -1562,7 +1567,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 "_el_" + std::to_string(el_idx);
             el_shake = shake_tracker_.GetShakeOffset(
                 el_key,
-                is_down,
+                should_shake,
                 current_time_ms,
                 pel.shake_on_down.duration,
                 pel.shake_on_down.strength);

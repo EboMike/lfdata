@@ -2507,6 +2507,81 @@ TEST(VisualizationWindowTest, StandalonePlayerElementShakesOnDown) {
     EXPECT_TRUE(moved);
 }
 
+TEST(VisualizationWindowTest, ResupplyDownDoesNotShakeButStillDims) {
+    UIConfig ui;
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 73;
+    prof_tmpl.type = "player_profile";
+    prof_tmpl.dim_while_down = 0.5f;
+    prof_tmpl.shake_on_down.duration = 1.0f;
+    prof_tmpl.shake_on_down.strength = 10.0f;
+
+    ElementConfig name_el;
+    name_el.type = "player_name";
+    name_el.rect = {0.0f, 0.0f, 1.0f, 0.5f};
+    name_el.color = "#ffffff";
+    name_el.shake_on_down.duration = 1.0f;
+    name_el.shake_on_down.strength = 8.0f;
+    prof_tmpl.elements.push_back(name_el);
+    ui.templates.push_back(prof_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 73;
+    wcfg.rect = {0, 0, 1600, 800};
+
+    ElementConfig roster;
+    roster.type = "team_roster";
+    roster.rect = {0.1f, 0.1f, 0.4f, 0.4f};
+    roster.team_index = 0;
+    roster.player_profile_template_id = 73;
+    roster.shake_on_down.duration = 1.0f;
+    roster.shake_on_down.strength = 12.0f;
+    wcfg.elements.push_back(roster);
+
+    VisualizationWindow win(wcfg, ui);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {1}};
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 3;
+    p1.state = 0;
+    state.players[1] = p1;
+
+    auto batch_up = win.GenerateBatch(state, 1000);
+    ASSERT_EQ(batch_up.commands.size(), 1u);
+    const float base_x = batch_up.commands[0].pixel_rect[0];
+    const float base_y = batch_up.commands[0].pixel_rect[1];
+
+    // Down due to resupply: should dim (#808080), but NOT shake
+    state.players[1].state = 3;
+    state.players[1].hitpoints = 0;
+    state.players[1].down_by_resupply = true;
+    for (int64_t t : {1050, 1100, 1150, 1200}) {
+        auto batch_resup = win.GenerateBatch(state, t);
+        ASSERT_EQ(batch_resup.commands.size(), 1u);
+        EXPECT_FLOAT_EQ(batch_resup.commands[0].pixel_rect[0], base_x);
+        EXPECT_FLOAT_EQ(batch_resup.commands[0].pixel_rect[1], base_y);
+        EXPECT_EQ(batch_resup.commands[0].hex_color, "#400000");
+    }
+
+    // Down due to zap/missile/nuke (down_by_resupply = false): should shake
+    state.players[1].down_by_resupply = false;
+    bool moved = false;
+    for (int64_t t : {1250, 1300, 1350, 1400}) {
+        auto batch_down = win.GenerateBatch(state, t);
+        ASSERT_EQ(batch_down.commands.size(), 1u);
+        const float dx =
+            std::abs(batch_down.commands[0].pixel_rect[0] - base_x);
+        if (dx > 0.01f) {
+            moved = true;
+        }
+    }
+    EXPECT_TRUE(moved);
+}
+
 
 
 

@@ -553,7 +553,7 @@ def test_fallback_lives_milestones_and_elimination() -> None:
     handler.handle_event(2000, SM5_EVENT_DOWNED_OPPONENT, ['#A1', '#M1'])
     assert med.lives == 0
     assert med.state == 4
-    assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t1\t4' in emitter.emitted_lines
+    assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t1\t4\t0' in emitter.emitted_lines
     assert (
         f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t2\t'
         '<font color="#ff0000">Doc</font> eliminated'
@@ -683,3 +683,45 @@ def test_hitpoints_updates_for_commander_and_heavy_only() -> None:
         ev.startswith(f'{DATA_TYPE_PLAYER_HITPOINTS}\t')
         for ev in emitter.emitted_lines
     )
+
+
+def test_down_by_resupply_tracking_in_sm5_handler() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    med = state.add_player(1, '#M1', 'Med', 1, 'medic')
+    med.lives = 15
+    heavy = state.add_player(2, '#H1', 'Hvy', 1, 'heavy')
+    heavy.lives = 10
+    heavy.hitpoints = 3
+    enemy = state.add_player(3, '#E1', 'Enm', 2, 'commander')
+    enemy.lives = 15
+    enemy.hitpoints = 3
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Resupply sets down_by_resupply=True and emits updated state if down
+    heavy.state = 3
+    handler.handle_event(1000, SM5_EVENT_RESUPPLY_LIVES, ['#M1', '#H1'])
+    assert heavy.down_by_resupply is True
+    assert f'{DATA_TYPE_PLAYER_STATE}\t1000\t2\t3\t1' in emitter.emitted_lines
+
+    # Zap down clears down_by_resupply and emits 0 if down
+    emitter.clear()
+    handler.handle_event(2000, SM5_EVENT_DOWNED_OPPONENT, ['#E1', '#H1'])
+    assert heavy.down_by_resupply is False
+    assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t2\t3\t0' in emitter.emitted_lines
+
+    # Resupply again, then missile down clears it
+    heavy.down_by_resupply = False
+    handler.handle_event(3000, SM5_EVENT_RESUPPLY_AMMO, ['#M1', '#H1'])
+    assert heavy.down_by_resupply is True
+    handler.handle_event(4000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#E1', '#H1'])
+    assert heavy.down_by_resupply is False
+
+    # Resupply again, then nuke clears it
+    handler.handle_event(5000, SM5_EVENT_RESUPPLY_LIVES, ['#M1', '#H1'])
+    assert heavy.down_by_resupply is True
+    handler.handle_event(6000, SM5_EVENT_DETONATE_NUKE, ['#E1'])
+    assert heavy.down_by_resupply is False
