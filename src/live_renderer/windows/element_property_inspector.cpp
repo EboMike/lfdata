@@ -34,6 +34,24 @@ int AliasingIndex(const std::string& aliasing) {
     return 0;
 }
 
+bool IsPlayerTextElementType(const std::string& type) {
+    return type.rfind("player_", 0) == 0 ||
+        type.rfind("missile", 0) == 0 ||
+        type.rfind("nuke", 0) == 0;
+}
+
+bool IsTextualElementType(const std::string& type) {
+    return type == "user_text" ||
+        type == "team_point_diff" ||
+        type == "game_timer" ||
+        type == "event_scroller" ||
+        type == "important_game_messages" ||
+        type == "messages_display" ||
+        IsPlayerTextElementType(type) ||
+        type.rfind("competition_", 0) == 0 ||
+        type.rfind("next_scheduled_game_", 0) == 0;
+}
+
 bool RenderInfoIconButton(const char* id, float size) {
     const bool clicked = ImGui::Button(id, ImVec2(size, size));
     const ImVec2 min_pos = ImGui::GetItemRectMin();
@@ -425,18 +443,7 @@ void ElementPropertyInspector::RenderMomentumControls(
 
 void ElementPropertyInspector::RenderTextControls(
     ElementConfig& element, const UIConfig& ui_config) {
-    const bool is_textual = (
-        element.type == "user_text" ||
-        element.type == "team_point_diff" ||
-        element.type == "game_timer" ||
-        element.type == "event_scroller" ||
-        element.type == "important_game_messages" ||
-        element.type == "messages_display" ||
-        element.type.rfind("player_", 0) == 0 ||
-        element.type.rfind("missile", 0) == 0 ||
-        element.type.rfind("nuke", 0) == 0 ||
-        element.type.rfind("competition_", 0) == 0 ||
-        element.type.rfind("next_scheduled_game_", 0) == 0);
+    const bool is_textual = IsTextualElementType(element.type);
 
     if (!is_textual && element.text.empty() && element.font_size == 20.0f) {
         return;
@@ -538,6 +545,22 @@ void ElementPropertyInspector::RenderTextControls(
         }
 
         RenderColorControl("Color", "##text_color", element.color, true);
+
+        if (IsPlayerTextElementType(element.type)) {
+            const bool has_custom =
+                !element.color.empty() && element.color != "#ffffff";
+            float tint_val = element.text_tint_team_color.value_or(
+                has_custom ? 0.0f : 1.0f);
+            if (ImGui::SliderFloat(
+                    "Tint Team Color##text_tint",
+                    &tint_val,
+                    0.0f,
+                    1.0f,
+                    "%.2f")) {
+                element.text_tint_team_color =
+                    std::clamp(tint_val, 0.0f, 1.0f);
+            }
+        }
 
         if (element.type == "game_timer") {
             int mode_idx = (element.timer_mode == "elapsed") ? 1 : 0;
@@ -1152,7 +1175,7 @@ void ElementPropertyInspector::RenderBackgroundControls(
         element.type == "game_scorecard" ||
         element.type == "team_scorecard" ||
         element.type == "team_roster" ||
-        element.type == "user_text");
+        IsTextualElementType(element.type));
 
     if (element.type == "game_scorecard") {
         RenderBackgroundSection(

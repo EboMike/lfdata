@@ -459,6 +459,7 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     el.border.hardness = 0.25f;
     el.border.roundness = 0.03f;
     el.border.tint_team_color = 0.8f;
+    el.text_tint_team_color = 0.4f;
     win.elements.push_back(el);
     ui.windows.push_back(win);
 
@@ -475,6 +476,8 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     EXPECT_FLOAT_EQ(b.hardness, 0.25f);
     EXPECT_FLOAT_EQ(b.roundness, 0.03f);
     EXPECT_FLOAT_EQ(b.tint_team_color, 0.8f);
+    ASSERT_TRUE(loaded.windows[0].elements[0].text_tint_team_color.has_value());
+    EXPECT_FLOAT_EQ(*loaded.windows[0].elements[0].text_tint_team_color, 0.4f);
 
     std::filesystem::remove(ui_path);
 }

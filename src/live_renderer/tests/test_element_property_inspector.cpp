@@ -340,4 +340,20 @@ TEST_F(ElementPropertyInspectorTest, RenderPlayerNameAndCompetitionBorderControl
         EXPECT_FLOAT_EQ(el.border.thickness, 0.01f);
         EXPECT_FLOAT_EQ(el.border.tint_team_color, 0.65f);
     }
+
+    ElementConfig pname;
+    pname.type = "player_name";
+    pname.background.enabled = true;
+    pname.background.color = "#112233";
+    pname.text_tint_team_color = 0.25f;
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(pname, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+    EXPECT_TRUE(pname.background.enabled);
+    EXPECT_EQ(pname.background.color, "#112233");
+    ASSERT_TRUE(pname.text_tint_team_color.has_value());
+    EXPECT_FLOAT_EQ(*pname.text_tint_team_color, 0.25f);
 }

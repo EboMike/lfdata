@@ -83,6 +83,7 @@ struct ElementConfig {
     float font_size = 20.0f;                      // Relative font size (20 = 1/40th of 800px)
     std::optional<float> text_border_alpha;       // Optional override (0.0 to 1.0)
     std::optional<float> text_border_size;        // Optional override (<0 auto, 0 none, >0 px)
+    std::optional<float> text_tint_team_color;    // Optional player text team tint (0 to 1)
     std::string alignment = "left";               // "left", "center", "right"
     std::string vertical_alignment = "middle";    // "top", "middle", "bottom"
     std::string timer_mode = "remaining";         // For game_timer: "remaining" or "elapsed"

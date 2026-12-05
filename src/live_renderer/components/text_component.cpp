@@ -442,8 +442,11 @@ void TextComponent::GeneratePlayerElementCommands(
             cmd.opacity = element.opacity;
             cmd.aliasing = element.aliasing.empty()
                 ? "trilinear" : element.aliasing;
-            const float tint_amount =
-                element.tint_team_color > 0.0f ? element.tint_team_color : 1.0f;
+            const float tint_amount = element.text_tint_team_color.has_value()
+                ? std::clamp(*element.text_tint_team_color, 0.0f, 1.0f)
+                : (element.tint_team_color > 0.0f
+                       ? element.tint_team_color
+                       : 1.0f);
             cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
                 state_color, tint_amount);
             batch.commands.push_back(cmd);
@@ -465,11 +468,36 @@ void TextComponent::GeneratePlayerElementCommands(
     const bool is_up = (player.state == 0 && player.lives > 0);
     const bool active_rapid_fire = player.has_rapid_fire && is_up;
 
+    const bool has_custom_color =
+        !element.color.empty() && element.color != "#ffffff";
+    const float text_tint = element.text_tint_team_color.has_value()
+        ? std::clamp(*element.text_tint_team_color, 0.0f, 1.0f)
+        : (has_custom_color ? 0.0f : 1.0f);
+
+    const std::string base_hex =
+        element.color.empty() ? "#ffffff" : element.color;
+    const auto base_rgba = ScorecardHelper::ParseHexColor(base_hex, 1.0f);
+    const auto team_rgba = ScorecardHelper::ParseHexColor(
+        state_color.empty() ? "#ffffff" : state_color, 1.0f);
+    auto to_byte = [](float v) -> int {
+        return std::clamp(static_cast<int>(v * 255.0f + 0.5f), 0, 255);
+    };
+    const int r = to_byte(
+        base_rgba[0] + (team_rgba[0] - base_rgba[0]) * text_tint);
+    const int g = to_byte(
+        base_rgba[1] + (team_rgba[1] - base_rgba[1]) * text_tint);
+    const int b = to_byte(
+        base_rgba[2] + (team_rgba[2] - base_rgba[2]) * text_tint);
+    char blended_hex[16];
+    std::snprintf(blended_hex, sizeof(blended_hex), "#%02x%02x%02x", r, g, b);
+
+    ElementConfig resolved_element = element;
+    resolved_element.color.clear();
     GenerateCommands(
-        element,
+        resolved_element,
         text,
         pixel_rect,
-        state_color,
+        blended_hex,
         active_rapid_fire,
         window_height,
         batch);

@@ -1078,6 +1078,12 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                 hel.rect[2] * header_width_px,
                 hel.rect[3] * header_height_px
             };
+            if (hel.background.enabled) {
+                const auto hel_pad_rect = ComputePaddingRect(
+                    hp_rect, hel.padding, header_width_px, header_height_px);
+                GenerateBackgroundCommands(
+                    hel.background, hel_pad_rect, team_id, state, batch);
+            }
             if (hel.type == "user_image" || hel.type == "image") {
                 if (!hel.image_file.empty()) {
                     RenderCommand cmd;

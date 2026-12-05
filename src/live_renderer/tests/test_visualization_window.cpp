@@ -2738,6 +2738,56 @@ TEST(VisualizationWindowTest, PlayerNameAndTeamElementsRenderTeamTintedBorders) 
     EXPECT_EQ(border_count, 3);
 }
 
+TEST(VisualizationWindowTest, PlayerNameBackgroundRendersInScorecardRow) {
+    UIConfig ui_cfg;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 40;
+    row_tmpl.name = "BgRow";
+    ElementConfig row_name;
+    row_name.type = "player_name";
+    row_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_name.font_size = 18.0f;
+    row_name.background.enabled = true;
+    row_name.background.color = "#ffffff";
+    row_name.background.tint_team_color = 1.0f;
+    row_tmpl.elements.push_back(row_name);
+    ui_cfg.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1920, 1080};
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 40;
+    sc_el.rect = {0.0f, 0.0f, 0.3f, 0.4f};
+    wcfg.elements.push_back(sc_el);
+
+    VisualizationWindow win(wcfg, ui_cfg);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Green", "#00ff00", 1000, 0, {1}};
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Ace";
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 1;
+    p1.state = 0;
+    state.players[1] = p1;
+
+    auto batch = win.GenerateBatch(state, 1000);
+    bool found_bg = false;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::SolidQuad) {
+            found_bg = true;
+            EXPECT_NEAR(cmd.color_rgba[0], 0.0f, 0.01f);
+            EXPECT_NEAR(cmd.color_rgba[1], 1.0f, 0.01f);
+            EXPECT_NEAR(cmd.color_rgba[2], 0.0f, 0.01f);
+        }
+    }
+    EXPECT_TRUE(found_bg);
+}
+
 
 
 

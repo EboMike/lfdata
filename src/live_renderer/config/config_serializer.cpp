@@ -363,6 +363,10 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["text_border_size"]) {
         el.text_border_size = node["text_border_size"].as<float>();
     }
+    if (node["text_tint_team_color"]) {
+        el.text_tint_team_color = std::clamp(
+            node["text_tint_team_color"].as<float>(), 0.0f, 1.0f);
+    }
     if (node["momentum_max_diff"]) {
         el.momentum_max_diff = std::max(
             1, node["momentum_max_diff"].as<int>());
@@ -591,6 +595,10 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     if (el.text_border_size.has_value()) {
         out << YAML::Key << "text_border_size" << YAML::Value
             << *el.text_border_size;
+    }
+    if (el.text_tint_team_color.has_value()) {
+        out << YAML::Key << "text_tint_team_color" << YAML::Value
+            << *el.text_tint_team_color;
     }
     out << YAML::EndMap;
 }

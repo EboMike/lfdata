@@ -735,4 +735,39 @@ TEST(TextComponentTest, EscapedNewlineInUserTextAndPlayerElement) {
     EXPECT_FLOAT_EQ(player_batch.commands[1].pixel_rect[1], 70.0f);
 }
 
+TEST(TextComponentTest, PlayerTextTintTeamColorDefaultAndOverrides) {
+    PlayerSnapshot p;
+    p.name = "Ace";
+    p.lives = 5;
+    p.state = 0;
+
+    // Default (unset, color empty): 100% team color (#ff0000)
+    ElementConfig el_default;
+    el_default.type = "player_name";
+    RenderBatch b_default;
+    TextComponent::GeneratePlayerElementCommands(
+        el_default, p, "#ff0000", {0.0f, 0.0f, 100.0f, 30.0f}, 800.0f,
+        b_default);
+    ASSERT_EQ(b_default.commands.size(), 1u);
+    EXPECT_EQ(b_default.commands[0].hex_color, "#ff0000");
+
+    // 0.0 tint: pure base color (#ffffff)
+    ElementConfig el_zero = el_default;
+    el_zero.text_tint_team_color = 0.0f;
+    RenderBatch b_zero;
+    TextComponent::GeneratePlayerElementCommands(
+        el_zero, p, "#ff0000", {0.0f, 0.0f, 100.0f, 30.0f}, 800.0f, b_zero);
+    ASSERT_EQ(b_zero.commands.size(), 1u);
+    EXPECT_EQ(b_zero.commands[0].hex_color, "#ffffff");
+
+    // 0.5 tint: 50% blend between #ffffff and #ff0000 -> #ff8080
+    ElementConfig el_half = el_default;
+    el_half.text_tint_team_color = 0.5f;
+    RenderBatch b_half;
+    TextComponent::GeneratePlayerElementCommands(
+        el_half, p, "#ff0000", {0.0f, 0.0f, 100.0f, 30.0f}, 800.0f, b_half);
+    ASSERT_EQ(b_half.commands.size(), 1u);
+    EXPECT_EQ(b_half.commands[0].hex_color, "#ff8080");
+}
+
 
