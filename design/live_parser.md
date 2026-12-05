@@ -291,6 +291,8 @@ The binary supports the following command line options:
 *   `--log_tdf`: If true, every line of TDF file data that is received will be printed to stdout. Default false.
 *   `--log_output`: If true, every line of data that would be sent to consumers will be printed to stdout,
     whether or not there are any active consumers. Default false.
+*   `--rewrite_start_time`: If true, rewrites the game start timestamp (data type `2`) to the
+    current local computer timestamp (`YYYYMMDDHHMMSSmmm`). Default false.
 
 ## Core code design principles
 

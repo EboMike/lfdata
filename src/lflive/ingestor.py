@@ -15,6 +15,8 @@ Usage example:
     ingestor.ingest_line('4\\t0000000\\t0100\\t* Mission Start *')
 """
 
+from datetime import datetime
+
 from lfdata.model.constants.centre import LFCentre
 from lfdata.model.constants.tdf import (
     TDF_RECORD_ENTITY_START,
@@ -68,15 +70,19 @@ class TdfIngestor:
         self,
         game_state: LiveGameState,
         emitter: OutputEmitter | None = None,
+        rewrite_start_time: bool = False,
     ) -> None:
         """Initializes the ingestor with a target game state and emitter.
 
         Args:
             game_state: LiveGameState instance to update.
             emitter: Optional OutputEmitter instance for protocol messages.
+            rewrite_start_time: Whether to rewrite game start timestamps to
+                the local computer's current time.
         """
         self.game_state = game_state
         self.emitter = emitter
+        self.rewrite_start_time = rewrite_start_time
         self.ranking_manager = RankingManager(
             game_state=self.game_state,
             emitter=self.emitter,
@@ -194,6 +200,13 @@ class TdfIngestor:
             else:
                 start_str = parts[3]
                 duration_str = parts[4]
+
+            if self.rewrite_start_time:
+                now = datetime.now()
+                start_str = (
+                    now.strftime('%Y%m%d%H%M%S')
+                    + f'{now.microsecond // 1000:03d}'
+                )
 
             self.game_state.start_time = start_str
             try:

@@ -30,6 +30,7 @@ class LFLiveArgs:
         database_path: Optional SQLite database file path override.
         preroll_ms: Optional preroll delay override in milliseconds.
         lfstats_url: Optional URL override for lfstats API.
+        rewrite_start_time: Rewrite game start time to local computer time.
     """
 
     config: str | None = None
@@ -40,6 +41,7 @@ class LFLiveArgs:
     database_path: str | None = None
     preroll_ms: int | None = None
     lfstats_url: str | None = None
+    rewrite_start_time: bool = False
 
 
 def parse_args(args: Sequence[str] | None = None) -> LFLiveArgs:
@@ -113,6 +115,12 @@ def parse_args(args: Sequence[str] | None = None) -> LFLiveArgs:
         default=None,
         help='Base URL endpoint for the lfstats API.',
     )
+    parser.add_argument(
+        '--rewrite_start_time',
+        action='store_true',
+        default=False,
+        help='Rewrite the game start timestamp to the current local time.',
+    )
 
     parsed = parser.parse_args(args=args)
 
@@ -125,6 +133,7 @@ def parse_args(args: Sequence[str] | None = None) -> LFLiveArgs:
         database_path=parsed.database_path,
         preroll_ms=parsed.preroll_ms,
         lfstats_url=parsed.lfstats_url,
+        rewrite_start_time=bool(parsed.rewrite_start_time),
     )
 
 
@@ -169,6 +178,9 @@ def resolve_config(cli_args: LFLiveArgs) -> LFLiveConfig:
     )
     log_tdf = config.log_tdf or cli_args.log_tdf
     log_output = config.log_output or cli_args.log_output
+    rewrite_start_time = (
+        config.rewrite_start_time or cli_args.rewrite_start_time
+    )
 
     return LFLiveConfig(
         tdf_port=tdf_port,
@@ -178,4 +190,5 @@ def resolve_config(cli_args: LFLiveArgs) -> LFLiveConfig:
         preroll_ms=preroll_ms,
         log_tdf=log_tdf,
         log_output=log_output,
+        rewrite_start_time=rewrite_start_time,
     )

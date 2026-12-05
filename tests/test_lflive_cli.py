@@ -12,6 +12,7 @@ def test_parse_args_defaults() -> None:
     assert args.database_path is None
     assert args.preroll_ms is None
     assert args.lfstats_url is None
+    assert args.rewrite_start_time is False
 
 
 def test_parse_args_explicit() -> None:
@@ -31,6 +32,7 @@ def test_parse_args_explicit() -> None:
             '500',
             '--lfstats_url',
             'https://api.example.com',
+            '--rewrite_start_time',
         ]
     )
     assert args.config == 'my_config.yaml'
@@ -41,6 +43,7 @@ def test_parse_args_explicit() -> None:
     assert args.database_path == 'live_test.db'
     assert args.preroll_ms == 500
     assert args.lfstats_url == 'https://api.example.com'
+    assert args.rewrite_start_time is True
 
 
 def test_resolve_config_overrides(tmp_path: Path) -> None:
@@ -55,9 +58,11 @@ def test_resolve_config_overrides(tmp_path: Path) -> None:
             '--tdf_port',
             '9100',
             '--log_tdf',
+            '--rewrite_start_time',
         ]
     )
     config = resolve_config(cli_args=args)
     assert config.tdf_port == 9100
     assert config.consumer_port == 8001
     assert config.log_tdf is True
+    assert config.rewrite_start_time is True

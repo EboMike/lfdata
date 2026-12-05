@@ -40,6 +40,7 @@ async def run_server(config: LFLiveConfig) -> int:
         game_state=state,
         db=db,
         emitter=emitter,
+        rewrite_start_time=config.rewrite_start_time,
     )
     consumer_listener = ConsumerListener(
         port=config.consumer_port,
@@ -94,6 +95,7 @@ def main(
     print(f'Preroll delay: {config.preroll_ms} ms')
     print(f'Log TDF: {config.log_tdf}')
     print(f'Log Output: {config.log_output}')
+    print(f'Rewrite start time: {config.rewrite_start_time}')
 
     db = LiveDatabase(db_path=config.database_path)
     db.init_db()

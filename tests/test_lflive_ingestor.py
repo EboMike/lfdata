@@ -429,3 +429,45 @@ def test_ingestor_down_by_resupply_flag() -> None:
     assert p1.down_by_resupply is False
     ingestor.ingest_line('9\t0012010\t#P1\t3')
     assert f'{DATA_TYPE_PLAYER_STATE}\t12010\t2\t3\t0' in emitter.emitted_lines
+
+
+def test_ingestor_rewrite_start_time(monkeypatch) -> None:
+    from datetime import datetime
+    import lflive.ingestor as ingestor_mod
+
+    class FixedDateTime:
+        @classmethod
+        def now(cls) -> datetime:
+            return datetime(2026, 7, 15, 10, 30, 41, 123000)
+
+    monkeypatch.setattr(ingestor_mod, 'datetime', FixedDateTime)
+
+    # Disabled by default: preserves original TDF timestamp
+    state_default = LiveGameState()
+    emitter_default = OutputEmitter()
+    ing_default = TdfIngestor(game_state=state_default, emitter=emitter_default)
+    ing_default.ingest_line(
+        '1\t5\tSpace Marines 5\t20250101090000\t900000\t-1000'
+    )
+    assert state_default.start_time == '20250101090000'
+    assert (
+        f'{DATA_TYPE_GAME_START_TIME}\t0\t20250101090000'
+        in emitter_default.emitted_lines
+    )
+
+    # Enabled: rewrites start timestamp to local computer time
+    state_rewritten = LiveGameState()
+    emitter_rewritten = OutputEmitter()
+    ing_rewritten = TdfIngestor(
+        game_state=state_rewritten,
+        emitter=emitter_rewritten,
+        rewrite_start_time=True,
+    )
+    ing_rewritten.ingest_line(
+        '1\t5\tSpace Marines 5\t20250101090000\t900000\t-1000'
+    )
+    assert state_rewritten.start_time == '20260715103041123'
+    assert (
+        f'{DATA_TYPE_GAME_START_TIME}\t0\t20260715103041123'
+        in emitter_rewritten.emitted_lines
+    )

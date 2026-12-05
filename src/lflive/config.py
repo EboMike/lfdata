@@ -28,6 +28,7 @@ class LFLiveConfig:
         preroll_ms: Preroll delay in milliseconds.
         log_tdf: Flag to print all received TDF lines to standard output.
         log_output: Flag to print all generated broadcast lines to stdout.
+        rewrite_start_time: Rewrite game start time to local computer time.
     """
 
     tdf_port: int = 8000
@@ -37,6 +38,7 @@ class LFLiveConfig:
     preroll_ms: int = 0
     log_tdf: bool = False
     log_output: bool = False
+    rewrite_start_time: bool = False
 
 
 def load_config(path: str | Path | None = None) -> LFLiveConfig:
@@ -81,4 +83,5 @@ def load_config(path: str | Path | None = None) -> LFLiveConfig:
         preroll_ms=int(raw_data.get('preroll_ms', 0)),
         log_tdf=bool(raw_data.get('log_tdf', False)),
         log_output=bool(raw_data.get('log_output', False)),
+        rewrite_start_time=bool(raw_data.get('rewrite_start_time', False)),
     )

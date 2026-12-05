@@ -74,6 +74,7 @@ class TdfListener:
         ingestor: TdfIngestor | None = None,
         emitter: OutputEmitter | None = None,
         line_callback: Callable[[str], None] | None = None,
+        rewrite_start_time: bool = False,
     ) -> None:
         """Initializes the TDF listener configuration.
 
@@ -99,7 +100,11 @@ class TdfListener:
                 self.ingestor.emitter = emitter
                 self.ingestor.event_handler.emitter = emitter
         elif game_state is not None:
-            self.ingestor = TdfIngestor(game_state=game_state, emitter=emitter)
+            self.ingestor = TdfIngestor(
+                game_state=game_state,
+                emitter=emitter,
+                rewrite_start_time=rewrite_start_time,
+            )
         else:
             self.ingestor = None
 
