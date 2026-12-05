@@ -8,7 +8,9 @@
 #include <cctype>
 #include <cmath>
 #include <string>
+#include <vector>
 #include "live_renderer/components/game_timer_element.hpp"
+#include "live_renderer/components/scorecard_helper.hpp"
 
 namespace live_renderer {
 
@@ -34,11 +36,9 @@ void ResolveTeamColors(
 
     auto it1 = state.teams.find(1);
     auto it2 = state.teams.find(2);
-    if (it1 != state.teams.end()) {
+    if (it1 != state.teams.end() && it2 != state.teams.end()) {
         if (!it1->second.rgb.empty()) out_team1_rgb = it1->second.rgb;
-        if (it2 != state.teams.end() && !it2->second.rgb.empty()) {
-            out_team2_rgb = it2->second.rgb;
-        }
+        if (!it2->second.rgb.empty()) out_team2_rgb = it2->second.rgb;
         return;
     }
 
@@ -114,17 +114,30 @@ void GameMomentumComponent::GenerateCommands(
         return;
     }
 
+    constexpr const char* kTiedGrayHex = "#808080";
     std::string team1_rgb;
     std::string team2_rgb;
     ResolveTeamColors(state, team1_rgb, team2_rgb);
-    const std::string tied_rgb =
-        element.color.empty() ? "#ffffff" : element.color;
+    const std::string tied_rgb = kTiedGrayHex;
 
+    const float opacity = std::clamp(element.opacity, 0.0f, 1.0f);
+    auto make_rgba = [opacity](const std::string& hex) {
+        auto rgba = ScorecardHelper::ParseHexColor(hex, 1.0f);
+        rgba[3] *= opacity;
+        return rgba;
+    };
+    const auto team1_rgba = make_rgba(team1_rgb);
+    const auto team2_rgba = make_rgba(team2_rgb);
+    const auto tied_rgba = make_rgba(tied_rgb);
+
+    const float top_y = y0;
+    const float bottom_y = y0 + height;
     const float mid_y = y0 + height * 0.5f;
     const float half_h = height * 0.5f;
+    const float center_top = std::max(top_y, mid_y - 0.5f);
+    const float center_bottom = std::min(bottom_y, mid_y + 0.5f);
     const MomentumScale scale = ParseScale(element.momentum_scale);
     const int max_diff = std::max(1, element.momentum_max_diff);
-    const float opacity = std::clamp(element.opacity, 0.0f, 1.0f);
 
     const auto& history = state.momentum_history;
     size_t hist_idx = 0;
@@ -148,21 +161,29 @@ void GameMomentumComponent::GenerateCommands(
             diff = history[hist_idx].score_diff;
         }
 
-        float bar_y = mid_y - 0.5f;
-        float bar_h = 1.0f;
+        float bar_top = center_top;
+        float bar_bottom = center_bottom;
         const std::string* color_ptr = &tied_rgb;
+        const std::array<float, 4>* rgba_ptr = &tied_rgba;
 
         if (diff > 0) {
             const float norm = ComputeNormalizedHeight(diff, max_diff, scale);
-            bar_h = std::max(1.0f, norm * half_h);
-            bar_y = mid_y - bar_h;
+            bar_top = std::max(
+                top_y, std::min(center_top, mid_y - norm * half_h));
+            bar_bottom = center_bottom;
             color_ptr = &team1_rgb;
+            rgba_ptr = &team1_rgba;
         } else if (diff < 0) {
             const float norm = ComputeNormalizedHeight(diff, max_diff, scale);
-            bar_h = std::max(1.0f, norm * half_h);
-            bar_y = mid_y;
+            bar_top = center_top;
+            bar_bottom = std::min(
+                bottom_y, std::max(center_bottom, mid_y + norm * half_h));
             color_ptr = &team2_rgb;
+            rgba_ptr = &team2_rgba;
         }
+
+        const float bar_y = bar_top;
+        const float bar_h = bar_bottom - bar_top;
 
         const float col_x = x0 + static_cast<float>(px);
         const float col_w = std::min(1.0f, (x0 + width) - col_x);
@@ -183,6 +204,7 @@ void GameMomentumComponent::GenerateCommands(
             pending.type = RenderCommand::Type::SolidQuad;
             pending.pixel_rect = {col_x, bar_y, col_w, bar_h};
             pending.hex_color = *color_ptr;
+            pending.color_rgba = *rgba_ptr;
             pending.opacity = opacity;
             has_pending = true;
         }

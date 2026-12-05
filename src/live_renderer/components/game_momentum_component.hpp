@@ -49,7 +49,7 @@ class GameMomentumComponent {
      * @brief Emits SolidQuad commands for the game_momentum graph up to now.
      *
      * @param element ElementConfig with momentum_max_diff, momentum_scale,
-     *                opacity, and fallback color.
+     *                and opacity.
      * @param state Active GameStateSnapshot with teams and momentum_history.
      * @param pixel_rect Target pixel bounds [x, y, width, height].
      * @param current_steady_ms Monotonic time in ms (or <= 0 for steady clock).

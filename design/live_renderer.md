@@ -368,9 +368,11 @@ A text component with an image asset showing the role of the player.
 
 A time-series graph (`game_momentum`) whose X axis spans from `0` (left) to the
 scheduled end of the game (right). For each X position up to the current elapsed
-game time, a solid vertical bar is drawn from the vertical center: upward in Team
-1's color when Team 1 is ahead, downward in Team 2's color when Team 2 is ahead,
-or a 1-pixel mark at the center when tied.
+game time, a solid vertical bar is drawn that always includes the vertical
+center pixel (`[mid_y - 0.5, mid_y + 0.5]`): extending upward in Team 1's color
+when Team 1 is ahead, extending downward in Team 2's color when Team 2 is ahead,
+or drawn at the center pixel in gray (`#808080`) when tied. Bar alpha is scaled
+by `opacity`.
 
 Parameters:
 

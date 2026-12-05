@@ -103,25 +103,77 @@ TEST(GameMomentumComponentTest, RendersTiedTeam1AndTeam2BarsCorrectly) {
     // Expect 3 coalesced SolidQuad segments covering x=[0,25), [25,50), [50,75)
     ASSERT_EQ(batch.commands.size(), 3u);
 
-    // Segment 1: tied -> 1px tall centered at mid_y = 200.0 (y = 199.5, h = 1.0)
+    // Segment 1: tied -> 1px tall centered at mid_y = 200.0 (y = 199.5, h = 1.0) in gray
     EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::SolidQuad);
     EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[0], 0.0f);
     EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 199.5f);
     EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[2], 25.0f);
     EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[3], 1.0f);
+    EXPECT_EQ(batch.commands[0].hex_color, "#808080");
+    EXPECT_NEAR(batch.commands[0].color_rgba[0], 128.0f / 255.0f, 0.01f);
+    EXPECT_NEAR(batch.commands[0].color_rgba[1], 128.0f / 255.0f, 0.01f);
+    EXPECT_NEAR(batch.commands[0].color_rgba[2], 128.0f / 255.0f, 0.01f);
+    EXPECT_FLOAT_EQ(batch.commands[0].color_rgba[3], 1.0f);
 
-    // Segment 2: Team 1 +30000 -> goes to top (y = 100.0, h = 100.0) in Red
+    // Segment 2: Team 1 +30000 -> goes to top (y = 100.0) and includes center pixel (bottom = 200.5)
     EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[0], 25.0f);
     EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[1], 100.0f);
     EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[2], 25.0f);
-    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[3], 100.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[3], 100.5f);
     EXPECT_EQ(batch.commands[1].hex_color, "#ff0000");
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[2], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[3], 1.0f);
 
-    // Segment 3: Team 2 +15000 -> goes halfway down (y = 200.0, h = 50.0) in Blue
+    // Segment 3: Team 2 +15000 -> includes center pixel (y = 199.5) down to 250.0 (h = 50.5)
     EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[0], 50.0f);
-    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[1], 200.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[1], 199.5f);
     EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[2], 25.0f);
-    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[3], 50.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[3], 50.5f);
+    EXPECT_EQ(batch.commands[2].hex_color, "#0000ff");
+    EXPECT_FLOAT_EQ(batch.commands[2].color_rgba[0], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].color_rgba[2], 1.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].color_rgba[3], 1.0f);
+}
+
+TEST(GameMomentumComponentTest, SmallValuesIncludeCenterPixelAndApplyOpacity) {
+    GameStateSnapshot state;
+    state.in_session = true;
+    state.game_over = true;
+    state.max_game_length_seconds = 100;
+    state.latest_event_time_ms = 75000;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 10, 0, {}};
+    state.teams[2] = TeamSnapshot{2, "Blue", "#0000ff", 0, 0, {}};
+    // Very small leads (10 pts out of 30000) and tied
+    state.momentum_history = {
+        {0, 0},
+        {25000, 10},
+        {50000, -10},
+    };
+
+    ElementConfig el;
+    el.type = "game_momentum";
+    el.color = "#ffffff";  // Default element color must not override gray tied color
+    el.momentum_max_diff = 30000;
+    el.momentum_scale = "linear";
+    el.opacity = 0.4f;
+
+    RenderBatch batch;
+    GameMomentumComponent::GenerateCommands(
+        el, state, {0.0f, 100.0f, 100.0f, 200.0f}, 0, batch);
+
+    ASSERT_EQ(batch.commands.size(), 3u);
+    for (const auto& cmd : batch.commands) {
+        // Every segment covers the exact center pixel [199.5, 200.5]
+        EXPECT_FLOAT_EQ(cmd.pixel_rect[1], 199.5f);
+        EXPECT_FLOAT_EQ(cmd.pixel_rect[3], 1.0f);
+        EXPECT_FLOAT_EQ(cmd.opacity, 0.4f);
+        EXPECT_FLOAT_EQ(cmd.color_rgba[3], 0.4f);
+    }
+    EXPECT_EQ(batch.commands[0].hex_color, "#808080");
+    EXPECT_EQ(batch.commands[1].hex_color, "#ff0000");
     EXPECT_EQ(batch.commands[2].hex_color, "#0000ff");
 }
 
