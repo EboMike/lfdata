@@ -167,14 +167,23 @@ void TextComponent::GenerateCommands(
         element.font_size > 0.0f ? element.font_size : 20.0f,
         window_height);
 
-    if (raw_text.find('\n') != std::string_view::npos) {
+    std::string normalized_storage;
+    std::string_view effective_text = raw_text;
+    if (raw_text.find("\\n") != std::string_view::npos) {
+        normalized_storage.assign(raw_text);
+        ReplaceAll(normalized_storage, "\\n", "\n");
+        effective_text = normalized_storage;
+    }
+
+    if (effective_text.find('\n') != std::string_view::npos) {
         const float line_h = font_size_px;
         const float scaled_spacing =
             RichTextLayout::ComputePixelVerticalSpacing(
                 element.vertical_spacing, window_height);
         const float step_y = line_h + scaled_spacing;
         const size_t num_lines =
-            static_cast<size_t>(std::count(raw_text.begin(), raw_text.end(), '\n')) +
+            static_cast<size_t>(
+                std::count(effective_text.begin(), effective_text.end(), '\n')) +
             1;
         const float total_h =
             (static_cast<float>(num_lines) * line_h) +
@@ -189,11 +198,11 @@ void TextComponent::GenerateCommands(
 
         size_t start = 0;
         size_t line_idx = 0;
-        while (start <= raw_text.size()) {
-            size_t end = raw_text.find('\n', start);
+        while (start <= effective_text.size()) {
+            size_t end = effective_text.find('\n', start);
             std::string_view line = (end == std::string_view::npos)
-                ? raw_text.substr(start)
-                : raw_text.substr(start, end - start);
+                ? effective_text.substr(start)
+                : effective_text.substr(start, end - start);
 
             std::array<float, 4> line_rect{
                 pixel_rect[0],

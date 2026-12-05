@@ -124,7 +124,8 @@ the window.
   Border Size**, and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert
-  directly into the text field), image/movie assets (`Fit`,
+  directly into the text field; use `\n` in text strings to force a new line),
+  image/movie assets (`Fit`,
   `Opacity`, `Playback Speed`, `Tint Team Color`), feed settings (`Feed`
   dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team

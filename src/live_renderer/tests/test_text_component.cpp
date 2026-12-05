@@ -603,4 +603,95 @@ TEST(TextComponentTest, PlayerHitpointsAndCircleModeDelegation) {
     EXPECT_EQ(dummy_batch.commands[0].text, "8");
 }
 
+TEST(TextComponentTest, EscapedNewlineForcesLineBreak) {
+    ElementConfig el;
+    el.type = "user_text";
+    el.font_size = 20.0f;
+    el.vertical_spacing = 5.0f;
+    el.vertical_alignment = "top";
+
+    RenderBatch batch;
+    TextComponent::GenerateCommands(
+        el,
+        "Line 1\\nLine 2\\nLine 3",
+        {10.0f, 100.0f, 200.0f, 100.0f},
+        "#ffffff",
+        false,
+        800.0f,
+        batch);
+
+    ASSERT_EQ(batch.commands.size(), 3u);
+    EXPECT_EQ(batch.commands[0].text, "Line 1");
+    EXPECT_EQ(batch.commands[1].text, "Line 2");
+    EXPECT_EQ(batch.commands[2].text, "Line 3");
+    EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 100.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[1], 125.0f);
+    EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[1], 150.0f);
+}
+
+TEST(TextComponentTest, EscapedNewlineEmptyLinePreservesSpacing) {
+    ElementConfig el;
+    el.type = "user_text";
+    el.font_size = 20.0f;
+    el.vertical_spacing = 5.0f;
+    el.vertical_alignment = "top";
+
+    RenderBatch batch;
+    TextComponent::GenerateCommands(
+        el,
+        "Top\\n\\nBottom",
+        {0.0f, 100.0f, 200.0f, 100.0f},
+        "#ffffff",
+        false,
+        800.0f,
+        batch);
+
+    ASSERT_EQ(batch.commands.size(), 2u);
+    EXPECT_EQ(batch.commands[0].text, "Top");
+    EXPECT_EQ(batch.commands[1].text, "Bottom");
+    EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 100.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[1], 150.0f);
+}
+
+TEST(TextComponentTest, EscapedNewlineInUserTextAndPlayerElement) {
+    GameStateSnapshot state;
+    state.center_name = "Syracuse";
+    state.game_type = "SM5";
+
+    ElementConfig user_el;
+    user_el.type = "user_text";
+    user_el.text = "{center}\\n{game_type}";
+    user_el.font_size = 20.0f;
+    user_el.vertical_alignment = "top";
+
+    RenderBatch user_batch;
+    TextComponent::GenerateUserTextCommands(
+        user_el, state, {0.0f, 50.0f, 200.0f, 80.0f}, 800.0f, user_batch);
+    ASSERT_EQ(user_batch.commands.size(), 2u);
+    EXPECT_EQ(user_batch.commands[0].text, "Syracuse");
+    EXPECT_EQ(user_batch.commands[1].text, "SM5");
+    EXPECT_FLOAT_EQ(user_batch.commands[0].pixel_rect[1], 50.0f);
+    EXPECT_FLOAT_EQ(user_batch.commands[1].pixel_rect[1], 70.0f);
+
+    PlayerSnapshot p;
+    p.name = "AlphaScout";
+    p.score = 1234;
+
+    ElementConfig player_el;
+    player_el.type = "custom";
+    player_el.text = "{name}\\n{score}";
+    player_el.font_size = 20.0f;
+    player_el.vertical_alignment = "top";
+
+    RenderBatch player_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        player_el, p, "#ff0000", {0.0f, 50.0f, 200.0f, 80.0f}, 800.0f,
+        player_batch);
+    ASSERT_EQ(player_batch.commands.size(), 2u);
+    EXPECT_EQ(player_batch.commands[0].text, "AlphaScout");
+    EXPECT_EQ(player_batch.commands[1].text, "1234");
+    EXPECT_FLOAT_EQ(player_batch.commands[0].pixel_rect[1], 50.0f);
+    EXPECT_FLOAT_EQ(player_batch.commands[1].pixel_rect[1], 70.0f);
+}
+
 
