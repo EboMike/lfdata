@@ -335,6 +335,8 @@ void LiveStateStore::UpdatePlayerState(
     p.state = pstate;
     if (pstate != 0) {
         p.hitpoints = 0;
+    } else if (p.hitpoints <= 0) {
+        p.hitpoints = 1;
     }
     p.down_by_resupply =
         (pstate == 2 || pstate == 3) ? down_by_resupply : false;

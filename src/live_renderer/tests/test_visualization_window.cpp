@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 #include "live_renderer/config/global_config.hpp"
+#include "live_renderer/network/protocol_parser.hpp"
+#include "live_renderer/state/live_state_store.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
 #include "live_renderer/windows/visualization_window.hpp"
 
@@ -2576,6 +2578,78 @@ TEST(VisualizationWindowTest, ResupplyDownDoesNotShakeButStillDims) {
         const float dx =
             std::abs(batch_down.commands[0].pixel_rect[0] - base_x);
         if (dx > 0.01f) {
+            moved = true;
+        }
+    }
+    EXPECT_TRUE(moved);
+}
+
+TEST(VisualizationWindowTest, ScorecardRowSingleHpResupplyThenNukeShakesOnlyOnNuke) {
+    UIConfig ui_cfg;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 20;
+    row_tmpl.name = "ScoreRow";
+    row_tmpl.shake_on_down.duration = 1.0f;
+    row_tmpl.shake_on_down.strength = 12.0f;
+
+    ElementConfig name_el;
+    name_el.type = "player_name";
+    name_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    name_el.font_size = 18.0f;
+    row_tmpl.elements.push_back(name_el);
+    ui_cfg.templates.push_back(row_tmpl);
+
+    WindowConfig vis_cfg;
+    vis_cfg.id = 1;
+    vis_cfg.rect = {0, 0, 1920, 1080};
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 20;
+    sc_el.rect = {0.0f, 0.0f, 0.3f, 0.4f};
+    vis_cfg.elements.push_back(sc_el);
+
+    VisualizationWindow win(vis_cfg, ui_cfg);
+
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    EXPECT_TRUE(parser.ParseLine("15\t0\t1\tRed\t#ff0000\t99\r\n"));
+    EXPECT_TRUE(parser.ParseLine("16\t0\t1\tScout1\t#P1\t1\tscout\r\n"));
+    EXPECT_TRUE(parser.ParseLine("4\t0\t1\t15\r\n"));
+    EXPECT_TRUE(parser.ParseLine("7\t0\t1\t1\r\n"));
+    EXPECT_TRUE(parser.ParseLine("9\t0\t1\t0\t0\r\n"));
+
+    auto batch_up = win.GenerateBatch(store.GetSnapshot(), 1000);
+    ASSERT_EQ(batch_up.commands.size(), 1u);
+    const float base_x = batch_up.commands[0].pixel_rect[0];
+    const float base_y = batch_up.commands[0].pixel_rect[1];
+
+    // 1. Down by resupply -> no shake
+    EXPECT_TRUE(parser.ParseLine("9\t1100\t1\t3\t1\r\n"));
+    for (int64_t t : {1150, 1200, 1250}) {
+        auto b = win.GenerateBatch(store.GetSnapshot(), t);
+        ASSERT_EQ(b.commands.size(), 1u);
+        EXPECT_FLOAT_EQ(b.commands[0].pixel_rect[0], base_x);
+        EXPECT_FLOAT_EQ(b.commands[0].pixel_rect[1], base_y);
+    }
+
+    // 2. Back up (state 0, no type 7 emitted for 1-HP scout) -> still no shake
+    EXPECT_TRUE(parser.ParseLine("9\t2000\t1\t0\t0\r\n"));
+    for (int64_t t : {2050, 2100, 2150}) {
+        auto b = win.GenerateBatch(store.GetSnapshot(), t);
+        ASSERT_EQ(b.commands.size(), 1u);
+        EXPECT_FLOAT_EQ(b.commands[0].pixel_rect[0], base_x);
+        EXPECT_FLOAT_EQ(b.commands[0].pixel_rect[1], base_y);
+    }
+
+    // 3. Down by nuke (state 3, down_by_resupply=0) -> must shake
+    EXPECT_TRUE(parser.ParseLine("4\t3000\t1\t12\r\n"));
+    EXPECT_TRUE(parser.ParseLine("9\t3003\t1\t3\t0\r\n"));
+    bool moved = false;
+    for (int64_t t : {3050, 3100, 3150, 3200}) {
+        auto b = win.GenerateBatch(store.GetSnapshot(), t);
+        ASSERT_EQ(b.commands.size(), 1u);
+        if (std::abs(b.commands[0].pixel_rect[0] - base_x) > 0.01f) {
             moved = true;
         }
     }

@@ -297,5 +297,13 @@ TEST(ProtocolParserTest, PlayerStateParsesOptionalDownByResupplyFlag) {
     auto s3 = store.GetSnapshot();
     EXPECT_EQ(s3.players[1].state, 2);
     EXPECT_FALSE(s3.players[1].down_by_resupply);
+    EXPECT_EQ(s3.players[1].hitpoints, 0);
+
+    // Returning to state 0 restores hitpoints to at least 1 even without type 7
+    EXPECT_TRUE(parser.ParseLine("9\t4000\t1\t0\t0\r\n"));
+    auto s4 = store.GetSnapshot();
+    EXPECT_EQ(s4.players[1].state, 0);
+    EXPECT_FALSE(s4.players[1].down_by_resupply);
+    EXPECT_EQ(s4.players[1].hitpoints, 1);
 }
 
