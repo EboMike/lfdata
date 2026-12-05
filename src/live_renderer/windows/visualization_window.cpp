@@ -30,6 +30,53 @@ std::string DimHex(const std::string& hex, float dim_factor) {
     return std::string(buf);
 }
 
+bool IsPlayerDown(const PlayerSnapshot& player) {
+    return !player.is_dummy &&
+        (player.lives > 0 && player.state != 4) &&
+        (player.state == 2 || player.state == 3 || player.hitpoints <= 0);
+}
+
+std::pair<float, float> ComputeShakeOffset(
+    ShakeTracker& tracker,
+    const std::string& key,
+    bool is_down,
+    const ShakeConfig& shake_cfg,
+    int64_t current_time_ms) {
+    if (!shake_cfg.IsEnabled()) {
+        return {0.0f, 0.0f};
+    }
+    return tracker.GetShakeOffset(
+        key,
+        is_down,
+        current_time_ms,
+        shake_cfg.duration,
+        shake_cfg.strength);
+}
+
+bool IsTopLevelPlayerElementType(const std::string& type) {
+    return type != "team_point_diff" &&
+        type != "user_text" &&
+        type != "competition_name" &&
+        type != "competition_team_1_name" &&
+        type != "competition_team_2_name" &&
+        type != "next_scheduled_game_team_1_name" &&
+        type != "next_scheduled_game_team_2_name" &&
+        type != "game_timer" &&
+        type != "game_momentum" &&
+        type != "user_image" &&
+        type != "image" &&
+        type != "movie" &&
+        type != "user_movie" &&
+        type != "feed" &&
+        type != "team_scorecard" &&
+        type != "game_scorecard" &&
+        type != "team_roster" &&
+        type != "event_scroller" &&
+        type != "important_game_messages" &&
+        type != "messages_display" &&
+        type != "team_logo";
+}
+
 }  // namespace
 
 VisualizationWindow::VisualizationWindow(WindowConfig config, const UIConfig& ui_config)
@@ -315,8 +362,8 @@ void VisualizationWindow::GenerateElementCommands(
     int64_t current_time_ms,
     RenderBatch& batch) const {
     const ElementConfig resolved_el = ResolveElementFont(element);
-    const auto content_px_rect = RelativeToPixelRect(resolved_el.rect);
-    const auto pad_px_rect = ComputePaddingPixelRect(
+    auto content_px_rect = RelativeToPixelRect(resolved_el.rect);
+    auto pad_px_rect = ComputePaddingPixelRect(
         resolved_el, content_px_rect);
     const float win_h = static_cast<float>(GetHeight());
     const float ref_h = (template_extents_[0] > 0.0f &&
@@ -329,6 +376,70 @@ void VisualizationWindow::GenerateElementCommands(
 
     const int resolved_team_id = ScorecardHelper::ResolveTeamId(
         state, resolved_el.team_index);
+
+    if (resolved_el.shake_on_down.IsEnabled() &&
+        IsTopLevelPlayerElementType(resolved_el.type)) {
+        bool is_down = false;
+        if (resolved_el.type == "player_profile_picture") {
+            const PlayerSnapshot* target_player = nullptr;
+            for (const auto& [pid, p] : state.players) {
+                if (!p.is_dummy &&
+                    (resolved_el.team_index < 0 ||
+                     p.team_id == resolved_team_id)) {
+                    if (!target_player) {
+                        target_player = &p;
+                    }
+                    if (!p.picture_url.empty()) {
+                        target_player = &p;
+                        break;
+                    }
+                }
+            }
+            if (target_player != nullptr) {
+                is_down = IsPlayerDown(*target_player);
+            }
+        } else if (resolved_el.type == "elimination_image") {
+            PlayerSnapshot sample_player{
+                11, "AlphaCommander", "#101", 1, "commander",
+                8200, 0, 45, 3, 20, 0, 4, false};
+            for (const auto& [pid, p] : state.players) {
+                if (!p.is_dummy &&
+                    (resolved_el.team_index < 0 ||
+                     p.team_id == resolved_team_id)) {
+                    sample_player = p;
+                    break;
+                }
+            }
+            is_down = IsPlayerDown(sample_player);
+        } else {
+            PlayerSnapshot sample_player{
+                11, "AlphaCommander", "#101", 1, "commander",
+                8200, 12, 45, 3, 20, 2, 0, false};
+            for (const auto& [pid, p] : state.players) {
+                if (!p.is_dummy) {
+                    sample_player = p;
+                    break;
+                }
+            }
+            is_down = IsPlayerDown(sample_player);
+        }
+
+        const std::string el_key = std::to_string(config_.id) +
+            "_top_" + resolved_el.type +
+            "_z_" + std::to_string(resolved_el.z_position) +
+            "_" + std::to_string(resolved_el.rect[0]) +
+            "_" + std::to_string(resolved_el.rect[1]);
+        const auto el_shake = ComputeShakeOffset(
+            shake_tracker_,
+            el_key,
+            is_down,
+            resolved_el.shake_on_down,
+            current_time_ms);
+        content_px_rect[0] += el_shake.first;
+        content_px_rect[1] += el_shake.second;
+        pad_px_rect[0] += el_shake.first;
+        pad_px_rect[1] += el_shake.second;
+    }
 
     if (resolved_el.type != "team_scorecard" &&
         resolved_el.type != "game_scorecard" &&
@@ -984,10 +1095,39 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
             player_anim,
             player_dur);
 
+        const bool is_down = IsPlayerDown(player);
+        const std::string sc_key = std::to_string(config_.id) +
+            "_sc_" + std::to_string(team_id) +
+            "_z_" + std::to_string(element.z_position) +
+            "_rt_" + std::to_string(element.row_template_id) +
+            "_p_" + std::to_string(player.id);
+        const auto sc_shake = ComputeShakeOffset(
+            shake_tracker_,
+            sc_key,
+            is_down,
+            element.shake_on_down,
+            current_time_ms);
+
+        std::pair<float, float> tmpl_shake{0.0f, 0.0f};
+        if (row_tmpl != nullptr && row_tmpl->shake_on_down.IsEnabled()) {
+            const std::string tmpl_key = std::to_string(config_.id) +
+                "_sc_tmpl_" + std::to_string(row_tmpl->id) +
+                "_t_" + std::to_string(team_id) +
+                "_p_" + std::to_string(player.id);
+            tmpl_shake = ComputeShakeOffset(
+                shake_tracker_,
+                tmpl_key,
+                is_down,
+                row_tmpl->shake_on_down,
+                current_time_ms);
+        }
+        const float row_shake_x = sc_shake.first + tmpl_shake.first;
+        const float row_shake_y = sc_shake.second + tmpl_shake.second;
+
         if (row_tmpl != nullptr && !row_tmpl->elements.empty()) {
             const std::array<float, 4> row_rect{
-                base_px_rect[0] + row_offset_x,
-                row_y + r_mar_u,
+                base_px_rect[0] + row_offset_x + row_shake_x,
+                row_y + r_mar_u + row_shake_y,
                 row_width_px,
                 row_height_px
             };
@@ -996,10 +1136,29 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
             GenerateBackgroundCommands(
                 row_tmpl->background, row_pad_rect, team_id, state, batch);
 
-            for (const auto& rel : row_tmpl->elements) {
+            for (size_t rel_idx = 0;
+                 rel_idx < row_tmpl->elements.size();
+                 ++rel_idx) {
+                const auto& rel = row_tmpl->elements[rel_idx];
+                std::pair<float, float> el_shake{0.0f, 0.0f};
+                if (rel.shake_on_down.IsEnabled()) {
+                    const std::string el_key = std::to_string(config_.id) +
+                        "_sc_tmpl_" + std::to_string(row_tmpl->id) +
+                        "_t_" + std::to_string(team_id) +
+                        "_p_" + std::to_string(player.id) +
+                        "_el_" + std::to_string(rel_idx);
+                    el_shake = ComputeShakeOffset(
+                        shake_tracker_,
+                        el_key,
+                        is_down,
+                        rel.shake_on_down,
+                        current_time_ms);
+                }
                 std::array<float, 4> rpx_rect{
-                    row_rect[0] + (rel.rect[0] * row_width_px),
-                    row_rect[1] + (rel.rect[1] * row_height_px),
+                    row_rect[0] + (rel.rect[0] * row_width_px) +
+                        el_shake.first,
+                    row_rect[1] + (rel.rect[1] * row_height_px) +
+                        el_shake.second,
                     rel.rect[2] * row_width_px,
                     rel.rect[3] * row_height_px
                 };
@@ -1083,7 +1242,9 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                 element.text_border_size.value_or(ui_config_.text_border_size);
             TextComponent::GeneratePlayerElementCommands(
                 d_name_el, player, team.rgb,
-                {base_px_rect[0], row_y, base_px_rect[2] * 0.60f,
+                {base_px_rect[0] + row_shake_x,
+                 row_y + row_shake_y,
+                 base_px_rect[2] * 0.60f,
                  row_height_px},
                 static_cast<float>(GetHeight()), batch);
 
@@ -1101,7 +1262,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                 element.text_border_size.value_or(ui_config_.text_border_size);
             TextComponent::GeneratePlayerElementCommands(
                 d_score_el, player, team.rgb,
-                {base_px_rect[0] + base_px_rect[2] * 0.65f, row_y,
+                {base_px_rect[0] + base_px_rect[2] * 0.65f + row_shake_x,
+                 row_y + row_shake_y,
                  base_px_rect[2] * 0.35f, row_height_px},
                 static_cast<float>(GetHeight()), batch);
         }
@@ -1214,35 +1376,48 @@ void VisualizationWindow::RenderPlayerProfileCard(
     const std::array<float, 4>& card_px_rect,
     float win_h,
     RenderBatch& batch,
-    int64_t current_time_ms) const {
-    const bool is_down = !player.is_dummy &&
-        (player.lives > 0 && player.state != 4) &&
-        (player.state == 2 || player.state == 3 || player.hitpoints <= 0);
+    int64_t current_time_ms,
+    const ShakeConfig& container_shake) const {
+    const bool is_down = IsPlayerDown(player);
 
     const float tmpl_dim = (profile_tmpl && is_down)
         ? std::clamp(profile_tmpl->dim_while_down, 0.0f, 1.0f)
         : 0.0f;
+
+    std::pair<float, float> container_offset{0.0f, 0.0f};
+    if (container_shake.IsEnabled()) {
+        const std::string roster_key = std::to_string(config_.id) +
+            "_roster_p_" + std::to_string(player.id);
+        container_offset = ComputeShakeOffset(
+            shake_tracker_,
+            roster_key,
+            is_down,
+            container_shake,
+            current_time_ms);
+    }
 
     std::pair<float, float> tmpl_shake{0.0f, 0.0f};
     if (profile_tmpl && profile_tmpl->shake_on_down.IsEnabled()) {
         const std::string tmpl_key = std::to_string(config_.id) +
             "_tmpl_" + std::to_string(profile_tmpl->id) +
             "_p_" + std::to_string(player.id);
-        tmpl_shake = shake_tracker_.GetShakeOffset(
+        tmpl_shake = ComputeShakeOffset(
+            shake_tracker_,
             tmpl_key,
             is_down,
-            current_time_ms,
-            profile_tmpl->shake_on_down.duration,
-            profile_tmpl->shake_on_down.strength);
+            profile_tmpl->shake_on_down,
+            current_time_ms);
     }
+    const float card_shake_x = container_offset.first + tmpl_shake.first;
+    const float card_shake_y = container_offset.second + tmpl_shake.second;
 
     if (!profile_tmpl || profile_tmpl->elements.empty()) {
         ElementConfig d_name;
         d_name.type = "player_name";
         d_name.font_size = 18.0f;
         std::array<float, 4> nrect{
-            card_px_rect[0] + 4.0f + tmpl_shake.first,
-            card_px_rect[1] + 2.0f + tmpl_shake.second,
+            card_px_rect[0] + 4.0f + card_shake_x,
+            card_px_rect[1] + 2.0f + card_shake_y,
             card_px_rect[2] - 8.0f,
             card_px_rect[3] * 0.5f
         };
@@ -1269,8 +1444,8 @@ void VisualizationWindow::RenderPlayerProfileCard(
     const float mar_u = profile_tmpl->margin.up * card_px_rect[3];
     const float mar_d = profile_tmpl->margin.down * card_px_rect[3];
     const std::array<float, 4> inner_card_rect{
-        card_px_rect[0] + mar_l + tmpl_shake.first,
-        card_px_rect[1] + mar_u + tmpl_shake.second,
+        card_px_rect[0] + mar_l + card_shake_x,
+        card_px_rect[1] + mar_u + card_shake_y,
         std::max(0.0f, card_px_rect[2] - mar_l - mar_r),
         std::max(0.0f, card_px_rect[3] - mar_u - mar_d)
     };
@@ -1567,7 +1742,8 @@ void VisualizationWindow::GenerateTeamRosterCommands(
                 card_rect,
                 win_h,
                 batch,
-                current_time_ms);
+                current_time_ms,
+                element.shake_on_down);
         }
     } else {
         const float total_h = static_cast<float>(num_players) * card_h +
@@ -1600,7 +1776,8 @@ void VisualizationWindow::GenerateTeamRosterCommands(
                 card_rect,
                 win_h,
                 batch,
-                current_time_ms);
+                current_time_ms,
+                element.shake_on_down);
         }
     }
 }

@@ -548,16 +548,24 @@ Various elements may have these controls:
   progresses, the strength will be reduced. By the time the number of seconds
   given in "duration" has elapsed, the maximum strength would be 0.
 
-### Player profiles
+### Player-context effects
 
-Every element within a player profile, including the player profile template
-itself, has these controls. The controls are hierarchical, so if something is
-applied to a player profile, it will affect all elements in the template.
+All elements with a player context support **Shake on down**, including:
 
-- **Shake on down**: How much this element will shake if the player is down (out
-  of hit points, or missiled, or nuked).
+- Standalone player elements (`player_name`, `player_profile_picture`, etc.)
+- `team_scorecard` / `game_scorecard` elements (shakes the entire row of any
+  player who is down)
+- `team_roster` elements (shakes the entire profile card of any player who is
+  down)
+- `scorecard_row` and `player_profile` templates and the individual elements
+  within them (hierarchical: template/container shake combines with per-element
+  shake)
+
+- **Shake on down**: How much this element (or player row/card) will shake if
+  the player is down (out of hit points, or missiled, or nuked).
 - **Dim while down**: A number between 0.0 and 1.0 that indicates by how much
-  the profile will be made darker while the player is down.
+  the profile will be made darker while the player is down (`player_profile`
+  templates and elements within them).
 
 ## UI configuration file
 

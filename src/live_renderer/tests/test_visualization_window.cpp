@@ -2008,6 +2008,228 @@ TEST(VisualizationWindowTest, TeamPointDiffElementBehavior) {
     EXPECT_TRUE(custom_tied_batch.commands.empty());
 }
 
+TEST(VisualizationWindowTest, TeamScorecardRowShakeOnDownOnlyAffectsDownPlayer) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 70;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.05f};
+    row_tmpl.background.enabled = true;
+    row_tmpl.background.color = "#111111";
+
+    ElementConfig name_el;
+    name_el.type = "player_name";
+    name_el.rect = {0.0f, 0.0f, 0.5f, 1.0f};
+    row_tmpl.elements.push_back(name_el);
+
+    ElementConfig score_el;
+    score_el.type = "player_score";
+    score_el.rect = {0.5f, 0.0f, 0.5f, 1.0f};
+    row_tmpl.elements.push_back(score_el);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 70;
+    wcfg.rect = {0, 0, 1600, 800};
+
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 70;
+    sc_el.rect = {0.1f, 0.1f, 0.5f, 0.5f};
+    sc_el.shake_on_down.duration = 1.0f;
+    sc_el.shake_on_down.strength = 12.0f;
+    wcfg.elements.push_back(sc_el);
+
+    VisualizationWindow win(wcfg, ui);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 5000, 0, {1, 2}};
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1, 2};
+
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 1;
+    p1.state = 0;  // Up
+    p1.score = 3000;
+    state.players[1] = p1;
+
+    PlayerSnapshot p2;
+    p2.id = 2;
+    p2.name = "Bravo";
+    p2.team_id = 1;
+    p2.lives = 5;
+    p2.hitpoints = 1;
+    p2.state = 0;  // Up initially
+    p2.score = 2000;
+    state.players[2] = p2;
+
+    auto batch_up = win.GenerateBatch(state, 1000);
+    float alpha_x_up = 0.0f;
+    float bravo_x_up = 0.0f;
+    float bravo_score_x_up = 0.0f;
+    for (const auto& cmd : batch_up.commands) {
+        if (cmd.type == RenderCommand::Type::Text) {
+            if (cmd.text == "Alpha") alpha_x_up = cmd.pixel_rect[0];
+            if (cmd.text == "Bravo") bravo_x_up = cmd.pixel_rect[0];
+            if (cmd.text == "2000") bravo_score_x_up = cmd.pixel_rect[0];
+        }
+    }
+
+    // Player 2 goes down (state = 3); Player 1 stays up
+    state.players[2].state = 3;
+    bool moved = false;
+    for (int64_t t : {1050, 1100, 1150, 1200}) {
+        auto batch_down = win.GenerateBatch(state, t);
+        float alpha_x_down = 0.0f;
+        float bravo_x_down = 0.0f;
+        float bravo_score_x_down = 0.0f;
+        for (const auto& cmd : batch_down.commands) {
+            if (cmd.type == RenderCommand::Type::Text) {
+                if (cmd.text == "Alpha") alpha_x_down = cmd.pixel_rect[0];
+                if (cmd.text == "Bravo") bravo_x_down = cmd.pixel_rect[0];
+                if (cmd.text == "2000") bravo_score_x_down = cmd.pixel_rect[0];
+            }
+        }
+        // Up player's row never moves
+        EXPECT_FLOAT_EQ(alpha_x_down, alpha_x_up);
+        // Whole row moves together for down player
+        EXPECT_NEAR(
+            bravo_score_x_down - bravo_score_x_up,
+            bravo_x_down - bravo_x_up,
+            0.01f);
+        EXPECT_LE(std::abs(bravo_x_down - bravo_x_up), 12.01f);
+        if (std::abs(bravo_x_down - bravo_x_up) > 0.01f) {
+            moved = true;
+        }
+    }
+    EXPECT_TRUE(moved);
+}
+
+TEST(VisualizationWindowTest, ScorecardRowElementShakeOnDownShakesOnlyElement) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 71;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.size = {0.5f, 0.05f};
+
+    ElementConfig name_el;
+    name_el.type = "player_name";
+    name_el.rect = {0.0f, 0.0f, 0.5f, 1.0f};
+    name_el.shake_on_down.duration = 1.0f;
+    name_el.shake_on_down.strength = 8.0f;
+    row_tmpl.elements.push_back(name_el);
+
+    ElementConfig score_el;
+    score_el.type = "player_score";
+    score_el.rect = {0.5f, 0.0f, 0.5f, 1.0f};
+    row_tmpl.elements.push_back(score_el);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 71;
+    wcfg.rect = {0, 0, 1600, 800};
+
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 71;
+    sc_el.rect = {0.1f, 0.1f, 0.5f, 0.5f};
+    wcfg.elements.push_back(sc_el);
+
+    VisualizationWindow win(wcfg, ui);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 3000, 0, {1}};
+    state.team_rankings = {1};
+    state.player_rankings_by_team[1] = {1};
+
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 1;
+    p1.state = 0;
+    p1.score = 3000;
+    state.players[1] = p1;
+
+    auto batch_up = win.GenerateBatch(state, 1000);
+    float name_x_up = 0.0f;
+    float score_x_up = 0.0f;
+    for (const auto& cmd : batch_up.commands) {
+        if (cmd.type == RenderCommand::Type::Text) {
+            if (cmd.text == "Alpha") name_x_up = cmd.pixel_rect[0];
+            if (cmd.text == "3000") score_x_up = cmd.pixel_rect[0];
+        }
+    }
+
+    state.players[1].state = 2;  // Resettable / Down
+    bool name_moved = false;
+    for (int64_t t : {1050, 1100, 1150, 1200}) {
+        auto batch_down = win.GenerateBatch(state, t);
+        float name_x_down = 0.0f;
+        float score_x_down = 0.0f;
+        for (const auto& cmd : batch_down.commands) {
+            if (cmd.type == RenderCommand::Type::Text) {
+                if (cmd.text == "Alpha") name_x_down = cmd.pixel_rect[0];
+                if (cmd.text == "3000") score_x_down = cmd.pixel_rect[0];
+            }
+        }
+        EXPECT_FLOAT_EQ(score_x_down, score_x_up);
+        EXPECT_LE(std::abs(name_x_down - name_x_up), 8.01f);
+        if (std::abs(name_x_down - name_x_up) > 0.01f) {
+            name_moved = true;
+        }
+    }
+    EXPECT_TRUE(name_moved);
+}
+
+TEST(VisualizationWindowTest, StandalonePlayerElementShakesOnDown) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 72;
+    wcfg.rect = {0, 0, 1600, 800};
+
+    ElementConfig el;
+    el.type = "player_name";
+    el.rect = {0.2f, 0.2f, 0.2f, 0.1f};
+    el.shake_on_down.duration = 1.0f;
+    el.shake_on_down.strength = 10.0f;
+    wcfg.elements.push_back(el);
+
+    VisualizationWindow win(wcfg, ui);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {1}};
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 1;
+    p1.state = 0;
+    state.players[1] = p1;
+
+    auto batch_up = win.GenerateBatch(state, 1000);
+    ASSERT_EQ(batch_up.commands.size(), 1u);
+    const float base_x = batch_up.commands[0].pixel_rect[0];
+
+    state.players[1].state = 3;
+    bool moved = false;
+    for (int64_t t : {1050, 1100, 1150, 1200}) {
+        auto batch_down = win.GenerateBatch(state, t);
+        ASSERT_EQ(batch_down.commands.size(), 1u);
+        const float dx = std::abs(batch_down.commands[0].pixel_rect[0] - base_x);
+        EXPECT_LE(dx, 10.01f);
+        if (dx > 0.01f) {
+            moved = true;
+        }
+    }
+    EXPECT_TRUE(moved);
+}
+
 
 
 

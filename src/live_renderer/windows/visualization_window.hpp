@@ -139,7 +139,8 @@ private:
         const std::array<float, 4>& card_px_rect,
         float win_h,
         RenderBatch& batch,
-        int64_t current_time_ms = 0) const;
+        int64_t current_time_ms = 0,
+        const ShakeConfig& container_shake = ShakeConfig{}) const;
 
     void GenerateEventScrollerCommands(
         const ElementConfig& element,

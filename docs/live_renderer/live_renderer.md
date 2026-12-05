@@ -100,8 +100,9 @@ the window.
   **Text Border Size** (`Auto` or explicit pixel radius, `0` to disable).
 * **Templates**: Lists all templates; click a template to edit its layout,
   **Template Extents (Width, Height)**, **Template Padding & Margin**,
-  **Border**, **Background**, and (for `player_profile`) template-wide **Dim
-  While Down** and **Shake on Down** effects.
+  **Border**, **Background**, and template-wide **Shake on Down** (for
+  `player_profile` and `scorecard_row`) and **Dim While Down** (for
+  `player_profile`).
 * **Active Window**: Displays the active window's ID, title, resolution, and
   element count, plus **Enforce Aspect Ratio** with presets (`16:9`, `4:3`,
   `16:10`, `21:9`, `1:1`, `9:16`, `Custom`) and custom `W : H` inputs. When an
@@ -133,7 +134,11 @@ the window.
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
   backgrounds, event scroller `Tilt`, message
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or
-  `Logarithmic`], and `Opacity`), and player profile down effects.
+  `Logarithmic`], and `Opacity`), and player down effects (**Shake on Down** for
+  all elements with a player context—including `team_scorecard` /
+  `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`
+  and `player_profile` templates, and standalone player elements—and **Dim
+  While Down** for `player_profile`).
 
 ## Feed Manager
 

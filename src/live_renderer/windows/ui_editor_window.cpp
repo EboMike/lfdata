@@ -578,16 +578,18 @@ void UIEditorWindow::RenderActiveDetails() {
             }
             ImGui::Spacing();
             property_inspector_.RenderTemplateBoxControls(*it);
-            if (it->type == "player_profile") {
+            if (it->type == "player_profile" || it->type == "scorecard_row") {
                 ImGui::Spacing();
                 ImGui::TextUnformatted(
-                    "Player Profile Effects (Template-wide):");
-                ImGui::SliderFloat(
-                    "Dim While Down##tmpl_dim",
-                    &it->dim_while_down,
-                    0.0f,
-                    1.0f,
-                    "%.2f");
+                    "Player Effects (Template-wide):");
+                if (it->type == "player_profile") {
+                    ImGui::SliderFloat(
+                        "Dim While Down##tmpl_dim",
+                        &it->dim_while_down,
+                        0.0f,
+                        1.0f,
+                        "%.2f");
+                }
                 ImGui::TextUnformatted("Shake on Down:");
                 ImGui::SetNextItemWidth(120.0f);
                 ImGui::DragFloat(
