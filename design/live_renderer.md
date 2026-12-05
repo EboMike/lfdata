@@ -402,6 +402,8 @@ property controls how the number is rendered in `circle` mode:
 
 - `center`: Renders only the current value centered inside the circle instead of
   the icon, automatically sized to fit inside the circle without touching it.
+- `center_logo`: Renders only the centered icon inside the circle without any
+  numeric text.
 - `right_full` (default): Renders the centered icon inside the circle and
   `current/max` text to the right of the circle.
 - `right_short`: Renders the centered icon inside the circle and only the

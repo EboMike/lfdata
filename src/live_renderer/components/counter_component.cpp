@@ -120,6 +120,9 @@ CounterLabelMode CounterComponent::ParseLabelMode(std::string_view label) {
     if (lower == "center") {
         return CounterLabelMode::Center;
     }
+    if (lower == "center_logo") {
+        return CounterLabelMode::CenterLogo;
+    }
     if (lower == "right_short") {
         return CounterLabelMode::RightShort;
     }
@@ -275,11 +278,13 @@ void CounterComponent::GenerateCommands(
     const float thickness = std::max(2.0f, diameter * kThicknessScale);
     const CounterLabelMode label_mode = ParseLabelMode(element.label);
     const bool is_center = (label_mode == CounterLabelMode::Center);
+    const bool is_center_logo = (label_mode == CounterLabelMode::CenterLogo);
+    const bool no_side_label = is_center || is_center_logo;
 
     std::string text_str;
     if (label_mode == CounterLabelMode::RightFull) {
         text_str = std::to_string(spec.current) + "/" + std::to_string(spec.max);
-    } else {
+    } else if (!is_center_logo) {
         text_str = std::to_string(spec.current);
     }
 
@@ -292,16 +297,19 @@ void CounterComponent::GenerateCommands(
             FontRenderer::MeasureText(text_str, element.font, 100.0f) / 100.0f;
         const float diag_factor = std::sqrt(unit_w * unit_w + 1.0f);
         font_size_px = std::max(1.0f, (2.0f * safe_r) / diag_factor);
-    } else {
+    } else if (!is_center_logo) {
         font_size_px = RichTextLayout::ComputePixelFontSize(
             element.font_size > 0.0f ? element.font_size : 18.0f,
             window_height);
     }
 
     const float spacing = diameter * kSpacingScale;
-    const float text_w = FontRenderer::MeasureText(
-        text_str, element.font, font_size_px);
-    const float total_w = is_center ? diameter : (diameter + spacing + text_w);
+    const float text_w = is_center_logo
+        ? 0.0f
+        : FontRenderer::MeasureText(text_str, element.font, font_size_px);
+    const float total_w = no_side_label
+        ? diameter
+        : (diameter + spacing + text_w);
 
     float start_x = pixel_rect[0];
     if (element.alignment == "center") {
@@ -346,6 +354,10 @@ void CounterComponent::GenerateCommands(
         icon_cmd.opacity = opacity;
         icon_cmd.fit = "scale";
         batch.commands.push_back(icon_cmd);
+    }
+
+    if (is_center_logo) {
+        return;
     }
 
     RenderCommand text_cmd;

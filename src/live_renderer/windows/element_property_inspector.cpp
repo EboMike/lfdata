@@ -342,16 +342,19 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
         if (CounterComponent::IsCircleMode(element)) {
             static constexpr const char* const kLabelValues[] = {
                 "center",
+                "center_logo",
                 "right_full",
                 "right_short"
             };
             const CounterLabelMode label_mode =
                 CounterComponent::ParseLabelMode(element.label);
-            int label_idx = 1;
+            int label_idx = 2;
             if (label_mode == CounterLabelMode::Center) {
                 label_idx = 0;
+            } else if (label_mode == CounterLabelMode::CenterLogo) {
+                label_idx = 1;
             } else if (label_mode == CounterLabelMode::RightShort) {
-                label_idx = 2;
+                label_idx = 3;
             }
             if (ImGui::Combo(
                     "Label",

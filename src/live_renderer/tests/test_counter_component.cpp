@@ -323,4 +323,36 @@ TEST(CounterComponentTest, GeneratesRightShortAndCenterLabelModes) {
         text_w * text_w + text_cmd.font_size_px * text_cmd.font_size_px);
     EXPECT_GT(text_cmd.font_size_px, 0.0f);
     EXPECT_LT(half_diag + 1.5f, inner_r);
+
+    // center_logo: icon centered inside circle, no text commands
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("center_logo"),
+        CounterLabelMode::CenterLogo);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("CENTER_LOGO"),
+        CounterLabelMode::CenterLogo);
+
+    ElementConfig logo_el;
+    logo_el.type = "player_ammo";
+    logo_el.render_mode = "circle";
+    logo_el.label = "center_logo";
+    logo_el.alignment = "center";
+    p.shots = 30;
+
+    RenderBatch logo_batch;
+    CounterComponent::GenerateCommands(
+        logo_el, p, {0.0f, 0.0f, 160.0f, 80.0f}, 800.0f, logo_batch);
+    // 1 arc segment + 1 icon TexturedQuad (no Text command)
+    ASSERT_EQ(logo_batch.commands.size(), 2u);
+    EXPECT_EQ(logo_batch.commands[0].type, RenderCommand::Type::Arc);
+    EXPECT_EQ(logo_batch.commands[0].pixel_rect[0], 40.0f);
+    EXPECT_EQ(logo_batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(logo_batch.commands[1].texture_asset, "assets/shots.png");
+    const float expected_icon_size = 80.0f * 0.55f;
+    const float expected_icon_x = 40.0f + (80.0f - expected_icon_size) * 0.5f;
+    const float expected_icon_y = (80.0f - expected_icon_size) * 0.5f;
+    EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[0], expected_icon_x);
+    EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[1], expected_icon_y);
+    EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[2], expected_icon_size);
+    EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[3], expected_icon_size);
 }
