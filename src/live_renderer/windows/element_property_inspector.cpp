@@ -305,6 +305,15 @@ void ElementPropertyInspector::RenderBorderConfigControls(
             1.0f,
             "%.3f");
         border.roundness = std::max(0.0f, border.roundness);
+
+        ImGui::SliderFloat(
+            (std::string("Tint Team Color##border_tint") + id_suffix).c_str(),
+            &border.tint_team_color,
+            0.0f,
+            1.0f,
+            "%.2f");
+        border.tint_team_color =
+            std::clamp(border.tint_team_color, 0.0f, 1.0f);
     }
 }
 
@@ -425,7 +434,9 @@ void ElementPropertyInspector::RenderTextControls(
         element.type == "messages_display" ||
         element.type.rfind("player_", 0) == 0 ||
         element.type.rfind("missile", 0) == 0 ||
-        element.type.rfind("nuke", 0) == 0);
+        element.type.rfind("nuke", 0) == 0 ||
+        element.type.rfind("competition_", 0) == 0 ||
+        element.type.rfind("next_scheduled_game_", 0) == 0);
 
     if (!is_textual && element.text.empty() && element.font_size == 20.0f) {
         return;

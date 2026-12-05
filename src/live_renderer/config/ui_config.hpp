@@ -60,6 +60,7 @@ struct BorderConfig {
     float thickness = 0.0f;           // Relative thickness (0.0 = disabled)
     float hardness = 1.0f;            // 1.0 = uniform alpha, 0.0 = linear fade
     float roundness = 0.0f;           // Relative corner radius (0.0 = sharp)
+    float tint_team_color = 0.0f;     // Tint team color (0 to 1)
 
     bool IsEnabled() const {
         return thickness > 0.0f;

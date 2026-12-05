@@ -318,3 +318,26 @@ TEST_F(ElementPropertyInspectorTest, RenderUserTextBackgroundControlsWithoutCras
     EXPECT_FLOAT_EQ(el.background.opacity, 0.75f);
     EXPECT_FLOAT_EQ(el.background.corner_radius, 6.0f);
 }
+
+TEST_F(ElementPropertyInspectorTest, RenderPlayerNameAndCompetitionBorderControlsWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+
+    for (const char* t : {"player_name", "competition_name"}) {
+        ElementConfig el;
+        el.type = t;
+        el.border.color = "#ffffff";
+        el.border.thickness = 0.01f;
+        el.border.tint_team_color = 0.65f;
+
+        ImGui::NewFrame();
+        if (ImGui::Begin("InspectorHost")) {
+            inspector.Render(el, ui_config);
+        }
+        ImGui::End();
+        ImGui::Render();
+
+        EXPECT_FLOAT_EQ(el.border.thickness, 0.01f);
+        EXPECT_FLOAT_EQ(el.border.tint_team_color, 0.65f);
+    }
+}

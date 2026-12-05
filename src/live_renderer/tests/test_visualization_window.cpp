@@ -2656,6 +2656,88 @@ TEST(VisualizationWindowTest, ScorecardRowSingleHpResupplyThenNukeShakesOnlyOnNu
     EXPECT_TRUE(moved);
 }
 
+TEST(VisualizationWindowTest, PlayerNameAndTeamElementsRenderTeamTintedBorders) {
+    UIConfig ui_cfg;
+
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 30;
+    row_tmpl.name = "BorderedRow";
+    ElementConfig row_name;
+    row_name.type = "player_name";
+    row_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_name.font_size = 18.0f;
+    row_name.border.color = "#ffffff";
+    row_name.border.thickness = 0.01f;
+    row_name.border.tint_team_color = 1.0f;
+    row_tmpl.elements.push_back(row_name);
+    ui_cfg.templates.push_back(row_tmpl);
+
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 31;
+    prof_tmpl.name = "BorderedProfile";
+    ElementConfig prof_name;
+    prof_name.type = "player_name";
+    prof_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    prof_name.font_size = 18.0f;
+    prof_name.border.color = "#ffffff";
+    prof_name.border.thickness = 0.015f;
+    prof_name.border.tint_team_color = 1.0f;
+    prof_tmpl.elements.push_back(prof_name);
+    ui_cfg.templates.push_back(prof_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1920, 1080};
+
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.row_template_id = 30;
+    sc_el.rect = {0.0f, 0.0f, 0.3f, 0.4f};
+    wcfg.elements.push_back(sc_el);
+
+    ElementConfig roster_el;
+    roster_el.type = "team_roster";
+    roster_el.team_index = 0;
+    roster_el.player_profile_template_id = 31;
+    roster_el.rect = {0.4f, 0.0f, 0.3f, 0.4f};
+    wcfg.elements.push_back(roster_el);
+
+    ElementConfig top_text;
+    top_text.type = "user_text";
+    top_text.text = "Team Banner";
+    top_text.team_index = 0;
+    top_text.rect = {0.0f, 0.5f, 0.3f, 0.1f};
+    top_text.border.color = "#ffffff";
+    top_text.border.thickness = 0.02f;
+    top_text.border.tint_team_color = 1.0f;
+    wcfg.elements.push_back(top_text);
+
+    VisualizationWindow win(wcfg, ui_cfg);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Blue", "#0000ff", 1000, 0, {1}};
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Ace";
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 1;
+    p1.state = 0;
+    state.players[1] = p1;
+
+    auto batch = win.GenerateBatch(state, 1000);
+    int border_count = 0;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::Border) {
+            ++border_count;
+            EXPECT_NEAR(cmd.color_rgba[0], 0.0f, 0.01f);
+            EXPECT_NEAR(cmd.color_rgba[1], 0.0f, 0.01f);
+            EXPECT_NEAR(cmd.color_rgba[2], 1.0f, 0.01f);
+        }
+    }
+    EXPECT_EQ(border_count, 3);
+}
+
 
 
 

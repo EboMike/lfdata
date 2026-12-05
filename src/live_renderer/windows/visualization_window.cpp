@@ -262,7 +262,7 @@ RenderBatch VisualizationWindow::GenerateBatch(
         const auto tmpl_pad_rect = ComputePaddingRect(
             ext_rect, preview_template_->padding, ext_w, ext_h);
         GenerateBorderCommands(
-            preview_template_->border, tmpl_pad_rect, batch);
+            preview_template_->border, tmpl_pad_rect, -1, state, batch);
     }
 
     // If an element is highlighted (e.g. selected in UI Editor), append
@@ -789,12 +789,15 @@ void VisualizationWindow::GenerateElementCommands(
         }
     }
 
-    GenerateBorderCommands(resolved_el.border, pad_px_rect, batch);
+    GenerateBorderCommands(
+        resolved_el.border, pad_px_rect, resolved_team_id, state, batch);
 }
 
 void VisualizationWindow::GenerateBorderCommands(
     const BorderConfig& border,
     const std::array<float, 4>& pixel_rect,
+    int team_id,
+    const GameStateSnapshot& state,
     RenderBatch& batch) const {
     if (!border.IsEnabled()) {
         return;
@@ -806,11 +809,28 @@ void VisualizationWindow::GenerateBorderCommands(
         ? (template_extents_[1] * win_h)
         : win_h;
 
+    std::string team_rgb;
+    if (team_id > 0) {
+        auto tit = state.teams.find(team_id);
+        if (tit != state.teams.end()) {
+            team_rgb = tit->second.rgb;
+        }
+    }
+
+    auto rgba = ScorecardHelper::ParseHexColor(
+        border.color.empty() ? "#ffffff" : border.color, 1.0f);
+    if (border.tint_team_color > 0.0f && !team_rgb.empty()) {
+        const auto tint = ScorecardHelper::ComputeTeamTint(
+            team_rgb, border.tint_team_color);
+        rgba[0] *= tint[0];
+        rgba[1] *= tint[1];
+        rgba[2] *= tint[2];
+    }
+
     RenderCommand cmd;
     cmd.type = RenderCommand::Type::Border;
     cmd.pixel_rect = pixel_rect;
-    cmd.color_rgba = ScorecardHelper::ParseHexColor(
-        border.color.empty() ? "#ffffff" : border.color, 1.0f);
+    cmd.color_rgba = rgba;
     cmd.border_thickness_px = std::max(0.0f, border.thickness * ref_h);
     cmd.border_hardness = std::clamp(border.hardness, 0.0f, 1.0f);
     cmd.corner_radius = std::max(0.0f, border.roundness * ref_h);
@@ -1100,8 +1120,15 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     win_h,
                     batch);
             }
+            if (hel.border.IsEnabled()) {
+                const auto hel_pad_rect = ComputePaddingRect(
+                    hp_rect, hel.padding, header_width_px, header_height_px);
+                GenerateBorderCommands(
+                    hel.border, hel_pad_rect, team_id, state, batch);
+            }
         }
-        GenerateBorderCommands(header_tmpl->border, header_pad_rect, batch);
+        GenerateBorderCommands(
+            header_tmpl->border, header_pad_rect, team_id, state, batch);
         current_y += h_mar_u + header_height_px + h_mar_d + 4.0f + scaled_spacing;
     }
 
@@ -1308,8 +1335,15 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         win_h,
                         batch);
                 }
+                if (rel.border.IsEnabled()) {
+                    const auto rel_pad_rect = ComputePaddingRect(
+                        rpx_rect, rel.padding, row_width_px, row_height_px);
+                    GenerateBorderCommands(
+                        rel.border, rel_pad_rect, team_id, state, batch);
+                }
             }
-            GenerateBorderCommands(row_tmpl->border, row_pad_rect, batch);
+            GenerateBorderCommands(
+                row_tmpl->border, row_pad_rect, team_id, state, batch);
         } else {
             // Default row formatting if no template specified
             ElementConfig d_name_el;
@@ -1707,6 +1741,18 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 batch);
         }
 
+        if (pel.border.IsEnabled()) {
+            const auto pel_pad = ComputePaddingRect(
+                pel_rect,
+                pel.padding,
+                inner_card_rect[2],
+                inner_card_rect[3]);
+            GameStateSnapshot dummy_state;
+            dummy_state.teams[player.team_id].rgb = team_rgb;
+            GenerateBorderCommands(
+                pel.border, pel_pad, player.team_id, dummy_state, batch);
+        }
+
         if (brightness < 1.0f) {
             for (size_t c = cmd_start; c < batch.commands.size(); ++c) {
                 batch.commands[c].color_rgba[0] *= brightness;
@@ -1722,7 +1768,14 @@ void VisualizationWindow::RenderPlayerProfileCard(
 
     if (profile_tmpl->border.IsEnabled()) {
         const size_t border_start = batch.commands.size();
-        GenerateBorderCommands(profile_tmpl->border, tmpl_pad_rect, batch);
+        GameStateSnapshot dummy_state;
+        dummy_state.teams[player.team_id].rgb = team_rgb;
+        GenerateBorderCommands(
+            profile_tmpl->border,
+            tmpl_pad_rect,
+            player.team_id,
+            dummy_state,
+            batch);
         if (tmpl_dim > 0.0f) {
             const float b = 1.0f - tmpl_dim;
             for (size_t c = border_start; c < batch.commands.size(); ++c) {

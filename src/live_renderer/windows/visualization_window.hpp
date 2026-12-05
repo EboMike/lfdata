@@ -164,6 +164,8 @@ private:
     void GenerateBorderCommands(
         const BorderConfig& border,
         const std::array<float, 4>& pixel_rect,
+        int team_id,
+        const GameStateSnapshot& state,
         RenderBatch& batch) const;
 
     const TemplateConfig* FindTemplate(int template_id) const;

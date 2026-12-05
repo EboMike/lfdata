@@ -242,6 +242,10 @@ static void ParseBorderConfigNode(
     if (bnode["roundness"]) {
         border.roundness = std::max(0.0f, bnode["roundness"].as<float>());
     }
+    if (bnode["tint_team_color"]) {
+        border.tint_team_color =
+            std::clamp(bnode["tint_team_color"].as<float>(), 0.0f, 1.0f);
+    }
 }
 
 static ElementConfig ParseElementNode(const YAML::Node& node) {
@@ -446,7 +450,7 @@ static void EmitBorderConfigNode(
     YAML::Emitter& out,
     const BorderConfig& border) {
     if (!border.IsEnabled() && border.hardness == 1.0f &&
-        border.roundness <= 0.0f &&
+        border.roundness <= 0.0f && border.tint_team_color <= 0.0f &&
         (border.color.empty() || border.color == "#ffffff")) {
         return;
     }
@@ -455,6 +459,10 @@ static void EmitBorderConfigNode(
     out << YAML::Key << "thickness" << YAML::Value << border.thickness;
     out << YAML::Key << "hardness" << YAML::Value << border.hardness;
     out << YAML::Key << "roundness" << YAML::Value << border.roundness;
+    if (border.tint_team_color > 0.0f) {
+        out << YAML::Key << "tint_team_color" << YAML::Value
+            << border.tint_team_color;
+    }
     out << YAML::EndMap;
 }
 

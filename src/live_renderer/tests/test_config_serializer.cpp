@@ -458,6 +458,7 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     el.border.thickness = 0.015f;
     el.border.hardness = 0.25f;
     el.border.roundness = 0.03f;
+    el.border.tint_team_color = 0.8f;
     win.elements.push_back(el);
     ui.windows.push_back(win);
 
@@ -473,6 +474,7 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     EXPECT_FLOAT_EQ(b.thickness, 0.015f);
     EXPECT_FLOAT_EQ(b.hardness, 0.25f);
     EXPECT_FLOAT_EQ(b.roundness, 0.03f);
+    EXPECT_FLOAT_EQ(b.tint_team_color, 0.8f);
 
     std::filesystem::remove(ui_path);
 }
