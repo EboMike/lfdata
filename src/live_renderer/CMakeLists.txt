@@ -101,6 +101,7 @@ set(CORE_SOURCES
     render/rich_text_layout.cpp
     render/font_renderer.cpp
     components/game_timer_element.cpp
+    components/game_momentum_component.cpp
     components/counter_component.cpp
     components/scorecard_helper.cpp
     components/text_component.cpp
@@ -189,6 +190,7 @@ add_executable(live_renderer_tests
     tests/test_lfstats_fetcher.cpp
     tests/test_shake_tracker.cpp
     tests/test_element_property_inspector.cpp
+    tests/test_game_momentum_component.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

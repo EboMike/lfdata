@@ -6,9 +6,7 @@
 
 namespace live_renderer {
 
-namespace {
-
-int64_t ComputeElapsedMs(
+int64_t GameTimerElement::ComputeElapsedMs(
     const GameStateSnapshot& state,
     int64_t current_steady_ms) {
     if (!state.in_session &&
@@ -47,8 +45,6 @@ int64_t ComputeElapsedMs(
     if (elapsed_ms < 0) elapsed_ms = 0;
     return elapsed_ms;
 }
-
-}  // namespace
 
 GameTimerMode GameTimerElement::ParseMode(const std::string& mode_str) {
     std::string lower;

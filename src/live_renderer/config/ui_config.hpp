@@ -121,6 +121,8 @@ struct ElementConfig {
     BackgroundConfig team_background;             // Optional team background
     ShakeConfig shake_on_down;                    // Shake effect when down
     float dim_while_down = 0.0f;                  // Darkening (0.0 to 1.0)
+    int momentum_max_diff = 30000;                // Point diff reaching top/bottom
+    std::string momentum_scale = "linear";        // "linear" or "logarithmic"
 };
 
 /**

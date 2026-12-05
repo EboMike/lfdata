@@ -129,6 +129,38 @@ void LiveStateStore::UpdateTeamDescription(
 void LiveStateStore::UpdateTeamScore(int team_id, int score) {
     std::lock_guard<std::mutex> lock(mutex_);
     state_.teams[team_id].score = score;
+
+    if (state_.teams.size() >= 2) {
+        int t1_score = 0;
+        int t2_score = 0;
+        auto it1 = state_.teams.find(1);
+        auto it2 = state_.teams.find(2);
+        if (it1 != state_.teams.end() && it2 != state_.teams.end()) {
+            t1_score = it1->second.score;
+            t2_score = it2->second.score;
+        } else {
+            std::vector<int> ids;
+            ids.reserve(state_.teams.size());
+            for (const auto& [id, _] : state_.teams) {
+                ids.push_back(id);
+            }
+            std::sort(ids.begin(), ids.end());
+            t1_score = state_.teams.at(ids[0]).score;
+            t2_score = state_.teams.at(ids[1]).score;
+        }
+        const int diff = t1_score - t2_score;
+        const int64_t t_ms = std::max<int64_t>(0, state_.latest_event_time_ms);
+        if (state_.momentum_history.empty() && t_ms > 0) {
+            state_.momentum_history.push_back({0, 0});
+        }
+        if (!state_.momentum_history.empty() &&
+            state_.momentum_history.back().time_ms == t_ms) {
+            state_.momentum_history.back().score_diff = diff;
+        } else {
+            state_.momentum_history.push_back({t_ms, diff});
+        }
+    }
+
     BumpVersionLocked();
 }
 

@@ -7,6 +7,7 @@
 #include <vector>
 #include <imgui.h>
 #include "live_renderer/components/counter_component.hpp"
+#include "live_renderer/components/game_momentum_component.hpp"
 #include "live_renderer/widgets/file_dialog.hpp"
 #include "live_renderer/widgets/font_dialog.hpp"
 #include "live_renderer/widgets/slider_float_with_input.hpp"
@@ -107,6 +108,8 @@ void ElementPropertyInspector::Render(
     RenderBorderControls(element);
     ImGui::Spacing();
     RenderCounterControls(element);
+    ImGui::Spacing();
+    RenderMomentumControls(element);
     ImGui::Spacing();
     RenderTextControls(element, ui_config);
     ImGui::Spacing();
@@ -364,6 +367,50 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
                 element.label = kLabelValues[label_idx];
             }
         }
+    }
+}
+
+void ElementPropertyInspector::RenderMomentumControls(
+    ElementConfig& element) {
+    if (element.type != "game_momentum") {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader(
+            "Game Momentum", ImGuiTreeNodeFlags_DefaultOpen)) {
+        int max_diff = std::max(1, element.momentum_max_diff);
+        if (ImGui::DragInt(
+                "Max Point Diff",
+                &max_diff,
+                500.0f,
+                1,
+                1000000)) {
+            element.momentum_max_diff = std::max(1, max_diff);
+        }
+
+        static constexpr const char* const kScaleLabels[] = {
+            "Linear",
+            "Logarithmic"
+        };
+        static constexpr const char* const kScaleValues[] = {
+            "linear",
+            "logarithmic"
+        };
+        int scale_idx =
+            (GameMomentumComponent::ParseScale(element.momentum_scale) ==
+             MomentumScale::Logarithmic)
+                ? 1
+                : 0;
+        if (ImGui::Combo(
+                "Scale##momentum",
+                &scale_idx,
+                kScaleLabels,
+                IM_ARRAYSIZE(kScaleLabels))) {
+            element.momentum_scale = kScaleValues[scale_idx];
+        }
+
+        ImGui::SliderFloat(
+            "Opacity##momentum", &element.opacity, 0.0f, 1.0f, "%.2f");
     }
 }
 

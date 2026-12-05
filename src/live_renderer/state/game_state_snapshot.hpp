@@ -86,6 +86,14 @@ struct ImportantEventItem {
 };
 
 /**
+ * @brief Score-difference sample at a point in game time.
+ */
+struct MomentumPoint {
+    int64_t time_ms = 0;
+    int score_diff = 0;  // team_1_score - team_2_score
+};
+
+/**
  * @brief Thread-safe immutable snapshot of the entire game session state at a point in time.
  */
 struct GameStateSnapshot {
@@ -127,6 +135,7 @@ struct GameStateSnapshot {
     std::unordered_map<int, std::vector<int>> player_rankings_by_team;
     std::vector<EventItem> event_scroller;
     std::vector<ImportantEventItem> important_events;
+    std::vector<MomentumPoint> momentum_history;
 };
 
 }  // namespace live_renderer

@@ -132,7 +132,8 @@ the window.
   dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
   backgrounds, event scroller `Tilt`, message
-  display timing, and player profile down effects.
+  display timing, `game_momentum` (`Max Point Diff` and `Scale` [`Linear` or
+  `Logarithmic`]), and player profile down effects.
 
 ## Feed Manager
 

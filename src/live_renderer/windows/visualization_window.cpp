@@ -1,5 +1,6 @@
 #include "live_renderer/windows/visualization_window.hpp"
 #include <algorithm>
+#include "live_renderer/components/game_momentum_component.hpp"
 #include "live_renderer/components/game_timer_element.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
 #include "live_renderer/components/text_component.hpp"
@@ -377,6 +378,13 @@ void VisualizationWindow::GenerateElementCommands(
             batch);
     } else if (resolved_el.type == "game_timer") {
         GenerateGameTimerCommands(resolved_el, state, current_time_ms, batch);
+    } else if (resolved_el.type == "game_momentum") {
+        GameMomentumComponent::GenerateCommands(
+            resolved_el,
+            state,
+            content_px_rect,
+            current_time_ms,
+            batch);
     } else if (resolved_el.type == "user_image" ||
                resolved_el.type == "image") {
         if (!resolved_el.image_file.empty()) {

@@ -364,6 +364,20 @@ A text component with the name of the player.
 
 A text component with an image asset showing the role of the player.
 
+### Game momentum
+
+A time-series graph (`game_momentum`) whose X axis spans from `0` (left) to the
+scheduled end of the game (right). For each X position up to the current elapsed
+game time, a solid vertical bar is drawn from the vertical center: upward in Team
+1's color when Team 1 is ahead, downward in Team 2's color when Team 2 is ahead,
+or a 1-pixel mark at the center when tied.
+
+Parameters:
+
+- **Max point diff** (`momentum_max_diff`, default `30000`): Score difference
+  that reaches the top or bottom edge of the graph.
+- **Scale** (`momentum_scale`, default `linear`): `linear` or `logarithmic`.
+
 ### Player score
 
 A text component with the player's current score.

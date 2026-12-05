@@ -35,6 +35,16 @@ public:
     static GameTimerMode ParseMode(const std::string& mode_str);
 
     /**
+     * @brief Computes elapsed game time in milliseconds.
+     * @param state The current GameStateSnapshot.
+     * @param current_steady_ms Monotonic time in ms (or <= 0 for steady clock).
+     * @return Elapsed time in milliseconds (>= 0).
+     */
+    static int64_t ComputeElapsedMs(
+        const GameStateSnapshot& state,
+        int64_t current_steady_ms = 0);
+
+    /**
      * @brief Formats the game timer based on the current state and mode.
      * @param state The current GameStateSnapshot.
      * @param mode Display mode (Remaining or Elapsed).

@@ -343,6 +343,13 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["text_border_size"]) {
         el.text_border_size = node["text_border_size"].as<float>();
     }
+    if (node["momentum_max_diff"]) {
+        el.momentum_max_diff = std::max(
+            1, node["momentum_max_diff"].as<int>());
+    }
+    if (node["momentum_scale"]) {
+        el.momentum_scale = node["momentum_scale"].as<std::string>();
+    }
     return el;
 }
 
@@ -537,6 +544,14 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (!el.label.empty() && el.label != "right_full") {
         out << YAML::Key << "label" << YAML::Value << el.label;
+    }
+    if (el.momentum_max_diff != 30000) {
+        out << YAML::Key << "momentum_max_diff" << YAML::Value
+            << el.momentum_max_diff;
+    }
+    if (!el.momentum_scale.empty() && el.momentum_scale != "linear") {
+        out << YAML::Key << "momentum_scale" << YAML::Value
+            << el.momentum_scale;
     }
     EmitShakeConfigNode(out, "shake_on_down", el.shake_on_down);
     if (el.dim_while_down > 0.0f) {

@@ -113,6 +113,17 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
          "<font color=\"#FF5000\">AlphaCommander</font> detonates nuke"}
     };
 
+    s.momentum_history = {
+        {0, 0},
+        {30000, 1200},
+        {60000, 3500},
+        {95000, 0},
+        {125000, -4200},
+        {165000, -1800},
+        {200000, 1900},
+        {245000, 2700}
+    };
+
     for (auto& [pid, p] : s.players) {
         if (!p.is_dummy) {
             p.picture_url = kDefaultProfilePictureAsset;
