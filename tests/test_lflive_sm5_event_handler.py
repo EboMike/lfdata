@@ -30,6 +30,7 @@ from lflive.constants import (
     DATA_TYPE_MEDIC_HITS,
     DATA_TYPE_NUKES_ACTIVATED,
     DATA_TYPE_NUKES_DETONATED,
+    DATA_TYPE_PLAYER_HITPOINTS,
     DATA_TYPE_PLAYER_LIVES,
     DATA_TYPE_PLAYER_MISSILES,
     DATA_TYPE_PLAYER_SCORE,
@@ -619,3 +620,66 @@ def test_base_awarded_grants_score_and_special_points() -> None:
         f'{DATA_TYPE_IMPORTANT_EVENT}\t5000\t1\t'
         '<font color="#ff0000">Cmd</font> has a nuke'
     ) in emitter.emitted_lines
+
+
+def test_hitpoints_updates_for_commander_and_heavy_only() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+
+    cmd = state.add_player(1, '#C1', 'Cmd', 1, 'commander')
+    cmd.lives = 10
+    cmd.hitpoints = 3
+
+    heavy = state.add_player(2, '#H1', 'Hvy', 1, 'heavy')
+    heavy.lives = 10
+    heavy.hitpoints = 3
+
+    scout = state.add_player(3, '#S1', 'Sct', 1, 'scout')
+    scout.lives = 10
+    scout.hitpoints = 1
+
+    enemy = state.add_player(4, '#E1', 'Enm', 2, 'commander')
+    enemy.lives = 10
+    enemy.hitpoints = 3
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Zap damages Commander: 3 -> 2 -> 1 (clamped at 1 while not downed)
+    handler.handle_event(1000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#C1'])
+    assert cmd.hitpoints == 2
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t1000\t1\t2' in emitter.emitted_lines
+
+    handler.handle_event(1500, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#C1'])
+    assert cmd.hitpoints == 1
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t1500\t1\t1' in emitter.emitted_lines
+
+    # Downed by zap: Commander HP -> 0
+    handler.handle_event(2000, SM5_EVENT_DOWNED_OPPONENT, ['#E1', '#C1'])
+    assert cmd.hitpoints == 0
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t2000\t1\t0' in emitter.emitted_lines
+
+    # Missiled: Heavy HP 3 -> 0
+    handler.handle_event(3000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#E1', '#H1'])
+    assert heavy.hitpoints == 0
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t3000\t2\t0' in emitter.emitted_lines
+
+    # Nuke detonation: enemy Commander HP 3 -> 0
+    cmd.hitpoints = 3
+    heavy.hitpoints = 3
+    emitter.clear()
+    handler.handle_event(4000, SM5_EVENT_DETONATE_NUKE, ['#E1'])
+    assert cmd.hitpoints == 0
+    assert heavy.hitpoints == 0
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t4000\t1\t0' in emitter.emitted_lines
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t4000\t2\t0' in emitter.emitted_lines
+
+    # Scout (max_hp == 1) does not emit hitpoint updates
+    emitter.clear()
+    handler.handle_event(5000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#S1'])
+    handler.handle_event(5500, SM5_EVENT_DOWNED_OPPONENT, ['#E1', '#S1'])
+    assert not any(
+        ev.startswith(f'{DATA_TYPE_PLAYER_HITPOINTS}\t')
+        for ev in emitter.emitted_lines
+    )

@@ -5,6 +5,7 @@ from lflive.constants import (
     DATA_TYPE_IMPORTANT_EVENT,
     DATA_TYPE_NEW_GAME,
     DATA_TYPE_PLAYER_DESCRIPTION,
+    DATA_TYPE_PLAYER_HITPOINTS,
     DATA_TYPE_PLAYER_LIVES,
     DATA_TYPE_PLAYER_MISSILES,
     DATA_TYPE_PLAYER_RANKING,
@@ -340,3 +341,52 @@ def test_ingestor_important_events() -> None:
         f'{DATA_TYPE_IMPORTANT_EVENT}\t9000\t3\t'
         '<font color="#FF5000">Cmd</font>\'s nuke activated too late'
     ) in emitter.emitted_lines
+
+
+def test_ingestor_hitpoints_on_state_and_playback() -> None:
+    state = LiveGameState()
+    emitter = OutputEmitter()
+    ingestor = TdfIngestor(game_state=state, emitter=emitter)
+
+    ingestor.ingest_line('1\t5\tSM5\t20261103100000\t900000\t-1000')
+    ingestor.ingest_line('2\t0\tFire\t11\tFire\t#FF5000')
+    ingestor.ingest_line('2\t1\tIce\t12\tIce\t#0000FF')
+    # Category 1 = Commander (3 HP), Category 3 = Scout (1 HP)
+    ingestor.ingest_line('3\t0000001\t#C1\tplayer\tCmd\t0\t0\t1\tSuit')
+    ingestor.ingest_line('3\t0000002\t#S1\tplayer\tSct\t1\t0\t3\tSuit')
+
+    cmd = state.get_player_by_entity('#C1')
+    assert cmd is not None
+    assert cmd.hitpoints == 3
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t0\t1\t3' in emitter.emitted_lines
+
+    emitter.clear()
+    # Zap damages Commander: 3 -> 2
+    ingestor.ingest_line('4\t0001000\t0205\t#S1\tzaps\t#C1')
+    assert cmd.hitpoints == 2
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t1000\t1\t2' in emitter.emitted_lines
+
+    # Down state (type 9 -> state 2) forces HP to 0
+    ingestor.ingest_line('9\t0002000\t#C1\t2')
+    assert cmd.hitpoints == 0
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t2000\t1\t0' in emitter.emitted_lines
+
+    # Resurrect (type 9 -> state 0) restores Commander HP to 3
+    ingestor.ingest_line('9\t0010000\t#C1\t0')
+    assert cmd.hitpoints == 3
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t10000\t1\t3' in emitter.emitted_lines
+
+    # Elimination (type 11 -> 0 lives) sets HP to 0
+    ingestor.ingest_line('11\t0015000\t#C1\t5\t0')
+    assert cmd.state == 4
+    assert cmd.hitpoints == 0
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t15000\t1\t0' in emitter.emitted_lines
+
+    # Scout state transitions do not emit hitpoint updates
+    emitter.clear()
+    ingestor.ingest_line('9\t0016000\t#S1\t2')
+    ingestor.ingest_line('9\t0024000\t#S1\t0')
+    assert not any(
+        ev.startswith(f'{DATA_TYPE_PLAYER_HITPOINTS}\t')
+        for ev in emitter.emitted_lines
+    )

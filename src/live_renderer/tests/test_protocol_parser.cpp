@@ -59,10 +59,22 @@ TEST(ProtocolParserTest, ParsesPlayerStatsAndState) {
     EXPECT_EQ(p.lives, 12);
     EXPECT_EQ(p.shots, 25);
     EXPECT_EQ(p.special_points, 20);
-    EXPECT_EQ(p.hitpoints, 3);
+    EXPECT_EQ(p.hitpoints, 0);  // Down (state 3) forces hitpoints to 0
     EXPECT_EQ(p.state, 3);
     EXPECT_EQ(p.missiles, 4);
     EXPECT_TRUE(p.has_rapid_fire);
+
+    // Hitpoints updates while down remain 0 until player is back up (state 0)
+    EXPECT_TRUE(parser.ParseLine("7\t165\t11\t3\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[11].hitpoints, 0);
+
+    EXPECT_TRUE(parser.ParseLine("9\t170\t11\t0\r\n"));
+    EXPECT_TRUE(parser.ParseLine("7\t170\t11\t3\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[11].hitpoints, 3);
+
+    // Dead (state 4) also forces hitpoints to 0
+    EXPECT_TRUE(parser.ParseLine("9\t180\t11\t4\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[11].hitpoints, 0);
 }
 
 TEST(ProtocolParserTest, ParsesRankingsAndEvents) {

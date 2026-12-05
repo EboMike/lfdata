@@ -289,13 +289,18 @@ void LiveStateStore::UpdatePlayerSpecialPoints(int player_id, int sp) {
 
 void LiveStateStore::UpdatePlayerHitpoints(int player_id, int hp) {
     std::lock_guard<std::mutex> lock(mutex_);
-    state_.players[player_id].hitpoints = hp;
+    auto& p = state_.players[player_id];
+    p.hitpoints = (p.state != 0) ? 0 : hp;
     BumpVersionLocked();
 }
 
 void LiveStateStore::UpdatePlayerState(int player_id, int pstate) {
     std::lock_guard<std::mutex> lock(mutex_);
-    state_.players[player_id].state = pstate;
+    auto& p = state_.players[player_id];
+    p.state = pstate;
+    if (pstate != 0) {
+        p.hitpoints = 0;
+    }
     BumpVersionLocked();
 }
 

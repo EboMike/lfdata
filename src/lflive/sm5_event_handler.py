@@ -81,6 +81,7 @@ from lflive.emitter import OutputEmitter, format_colored_name
 from lflive.important_events import (
     emit_player_life_important_events,
     lookup_role_stats,
+    update_player_hitpoints,
 )
 from lflive.state.game_state import LiveGameState
 from lflive.state.player_state import LivePlayerState
@@ -336,6 +337,13 @@ class SM5EventHandler:
                     player.player_id,
                     4,
                 )
+            update_player_hitpoints(
+                emitter=self.emitter,
+                game_state=self.game_state,
+                player=player,
+                new_hitpoints=0,
+                time_ms=time_ms,
+            )
 
     def _handle_boost(
         self,
@@ -521,6 +529,13 @@ class SM5EventHandler:
                 )
 
         for enemy in affected_enemies:
+            update_player_hitpoints(
+                emitter=self.emitter,
+                game_state=self.game_state,
+                player=enemy,
+                new_hitpoints=0,
+                time_ms=time_ms,
+            )
             self._apply_lives_delta(
                 time_ms=time_ms,
                 player=enemy,
@@ -833,10 +848,27 @@ class SM5EventHandler:
                 delta=SM5_SPECIAL_POINTS_MISSILE_ENEMY,
             )
 
-        if code in (SM5_EVENT_DOWNED_OPPONENT, SM5_EVENT_DOWNED_TEAM):
+        if code in (SM5_EVENT_DAMAGED_OPPONENT, SM5_EVENT_DAMAGED_TEAM):
+            if target and target.state == 0 and target.lives > 0:
+                update_player_hitpoints(
+                    emitter=self.emitter,
+                    game_state=self.game_state,
+                    player=target,
+                    new_hitpoints=max(1, target.hitpoints - 1),
+                    time_ms=time_ms,
+                )
+        elif code in (SM5_EVENT_DOWNED_OPPONENT, SM5_EVENT_DOWNED_TEAM):
             self._check_nuke_cancel_on_down(
                 time_ms=time_ms, actor=actor, target=target
             )
+            if target:
+                update_player_hitpoints(
+                    emitter=self.emitter,
+                    game_state=self.game_state,
+                    player=target,
+                    new_hitpoints=0,
+                    time_ms=time_ms,
+                )
             self._apply_lives_delta(
                 time_ms=time_ms,
                 player=target,
@@ -849,6 +881,14 @@ class SM5EventHandler:
             self._check_nuke_cancel_on_down(
                 time_ms=time_ms, actor=actor, target=target
             )
+            if target:
+                update_player_hitpoints(
+                    emitter=self.emitter,
+                    game_state=self.game_state,
+                    player=target,
+                    new_hitpoints=0,
+                    time_ms=time_ms,
+                )
             self._apply_lives_delta(
                 time_ms=time_ms,
                 player=target,

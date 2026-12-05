@@ -15,6 +15,7 @@ Usage example:
     ingestor.ingest_line('4\\t0000000\\t0100\\t* Mission Start *')
 """
 
+from lfdata.model.constants.centre import LFCentre
 from lfdata.model.constants.tdf import (
     TDF_RECORD_ENTITY_START,
     TDF_RECORD_EVENT,
@@ -27,7 +28,6 @@ from lfdata.model.constants.tdf import (
     TDF_RECORD_SCORE,
     TDF_RECORD_TEAM,
 )
-from lfdata.model.constants.centre import LFCentre
 from lflive.constants import (
     DATA_TYPE_CENTER_INFO,
     DATA_TYPE_GAME_START_TIME,
@@ -44,7 +44,11 @@ from lflive.dummy_player_manager import DummyPlayerManager
 from lflive.emitter import OutputEmitter
 from lflive.entity_registrar import EntityRegistrar
 from lflive.game_event_handler import GameEventHandler
-from lflive.important_events import emit_player_life_important_events
+from lflive.important_events import (
+    emit_player_life_important_events,
+    lookup_role_stats,
+    update_player_hitpoints,
+)
 from lflive.ranking_manager import RankingManager
 from lflive.state.game_state import LiveGameState
 
@@ -344,6 +348,24 @@ class TdfIngestor:
                     player.player_id,
                     new_state,
                 )
+            if new_state != 0:
+                update_player_hitpoints(
+                    emitter=self.emitter,
+                    game_state=self.game_state,
+                    player=player,
+                    new_hitpoints=0,
+                    time_ms=time_offset_ms,
+                )
+            elif player.lives > 0:
+                role_stats = lookup_role_stats(role_name=player.role)
+                if role_stats is not None and role_stats.max_hp > 1:
+                    update_player_hitpoints(
+                        emitter=self.emitter,
+                        game_state=self.game_state,
+                        player=player,
+                        new_hitpoints=role_stats.max_hp,
+                        time_ms=time_offset_ms,
+                    )
 
     def _handle_player_lives(self, parts: list[str]) -> None:
         """Parses record type 11 (Authoritative player lives update)."""
@@ -394,6 +416,13 @@ class TdfIngestor:
                         player.player_id,
                         4,
                     )
+                update_player_hitpoints(
+                    emitter=self.emitter,
+                    game_state=self.game_state,
+                    player=player,
+                    new_hitpoints=0,
+                    time_ms=time_offset_ms,
+                )
 
     def _handle_player_ammo(self, parts: list[str]) -> None:
         """Parses record type 12 (Authoritative player ammo/shots update)."""

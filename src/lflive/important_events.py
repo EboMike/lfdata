@@ -18,6 +18,7 @@ Usage example:
 """
 
 from lfdata.model.constants.role import LFRole
+from lflive.constants import DATA_TYPE_PLAYER_HITPOINTS
 from lflive.emitter import OutputEmitter, format_colored_name
 from lflive.state.game_state import LiveGameState
 from lflive.state.player_state import LivePlayerState
@@ -45,6 +46,58 @@ def lookup_role_stats(role_name: str) -> LFRole | None:
         if role.display_name.lower() == normalized:
             return role
     return None
+
+
+def update_player_hitpoints(
+    emitter: OutputEmitter | None,
+    game_state: LiveGameState,
+    player: LivePlayerState,
+    new_hitpoints: int,
+    time_ms: int,
+) -> None:
+    """Updates hitpoints for multi-HP roles and emits protocol updates.
+
+    Only processes players whose role can have more than 1 hitpoint
+    (Commander and Heavy). Skips recording or emitting if hitpoints did not
+    change.
+
+    Args:
+        emitter: Optional OutputEmitter instance.
+        game_state: Active LiveGameState container.
+        player: Player state to update.
+        new_hitpoints: Target hitpoints value.
+        time_ms: Elapsed game time in milliseconds.
+
+    Usage example:
+        update_player_hitpoints(
+            emitter=emitter,
+            game_state=state,
+            player=player,
+            new_hitpoints=0,
+            time_ms=5000,
+        )
+    """
+    role_stats = lookup_role_stats(role_name=player.role)
+    if role_stats is None or role_stats.max_hp <= 1:
+        return
+    clamped_hp = max(0, min(role_stats.max_hp, new_hitpoints))
+    if player.hitpoints == clamped_hp:
+        return
+    player.hitpoints = clamped_hp
+    game_state.record_change(
+        time_ms,
+        'player',
+        player.player_id,
+        'hitpoints',
+        str(clamped_hp),
+    )
+    if emitter:
+        emitter.emit(
+            DATA_TYPE_PLAYER_HITPOINTS,
+            time_ms,
+            player.player_id,
+            clamped_hp,
+        )
 
 
 def emit_player_life_important_events(
