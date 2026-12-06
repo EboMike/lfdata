@@ -481,3 +481,24 @@ TEST(UIEditorWindowTest, RenderImGuiWithWindowAspectRatio) {
 
     ImGui::DestroyContext(ctx);
 }
+
+TEST(UIEditorWindowTest, PlayerProfileTemplateSupportsUserTextAndUserImage) {
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    ui.windows = {w1};
+
+    UIEditorWindow editor(ui);
+    EXPECT_TRUE(editor.ConfirmNewTemplate("Profile1", "player_profile"));
+
+    const auto& types = editor.GetAvailableElementTypes();
+    EXPECT_NE(
+        std::find(types.begin(), types.end(), "user_text"), types.end());
+    EXPECT_NE(
+        std::find(types.begin(), types.end(), "user_image"), types.end());
+
+    EXPECT_TRUE(editor.ConfirmAddElement("user_text"));
+    EXPECT_TRUE(editor.ConfirmAddElement("user_image"));
+    ASSERT_EQ(editor.GetActiveElements().size(), 2u);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
+    EXPECT_EQ(editor.GetActiveElements()[1].type, "user_image");
+}

@@ -59,6 +59,8 @@ inline constexpr const char* const kScorecardHeaderElementTypes[] = {
 };
 
 inline constexpr const char* const kPlayerProfileElementTypes[] = {
+    "user_text",
+    "user_image",
     "player_name",
     "player_role",
     "player_score",

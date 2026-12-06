@@ -2788,6 +2788,64 @@ TEST(VisualizationWindowTest, PlayerNameBackgroundRendersInScorecardRow) {
     EXPECT_TRUE(found_bg);
 }
 
+TEST(VisualizationWindowTest, PlayerProfileSupportsUserTextAndUserImage) {
+    UIConfig ui_cfg;
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 50;
+    prof_tmpl.name = "CustomProfile";
+
+    ElementConfig ut;
+    ut.type = "user_text";
+    ut.text = "{name}: {score}";
+    ut.rect = {0.0f, 0.0f, 1.0f, 0.5f};
+    ut.font_size = 18.0f;
+    prof_tmpl.elements.push_back(ut);
+
+    ElementConfig ui_img;
+    ui_img.type = "user_image";
+    ui_img.image_file = "assets/ball.png";
+    ui_img.rect = {0.0f, 0.5f, 1.0f, 0.5f};
+    prof_tmpl.elements.push_back(ui_img);
+    ui_cfg.templates.push_back(prof_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1920, 1080};
+    ElementConfig roster_el;
+    roster_el.type = "team_roster";
+    roster_el.team_index = 0;
+    roster_el.player_profile_template_id = 50;
+    roster_el.rect = {0.0f, 0.0f, 0.4f, 0.5f};
+    wcfg.elements.push_back(roster_el);
+
+    VisualizationWindow win(wcfg, ui_cfg);
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {1}};
+    PlayerSnapshot p1;
+    p1.id = 1;
+    p1.name = "Ace";
+    p1.score = 4200;
+    p1.team_id = 1;
+    p1.lives = 5;
+    p1.hitpoints = 1;
+    p1.state = 0;
+    state.players[1] = p1;
+
+    auto batch = win.GenerateBatch(state, 1000);
+    bool found_text = false;
+    bool found_img = false;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::Text && cmd.text == "Ace: 4200") {
+            found_text = true;
+        } else if (cmd.type == RenderCommand::Type::TexturedQuad &&
+                   cmd.texture_asset == "assets/ball.png") {
+            found_img = true;
+        }
+    }
+    EXPECT_TRUE(found_text);
+    EXPECT_TRUE(found_img);
+}
+
 
 
 
