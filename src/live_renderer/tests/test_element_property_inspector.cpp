@@ -356,4 +356,17 @@ TEST_F(ElementPropertyInspectorTest, RenderPlayerNameAndCompetitionBorderControl
     EXPECT_EQ(pname.background.color, "#112233");
     ASSERT_TRUE(pname.text_tint_team_color.has_value());
     EXPECT_FLOAT_EQ(*pname.text_tint_team_color, 0.25f);
+
+    ElementConfig utext;
+    utext.type = "user_text";
+    utext.text = "Hello {name}";
+    utext.text_tint_team_color = 0.75f;
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(utext, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+    ASSERT_TRUE(utext.text_tint_team_color.has_value());
+    EXPECT_FLOAT_EQ(*utext.text_tint_team_color, 0.75f);
 }

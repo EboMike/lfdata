@@ -546,7 +546,8 @@ void ElementPropertyInspector::RenderTextControls(
 
         RenderColorControl("Color", "##text_color", element.color, true);
 
-        if (IsPlayerTextElementType(element.type)) {
+        if (IsPlayerTextElementType(element.type) ||
+            element.type == "user_text") {
             const bool has_custom =
                 !element.color.empty() && element.color != "#ffffff";
             float tint_val = element.text_tint_team_color.value_or(

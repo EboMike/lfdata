@@ -123,7 +123,8 @@ the window.
   `right_full` [`current/max` to the right of the circle], or `right_short`
   [current value only to the right of the circle]),
   typography/timer settings (including `Alignment`, `Vertical Alignment`
-  [`top`, `middle`, `bottom`], **Override Text Border Alpha** / **Override Text
+  [`top`, `middle`, `bottom`], **Tint Team Color** for player-context text
+  elements and `user_text`, **Override Text Border Alpha** / **Override Text
   Border Size**, and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert
