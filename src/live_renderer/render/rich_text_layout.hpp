@@ -17,6 +17,8 @@ struct TextRun {
     std::string hex_color; // e.g. "#ff0000" or empty for default
     bool is_image = false;
     std::string image_asset;
+    bool bold = false;
+    bool italic = false;
 };
 
 /**
@@ -55,7 +57,8 @@ public:
         std::string* out_leading_team_rgb = nullptr);
 
     /**
-     * @brief Parses <font color="#RRGGBB">...</font> tags and [img:path] into styled TextRuns.
+     * @brief Parses <font color="#RRGGBB">...</font>, <b>...</b>, <i>...</i>,
+     *        and [img:path] into styled TextRuns.
      */
     static std::vector<TextRun> ParseMarkup(
         std::string_view text,

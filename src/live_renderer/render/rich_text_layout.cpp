@@ -1,7 +1,22 @@
 #include "live_renderer/render/rich_text_layout.hpp"
+#include <cctype>
 #include <regex>
 
 namespace live_renderer {
+
+namespace {
+
+bool StartsWithIgnoreCase(std::string_view str, std::string_view prefix) {
+    if (str.size() < prefix.size()) return false;
+    for (size_t idx = 0; idx < prefix.size(); ++idx) {
+        const unsigned char a = static_cast<unsigned char>(str[idx]);
+        const unsigned char b = static_cast<unsigned char>(prefix[idx]);
+        if (std::tolower(a) != std::tolower(b)) return false;
+    }
+    return true;
+}
+
+}  // namespace
 
 std::string RichTextLayout::ComputeTeamPointDiff(
     const GameStateSnapshot& state,
@@ -117,59 +132,108 @@ std::vector<TextRun> RichTextLayout::ParseMarkup(
     std::vector<TextRun> runs;
     if (text.empty()) return runs;
 
-    // Pattern matches <font color="...">(.*?)</font> or [img:...]
-    // We parse token by token
+    std::vector<std::string> color_stack;
+    color_stack.push_back(default_color);
+    int bold_depth = 0;
+    int italic_depth = 0;
+    std::string buffer;
+
+    auto flush_buffer = [&]() {
+        if (buffer.empty()) return;
+        TextRun run;
+        run.text = std::move(buffer);
+        run.hex_color = color_stack.back();
+        run.bold = (bold_depth > 0);
+        run.italic = (italic_depth > 0);
+        runs.push_back(std::move(run));
+        buffer.clear();
+    };
+
     size_t i = 0;
-    std::string current_color = default_color;
-
     while (i < text.size()) {
-        if (text[i] == '<' && text.substr(i, 12) == "<font color=") {
-            size_t tag_end = text.find('>', i);
-            if (tag_end != std::string_view::npos) {
-                // Extract color value between quotes
-                size_t q1 = text.find('"', i);
-                size_t q2 = (q1 != std::string_view::npos) ? text.find('"', q1 + 1) : std::string_view::npos;
-                std::string color = default_color;
-                if (q1 != std::string_view::npos && q2 != std::string_view::npos && q2 <= tag_end) {
-                    color = std::string(text.substr(q1 + 1, q2 - q1 - 1));
-                }
-
-                size_t close_tag = text.find("</font>", tag_end + 1);
-                if (close_tag != std::string_view::npos) {
-                    std::string_view inner_text = text.substr(tag_end + 1, close_tag - tag_end - 1);
-                    if (!inner_text.empty()) {
-                        runs.push_back({std::string(inner_text), color, false, ""});
+        if (text[i] == '<') {
+            std::string_view rest = text.substr(i);
+            if (StartsWithIgnoreCase(rest, "<b>")) {
+                flush_buffer();
+                bold_depth++;
+                i += 3;
+                continue;
+            }
+            if (StartsWithIgnoreCase(rest, "</b>")) {
+                flush_buffer();
+                if (bold_depth > 0) bold_depth--;
+                i += 4;
+                continue;
+            }
+            if (StartsWithIgnoreCase(rest, "<i>")) {
+                flush_buffer();
+                italic_depth++;
+                i += 3;
+                continue;
+            }
+            if (StartsWithIgnoreCase(rest, "</i>")) {
+                flush_buffer();
+                if (italic_depth > 0) italic_depth--;
+                i += 4;
+                continue;
+            }
+            if (StartsWithIgnoreCase(rest, "</font>")) {
+                flush_buffer();
+                if (color_stack.size() > 1) color_stack.pop_back();
+                i += 7;
+                continue;
+            }
+            if (StartsWithIgnoreCase(rest, "<font") &&
+                rest.size() > 5 &&
+                (rest[5] == ' ' || rest[5] == '\t' || rest[5] == '>')) {
+                size_t tag_end = text.find('>', i);
+                if (tag_end != std::string_view::npos) {
+                    flush_buffer();
+                    std::string color = color_stack.back();
+                    size_t q1 = text.find('"', i);
+                    size_t q2 = (q1 != std::string_view::npos && q1 < tag_end)
+                        ? text.find('"', q1 + 1)
+                        : std::string_view::npos;
+                    if (q1 != std::string_view::npos &&
+                        q2 != std::string_view::npos &&
+                        q2 < tag_end) {
+                        color = std::string(text.substr(q1 + 1, q2 - q1 - 1));
+                    } else {
+                        size_t sq1 = text.find('\'', i);
+                        size_t sq2 = (sq1 != std::string_view::npos && sq1 < tag_end)
+                            ? text.find('\'', sq1 + 1)
+                            : std::string_view::npos;
+                        if (sq1 != std::string_view::npos &&
+                            sq2 != std::string_view::npos &&
+                            sq2 < tag_end) {
+                            color = std::string(text.substr(sq1 + 1, sq2 - sq1 - 1));
+                        }
                     }
-                    i = close_tag + 7; // Length of "</font>"
+                    color_stack.push_back(std::move(color));
+                    i = tag_end + 1;
                     continue;
                 }
             }
         } else if (text[i] == '[' && text.substr(i, 5) == "[img:") {
             size_t bracket_end = text.find(']', i);
             if (bracket_end != std::string_view::npos) {
-                std::string asset = std::string(text.substr(i + 5, bracket_end - i - 5));
-                runs.push_back({"", "", true, asset});
+                flush_buffer();
+                std::string asset =
+                    std::string(text.substr(i + 5, bracket_end - i - 5));
+                TextRun img_run;
+                img_run.is_image = true;
+                img_run.image_asset = std::move(asset);
+                runs.push_back(std::move(img_run));
                 i = bracket_end + 1;
                 continue;
             }
         }
 
-        // Plain text segment up to the next tag or end
-        size_t next_font = text.find("<font", i);
-        size_t next_img = text.find("[img:", i);
-        size_t next_tag = std::min(next_font, next_img);
-
-        size_t len = (next_tag == std::string_view::npos) ? text.size() - i : next_tag - i;
-        if (len > 0) {
-            runs.push_back({std::string(text.substr(i, len)), default_color, false, ""});
-            i += len;
-        } else {
-            // Unmatched tag, consume one char
-            runs.push_back({std::string(1, text[i]), default_color, false, ""});
-            i++;
-        }
+        buffer.push_back(text[i]);
+        i++;
     }
 
+    flush_buffer();
     return runs;
 }
 

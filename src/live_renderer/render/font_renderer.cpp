@@ -164,14 +164,17 @@ void ParseHex(const std::string& hex, float rgba[4]) {
 }
 
 #if defined(_WIN32)
-std::vector<uint8_t> LoadFontDataViaGDI(const std::string& font_name) {
+std::vector<uint8_t> LoadFontDataViaGDI(
+    const std::string& font_name,
+    bool bold = false,
+    bool italic = false) {
     std::vector<uint8_t> buffer;
     HDC hdc = CreateCompatibleDC(nullptr);
     if (!hdc) return buffer;
 
     HFONT hFont = CreateFontA(
-        0, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+        0, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, italic ? TRUE : FALSE,
+        FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
         DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
         font_name.c_str());
     if (hFont) {
@@ -229,15 +232,51 @@ const std::string& FontRenderer::GetDefaultFont() {
     return default_font_;
 }
 
-std::string FontRenderer::ResolveFontPath(const std::string& font_name) {
+std::string FontRenderer::ResolveFontPath(
+    const std::string& font_name,
+    bool bold,
+    bool italic) {
     if (font_name.empty() || font_name == "default") {
         return "";
     }
 
     namespace fs = std::filesystem;
 
-    if (fs::exists(font_name)) {
-        return font_name;
+    auto strip_regular_suffix = [](const std::string& name) -> std::string {
+        for (const char* sfx : {"-Regular", " Regular", "_Regular"}) {
+            const size_t len = std::string_view(sfx).size();
+            if (name.size() > len &&
+                name.compare(name.size() - len, len, sfx) == 0) {
+                return name.substr(0, name.size() - len);
+            }
+        }
+        return name;
+    };
+
+    std::vector<std::string> candidate_names;
+    if (!bold && !italic) {
+        candidate_names.push_back(font_name);
+    } else {
+        const std::string base = strip_regular_suffix(font_name);
+        std::vector<std::string> suffixes;
+        if (bold && italic) {
+            suffixes = {
+                "-BoldItalic", " Bold Italic", "-BoldOblique",
+                " Bold Oblique", "_BoldItalic"
+            };
+        } else if (bold) {
+            suffixes = {"-Bold", " Bold", "_Bold"};
+        } else {
+            suffixes = {
+                "-Italic", " Italic", "-Oblique", " Oblique", "_Italic"
+            };
+        }
+        for (const auto& sfx : suffixes) {
+            candidate_names.push_back(font_name + sfx);
+            if (base != font_name) {
+                candidate_names.push_back(base + sfx);
+            }
+        }
     }
 
     const std::vector<std::string> font_dirs = {
@@ -246,15 +285,20 @@ std::string FontRenderer::ResolveFontPath(const std::string& font_name) {
         "../../fonts/"
     };
 
-    for (const auto& dir : font_dirs) {
-        if (fs::exists(dir + font_name)) {
-            return dir + font_name;
+    for (const auto& cand : candidate_names) {
+        if (!bold && !italic && fs::exists(cand)) {
+            return cand;
         }
-        if (fs::exists(dir + font_name + ".ttf")) {
-            return dir + font_name + ".ttf";
-        }
-        if (fs::exists(dir + font_name + ".otf")) {
-            return dir + font_name + ".otf";
+        for (const auto& dir : font_dirs) {
+            if (fs::exists(dir + cand)) {
+                return dir + cand;
+            }
+            if (fs::exists(dir + cand + ".ttf")) {
+                return dir + cand + ".ttf";
+            }
+            if (fs::exists(dir + cand + ".otf")) {
+                return dir + cand + ".otf";
+            }
         }
     }
 
@@ -262,14 +306,16 @@ std::string FontRenderer::ResolveFontPath(const std::string& font_name) {
     char win_dir[MAX_PATH]{};
     if (GetWindowsDirectoryA(win_dir, MAX_PATH) > 0) {
         std::string win_fonts = std::string(win_dir) + "\\Fonts\\";
-        if (fs::exists(win_fonts + font_name)) {
-            return win_fonts + font_name;
-        }
-        if (fs::exists(win_fonts + font_name + ".ttf")) {
-            return win_fonts + font_name + ".ttf";
-        }
-        if (fs::exists(win_fonts + font_name + ".otf")) {
-            return win_fonts + font_name + ".otf";
+        for (const auto& cand : candidate_names) {
+            if (fs::exists(win_fonts + cand)) {
+                return win_fonts + cand;
+            }
+            if (fs::exists(win_fonts + cand + ".ttf")) {
+                return win_fonts + cand + ".ttf";
+            }
+            if (fs::exists(win_fonts + cand + ".otf")) {
+                return win_fonts + cand + ".otf";
+            }
         }
 
         HKEY h_key = nullptr;
@@ -285,6 +331,13 @@ std::string FontRenderer::ResolveFontPath(const std::string& font_name) {
             DWORD index = 0;
 
             std::string target_name = font_name;
+            if (bold && italic) {
+                target_name += " bold italic";
+            } else if (bold) {
+                target_name += " bold";
+            } else if (italic) {
+                target_name += " italic";
+            }
             std::transform(
                 target_name.begin(), target_name.end(),
                 target_name.begin(), ::tolower);
@@ -332,7 +385,9 @@ std::string FontRenderer::ResolveFontPath(const std::string& font_name) {
 }
 
 BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
-    const std::string& font_name) {
+    const std::string& font_name,
+    bool bold,
+    bool italic) {
     std::string effective_name =
         (font_name.empty() || font_name == "default")
             ? default_font_
@@ -342,13 +397,23 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
         return nullptr;
     }
 
-    auto it = font_cache_.find(effective_name);
+    const std::string cache_key =
+        effective_name + (bold ? "#B" : "") + (italic ? "#I" : "");
+    auto it = font_cache_.find(cache_key);
     if (it != font_cache_.end()) {
         return it->second.is_valid ? &it->second : nullptr;
     }
 
+    BakedGlyphFont* reg_font = nullptr;
+    if (bold || italic) {
+        reg_font = GetOrLoadFontLocked(effective_name, false, false);
+    }
+
     std::vector<uint8_t> buffer;
-    std::string resolved_path = ResolveFontPath(effective_name);
+    bool synthetic_bold = false;
+    bool synthetic_italic = false;
+
+    std::string resolved_path = ResolveFontPath(effective_name, bold, italic);
     if (!resolved_path.empty()) {
         std::ifstream file(resolved_path, std::ios::binary | std::ios::ate);
         if (file.is_open()) {
@@ -364,14 +429,38 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
 
 #if defined(_WIN32)
     if (buffer.empty()) {
-        buffer = LoadFontDataViaGDI(effective_name);
+        buffer = LoadFontDataViaGDI(effective_name, bold, italic);
+        if (!buffer.empty() && (bold || italic) && reg_font != nullptr) {
+            if (buffer == reg_font->font_data) {
+                synthetic_bold = bold;
+                synthetic_italic = italic;
+            } else if (bold && italic) {
+                BakedGlyphFont* bold_only =
+                    GetOrLoadFontLocked(effective_name, true, false);
+                BakedGlyphFont* italic_only =
+                    GetOrLoadFontLocked(effective_name, false, true);
+                if (bold_only != nullptr && buffer == bold_only->font_data) {
+                    synthetic_italic = true;
+                } else if (italic_only != nullptr &&
+                           buffer == italic_only->font_data) {
+                    synthetic_bold = true;
+                }
+            }
+        }
     }
 #endif
+
+    if (buffer.empty() && (bold || italic) && reg_font != nullptr &&
+        !reg_font->font_data.empty()) {
+        buffer = reg_font->font_data;
+        synthetic_bold = bold;
+        synthetic_italic = italic;
+    }
 
     if (buffer.empty()) {
         BakedGlyphFont invalid_font;
         invalid_font.is_valid = false;
-        font_cache_[effective_name] = invalid_font;
+        font_cache_[cache_key] = invalid_font;
         return nullptr;
     }
 
@@ -381,7 +470,7 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
     if (!stbtt_InitFont(&info, buffer.data(), offset)) {
         BakedGlyphFont invalid_font;
         invalid_font.is_valid = false;
-        font_cache_[effective_name] = invalid_font;
+        font_cache_[cache_key] = invalid_font;
         return nullptr;
     }
 
@@ -389,6 +478,8 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
     font.baked_size = 64.0f;
     font.tex_width = 1024;
     font.tex_height = 1024;
+    font.synthetic_bold = synthetic_bold;
+    font.synthetic_italic = synthetic_italic;
 
     int ascent = 0;
     int descent = 0;
@@ -409,8 +500,8 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
         GetOrRasterizeGlyphLocked(font, cp);
     }
 
-    font_cache_[effective_name] = std::move(font);
-    return &font_cache_[effective_name];
+    font_cache_[cache_key] = std::move(font);
+    return &font_cache_[cache_key];
 }
 
 const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
@@ -461,15 +552,21 @@ const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
         active_info, active_cp, active_scale, active_scale,
         &ix0, &iy0, &ix1, &iy1);
 
+    const int bold_px = font.synthetic_bold
+        ? std::max(1, static_cast<int>(std::ceil(font.baked_size * 0.045f)))
+        : 0;
+
     stbtt_bakedchar b{};
-    b.xadvance = static_cast<float>(advance) * active_scale;
+    b.xadvance = static_cast<float>(advance) * active_scale +
+                 static_cast<float>(bold_px);
     b.xoff = static_cast<float>(ix0);
     b.yoff = static_cast<float>(iy0);
 
     const int gw = ix1 - ix0;
     const int gh = iy1 - iy0;
+    const int out_gw = gw + bold_px;
     if (gw > 0 && gh > 0 && !font.rgba_pixels.empty()) {
-        if (font.pack_x + gw + kGlyphAtlasPadding > font.tex_width) {
+        if (font.pack_x + out_gw + kGlyphAtlasPadding > font.tex_width) {
             font.pack_x = kGlyphAtlasPadding;
             font.pack_y += font.pack_row_h + kGlyphAtlasPadding;
             font.pack_row_h = 0;
@@ -480,7 +577,16 @@ const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
                 active_info, mono.data(), gw, gh, gw,
                 active_scale, active_scale, active_cp);
             for (int row = 0; row < gh; ++row) {
-                for (int col = 0; col < gw; ++col) {
+                for (int col = 0; col < out_gw; ++col) {
+                    uint8_t alpha = 0;
+                    for (int dx = 0; dx <= bold_px; ++dx) {
+                        const int src_col = col - dx;
+                        if (src_col >= 0 && src_col < gw) {
+                            alpha = std::max(
+                                alpha,
+                                mono[static_cast<size_t>(row) * gw + src_col]);
+                        }
+                    }
                     const size_t dst =
                         (static_cast<size_t>(font.pack_y + row) *
                              font.tex_width +
@@ -488,15 +594,14 @@ const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(
                     font.rgba_pixels[dst + 0] = 255;
                     font.rgba_pixels[dst + 1] = 255;
                     font.rgba_pixels[dst + 2] = 255;
-                    font.rgba_pixels[dst + 3] =
-                        mono[static_cast<size_t>(row) * gw + col];
+                    font.rgba_pixels[dst + 3] = alpha;
                 }
             }
             b.x0 = static_cast<unsigned short>(font.pack_x);
             b.y0 = static_cast<unsigned short>(font.pack_y);
-            b.x1 = static_cast<unsigned short>(font.pack_x + gw);
+            b.x1 = static_cast<unsigned short>(font.pack_x + out_gw);
             b.y1 = static_cast<unsigned short>(font.pack_y + gh);
-            font.pack_x += gw + kGlyphAtlasPadding;
+            font.pack_x += out_gw + kGlyphAtlasPadding;
             font.pack_row_h = std::max(font.pack_row_h, gh);
             font.texture_dirty = true;
         }
@@ -650,7 +755,9 @@ std::vector<uint32_t> FontRenderer::DecodeUtf8(std::string_view text) {
 float FontRenderer::MeasureText(
     const std::string& text,
     const std::string& font_name,
-    float font_size_px) {
+    float font_size_px,
+    bool bold,
+    bool italic) {
     if (text.empty() || font_size_px <= 0.0f) return 0.0f;
 
     const std::vector<uint32_t> codepoints = DecodeUtf8(text);
@@ -661,7 +768,7 @@ float FontRenderer::MeasureText(
             ? default_font_
             : font_name;
 
-    BakedGlyphFont* font = GetOrLoadFontLocked(font_to_use);
+    BakedGlyphFont* font = GetOrLoadFontLocked(font_to_use, bold, italic);
     if (font != nullptr && font->is_valid) {
         float scale = font_size_px / font->baked_size;
         float total_w = 0.0f;
@@ -675,14 +782,19 @@ float FontRenderer::MeasureText(
         return total_w;
     }
 
-    return static_cast<float>(codepoints.size()) * (font_size_px * 0.60f);
+    const float bold_offset =
+        bold ? std::max(1.0f, font_size_px * 0.045f) : 0.0f;
+    return static_cast<float>(codepoints.size()) *
+           (font_size_px * 0.60f + bold_offset);
 }
 
 float FontRenderer::MeasureTextWidth(
     const std::string& text,
     const std::string& font_name,
-    float font_size_px) {
-    return MeasureText(text, font_name, font_size_px);
+    float font_size_px,
+    bool bold,
+    bool italic) {
+    return MeasureText(text, font_name, font_size_px, bold, italic);
 }
 
 void FontRenderer::ComputeBrightenedColor(
@@ -805,15 +917,23 @@ void FontRenderer::DrawStringQuadsTTF(
         float qx1 = qx0 + glyph_w;
         float qy1 = qy0 + glyph_h;
 
+        float shear_top = 0.0f;
+        float shear_bot = 0.0f;
+        if (font.synthetic_italic) {
+            constexpr float kItalicShear = 0.22f;
+            shear_top = (baseline_y - qy0) * kItalicShear;
+            shear_bot = (baseline_y - qy1) * kItalicShear;
+        }
+
         float u0 = b.x0 * ipw;
         float v0 = b.y0 * iph;
         float u1 = b.x1 * ipw;
         float v1 = b.y1 * iph;
 
-        auto [x0, y0] = TransformVertex(qx0, qy0);
-        auto [x1, y1] = TransformVertex(qx1, qy0);
-        auto [x2, y2] = TransformVertex(qx1, qy1);
-        auto [x3, y3] = TransformVertex(qx0, qy1);
+        auto [x0, y0] = TransformVertex(qx0 + shear_top, qy0);
+        auto [x1, y1] = TransformVertex(qx1 + shear_top, qy0);
+        auto [x2, y2] = TransformVertex(qx1 + shear_bot, qy1);
+        auto [x3, y3] = TransformVertex(qx0 + shear_bot, qy1);
 
         float eff_color_left[4]{};
         float eff_color_right[4]{};
@@ -875,7 +995,9 @@ void FontRenderer::DrawStringQuadsFallback(
     float tilt_deg,
     const std::array<float, 4>& container_rect,
     bool rapid_fire_effect,
-    int64_t current_time_ms) {
+    int64_t current_time_ms,
+    bool bold,
+    bool italic) {
     EnsureFallbackTextureInitialized();
 
     glEnable(GL_TEXTURE_2D);
@@ -884,6 +1006,17 @@ void FontRenderer::DrawStringQuadsFallback(
 
     const float char_w = font_size_px * 0.60f;
     const float char_h = font_size_px;
+    const float bold_offset =
+        bold ? std::max(1.0f, font_size_px * 0.045f) : 0.0f;
+    const float char_advance = char_w + bold_offset;
+    float shear_top = 0.0f;
+    float shear_bot = 0.0f;
+    if (italic) {
+        constexpr float kItalicShear = 0.22f;
+        const float baseline_y = y + char_h * 0.85f;
+        shear_top = (baseline_y - y) * kItalicShear;
+        shear_bot = (baseline_y - (y + char_h)) * kItalicShear;
+    }
 
     const bool has_tilt = (
         tilt_deg != 0.0f &&
@@ -940,57 +1073,64 @@ void FontRenderer::DrawStringQuadsFallback(
         float u1 = ((col + 1) * 8.0f) / 128.0f;
         float v1 = ((row + 1) * 8.0f) / 128.0f;
 
-        auto [x0, y0] = TransformVertex(cur_x, y);
-        auto [x1, y1] = TransformVertex(cur_x + char_w, y);
-        auto [x2, y2] = TransformVertex(cur_x + char_w, y + char_h);
-        auto [x3, y3] = TransformVertex(cur_x, y + char_h);
+        auto emit_fallback_quad = [&](float qx) {
+            auto [x0, y0] = TransformVertex(qx + shear_top, y);
+            auto [x1, y1] = TransformVertex(qx + char_w + shear_top, y);
+            auto [x2, y2] = TransformVertex(qx + char_w + shear_bot, y + char_h);
+            auto [x3, y3] = TransformVertex(qx + shear_bot, y + char_h);
 
-        float eff_color_left[4]{};
-        float eff_color_right[4]{};
-        if (rapid_fire_effect) {
-            ComputeBrightenedColor(
-                color_rgba, cur_x, current_time_ms, eff_color_left);
-            ComputeBrightenedColor(
-                color_rgba, cur_x + char_w, current_time_ms, eff_color_right);
-        } else {
-            for (int i = 0; i < 4; ++i) {
-                eff_color_left[i] = color_rgba[i];
-                eff_color_right[i] = color_rgba[i];
+            float eff_color_left[4]{};
+            float eff_color_right[4]{};
+            if (rapid_fire_effect) {
+                ComputeBrightenedColor(
+                    color_rgba, qx, current_time_ms, eff_color_left);
+                ComputeBrightenedColor(
+                    color_rgba, qx + char_w, current_time_ms, eff_color_right);
+            } else {
+                for (int i = 0; i < 4; ++i) {
+                    eff_color_left[i] = color_rgba[i];
+                    eff_color_right[i] = color_rgba[i];
+                }
             }
+
+            const float alpha_top_left = eff_color_left[3] * GetAlphaScale(y);
+            const float alpha_bot_left =
+                eff_color_left[3] * GetAlphaScale(y + char_h);
+            const float alpha_top_right = eff_color_right[3] * GetAlphaScale(y);
+            const float alpha_bot_right =
+                eff_color_right[3] * GetAlphaScale(y + char_h);
+
+            // Vertex 0: top-left
+            glColor4f(
+                eff_color_left[0], eff_color_left[1], eff_color_left[2],
+                alpha_top_left);
+            glTexCoord2f(u0, v0); glVertex2f(x0, y0);
+
+            // Vertex 1: top-right
+            glColor4f(
+                eff_color_right[0], eff_color_right[1], eff_color_right[2],
+                alpha_top_right);
+            glTexCoord2f(u1, v0); glVertex2f(x1, y1);
+
+            // Vertex 2: bottom-right
+            glColor4f(
+                eff_color_right[0], eff_color_right[1], eff_color_right[2],
+                alpha_bot_right);
+            glTexCoord2f(u1, v1); glVertex2f(x2, y2);
+
+            // Vertex 3: bottom-left
+            glColor4f(
+                eff_color_left[0], eff_color_left[1], eff_color_left[2],
+                alpha_bot_left);
+            glTexCoord2f(u0, v1); glVertex2f(x3, y3);
+        };
+
+        emit_fallback_quad(cur_x);
+        if (bold) {
+            emit_fallback_quad(cur_x + bold_offset);
         }
 
-        const float alpha_top_left = eff_color_left[3] * GetAlphaScale(y);
-        const float alpha_bot_left =
-            eff_color_left[3] * GetAlphaScale(y + char_h);
-        const float alpha_top_right = eff_color_right[3] * GetAlphaScale(y);
-        const float alpha_bot_right =
-            eff_color_right[3] * GetAlphaScale(y + char_h);
-
-        // Vertex 0: top-left
-        glColor4f(
-            eff_color_left[0], eff_color_left[1], eff_color_left[2],
-            alpha_top_left);
-        glTexCoord2f(u0, v0); glVertex2f(x0, y0);
-
-        // Vertex 1: top-right
-        glColor4f(
-            eff_color_right[0], eff_color_right[1], eff_color_right[2],
-            alpha_top_right);
-        glTexCoord2f(u1, v0); glVertex2f(x1, y1);
-
-        // Vertex 2: bottom-right
-        glColor4f(
-            eff_color_right[0], eff_color_right[1], eff_color_right[2],
-            alpha_bot_right);
-        glTexCoord2f(u1, v1); glVertex2f(x2, y2);
-
-        // Vertex 3: bottom-left
-        glColor4f(
-            eff_color_left[0], eff_color_left[1], eff_color_left[2],
-            alpha_bot_left);
-        glTexCoord2f(u0, v1); glVertex2f(x3, y3);
-
-        cur_x += char_w;
+        cur_x += char_advance;
     }
     glEnd();
 
@@ -1047,10 +1187,10 @@ void FontRenderer::RenderText(
     BakedGlyphFont* font = nullptr;
     {
         std::lock_guard<std::mutex> lock(font_mutex_);
-        font = GetOrLoadFontLocked(font_to_use);
+        font = GetOrLoadFontLocked(font_to_use, cmd.bold, cmd.italic);
     }
-    const float total_w =
-        MeasureText(cmd.text, font_to_use, cmd.font_size_px);
+    const float total_w = MeasureText(
+        cmd.text, font_to_use, cmd.font_size_px, cmd.bold, cmd.italic);
 
     float x = cmd.pixel_rect[0];
     if (cmd.alignment == "center") {
@@ -1078,7 +1218,7 @@ void FontRenderer::RenderText(
             DrawStringQuadsFallback(
                 cmd.text, x + dx_offset, y + dy_offset, cmd.font_size_px,
                 color, cmd.tilt_deg, cmd.container_rect, rapid_fire,
-                current_time_ms);
+                current_time_ms, cmd.bold, cmd.italic);
         }
     };
 

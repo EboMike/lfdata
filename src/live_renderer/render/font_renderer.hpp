@@ -50,6 +50,8 @@ struct BakedGlyphFont {
     std::unordered_map<uint32_t, stbtt_bakedchar> glyphs;
     std::vector<uint8_t> rgba_pixels;
     bool is_valid = false;
+    bool synthetic_bold = false;
+    bool synthetic_italic = false;
 };
 
 /**
@@ -83,9 +85,14 @@ class FontRenderer {
      * @brief Resolves a font face name or path to a filesystem path.
      *
      * @param font_name Font face name (e.g. "Arial") or filename.
+     * @param bold True to resolve a bold variant.
+     * @param italic True to resolve an italic variant.
      * @return Valid filesystem path if found, or empty string.
      */
-    static std::string ResolveFontPath(const std::string& font_name);
+    static std::string ResolveFontPath(
+        const std::string& font_name,
+        bool bold = false,
+        bool italic = false);
 
     /**
      * @brief Measures the pixel width of a rendered text string.
@@ -93,12 +100,16 @@ class FontRenderer {
      * @param text Text string to measure.
      * @param font_name Font face name or filename.
      * @param font_size_px Desired font height in pixels.
+     * @param bold True to measure using bold style.
+     * @param italic True to measure using italic style.
      * @return Measured pixel width.
      */
     static float MeasureText(
         const std::string& text,
         const std::string& font_name,
-        float font_size_px);
+        float font_size_px,
+        bool bold = false,
+        bool italic = false);
 
     /**
      * @brief Instance wrapper measuring pixel width of rendered text.
@@ -106,12 +117,16 @@ class FontRenderer {
      * @param text Text string to measure.
      * @param font_name Font face name or filename.
      * @param font_size_px Desired font height in pixels.
+     * @param bold True to measure using bold style.
+     * @param italic True to measure using italic style.
      * @return Measured pixel width.
      */
     float MeasureTextWidth(
         const std::string& text,
         const std::string& font_name,
-        float font_size_px);
+        float font_size_px,
+        bool bold = false,
+        bool italic = false);
 
     /**
      * @brief Renders a text command onto the active OpenGL context.
@@ -171,7 +186,10 @@ class FontRenderer {
         float radius_px);
 
  private:
-    static BakedGlyphFont* GetOrLoadFontLocked(const std::string& font_name);
+    static BakedGlyphFont* GetOrLoadFontLocked(
+        const std::string& font_name,
+        bool bold = false,
+        bool italic = false);
     static const stbtt_bakedchar* GetOrRasterizeGlyphLocked(
         BakedGlyphFont& font,
         uint32_t codepoint);
@@ -201,7 +219,9 @@ class FontRenderer {
         const std::array<float, 4>& container_rect =
             {0.0f, 0.0f, 0.0f, 0.0f},
         bool rapid_fire_effect = false,
-        int64_t current_time_ms = 0);
+        int64_t current_time_ms = 0,
+        bool bold = false,
+        bool italic = false);
 
     static std::string default_font_;
     static std::unordered_map<std::string, BakedGlyphFont> font_cache_;

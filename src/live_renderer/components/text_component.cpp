@@ -17,6 +17,158 @@ void ReplaceAll(std::string& str, const std::string& from, const std::string& to
     }
 }
 
+std::vector<std::vector<TextRun>> SplitRunsByNewline(
+    const std::vector<TextRun>& runs) {
+    std::vector<std::vector<TextRun>> lines(1);
+    for (const auto& run : runs) {
+        if (run.is_image) {
+            lines.back().push_back(run);
+            continue;
+        }
+        size_t pos = 0;
+        while (pos <= run.text.size()) {
+            size_t nl = run.text.find('\n', pos);
+            std::string_view part = (nl == std::string::npos)
+                ? std::string_view(run.text).substr(pos)
+                : std::string_view(run.text).substr(pos, nl - pos);
+            if (!part.empty()) {
+                TextRun line_run;
+                line_run.text = std::string(part);
+                line_run.hex_color = run.hex_color;
+                line_run.bold = run.bold;
+                line_run.italic = run.italic;
+                lines.back().push_back(std::move(line_run));
+            }
+            if (nl == std::string::npos) break;
+            lines.emplace_back();
+            pos = nl + 1;
+        }
+    }
+    return lines;
+}
+
+void EmitLineCommands(
+    const ElementConfig& element,
+    const std::vector<TextRun>& runs,
+    const std::array<float, 4>& pixel_rect,
+    bool rapid_fire,
+    float font_size_px,
+    RenderBatch& batch,
+    float tilt_deg,
+    const std::array<float, 4>& container_rect,
+    bool clip_to_container) {
+    if (runs.empty()) return;
+
+    // Fast-path: single plain text run
+    if (runs.size() == 1 && !runs[0].is_image) {
+        RenderCommand cmd;
+        cmd.type = RenderCommand::Type::Text;
+        cmd.pixel_rect = pixel_rect;
+        cmd.text = runs[0].text;
+        cmd.font = element.font;
+        cmd.hex_color = runs[0].hex_color;
+        cmd.font_size_px = font_size_px;
+        cmd.alignment = element.alignment.empty() ? "left" : element.alignment;
+        cmd.vertical_alignment = element.vertical_alignment.empty()
+            ? "middle"
+            : element.vertical_alignment;
+        cmd.black_outline = true;
+        cmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
+        cmd.outline_size_px = element.text_border_size.value_or(-1.0f);
+        cmd.rapid_fire_effect = rapid_fire;
+        cmd.bold = runs[0].bold;
+        cmd.italic = runs[0].italic;
+        cmd.opacity = element.opacity;
+        cmd.tilt_deg = tilt_deg;
+        cmd.container_rect = container_rect;
+        cmd.clip_to_container = clip_to_container;
+        batch.commands.push_back(cmd);
+        return;
+    }
+
+    // Multi-run layout with inline images, colors, or bold/italic styles
+    std::vector<float> run_widths;
+    run_widths.reserve(runs.size());
+    float total_width = 0.0f;
+
+    for (const auto& run : runs) {
+        float w = 0.0f;
+        if (run.is_image) {
+            w = font_size_px;
+        } else {
+            w = FontRenderer::MeasureText(
+                run.text, element.font, font_size_px, run.bold, run.italic);
+        }
+        run_widths.push_back(w);
+        total_width += w;
+    }
+
+    float cur_x = pixel_rect[0];
+    const std::string align =
+        element.alignment.empty() ? "left" : element.alignment;
+    const std::string v_align =
+        element.vertical_alignment.empty() ? "middle" : element.vertical_alignment;
+    if (align == "center") {
+        cur_x += std::max(0.0f, (pixel_rect[2] - total_width) * 0.5f);
+    } else if (align == "right") {
+        cur_x += std::max(0.0f, pixel_rect[2] - total_width);
+    }
+
+    float img_y = pixel_rect[1];
+    if (v_align == "bottom") {
+        img_y += std::max(0.0f, pixel_rect[3] - font_size_px);
+    } else if (v_align != "top") {
+        img_y += std::max(0.0f, (pixel_rect[3] - font_size_px) * 0.5f);
+    }
+
+    for (size_t i = 0; i < runs.size(); ++i) {
+        const auto& run = runs[i];
+        const float rw = run_widths[i];
+
+        if (run.is_image) {
+            RenderCommand icmd;
+            icmd.type = RenderCommand::Type::TexturedQuad;
+            icmd.pixel_rect = {
+                cur_x,
+                img_y,
+                font_size_px,
+                font_size_px
+            };
+            icmd.texture_asset = run.image_asset;
+            icmd.opacity = element.opacity;
+            icmd.aliasing = element.aliasing.empty()
+                ? "trilinear" : element.aliasing;
+            icmd.tilt_deg = tilt_deg;
+            icmd.container_rect = container_rect;
+            icmd.clip_to_container = clip_to_container;
+            batch.commands.push_back(icmd);
+        } else if (!run.text.empty()) {
+            RenderCommand tcmd;
+            tcmd.type = RenderCommand::Type::Text;
+            tcmd.pixel_rect = {cur_x, pixel_rect[1], rw, pixel_rect[3]};
+            tcmd.text = run.text;
+            tcmd.font = element.font;
+            tcmd.hex_color = run.hex_color;
+            tcmd.font_size_px = font_size_px;
+            tcmd.alignment = "left";
+            tcmd.vertical_alignment = v_align;
+            tcmd.black_outline = true;
+            tcmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
+            tcmd.outline_size_px = element.text_border_size.value_or(-1.0f);
+            tcmd.rapid_fire_effect = rapid_fire;
+            tcmd.bold = run.bold;
+            tcmd.italic = run.italic;
+            tcmd.opacity = element.opacity;
+            tcmd.tilt_deg = tilt_deg;
+            tcmd.container_rect = container_rect;
+            tcmd.clip_to_container = clip_to_container;
+            batch.commands.push_back(tcmd);
+        }
+
+        cur_x += rw;
+    }
+}
+
 }  // namespace
 
 std::string TextComponent::ResolvePlayerText(
@@ -187,54 +339,6 @@ void TextComponent::GenerateCommands(
         effective_text = normalized_storage;
     }
 
-    if (effective_text.find('\n') != std::string_view::npos) {
-        const float line_h = font_size_px;
-        const float scaled_spacing =
-            RichTextLayout::ComputePixelVerticalSpacing(
-                element.vertical_spacing, window_height);
-        const float step_y = line_h + scaled_spacing;
-        const size_t num_lines =
-            static_cast<size_t>(
-                std::count(effective_text.begin(), effective_text.end(), '\n')) +
-            1;
-        const float total_h =
-            (static_cast<float>(num_lines) * line_h) +
-            (static_cast<float>(num_lines > 0 ? num_lines - 1 : 0) *
-             scaled_spacing);
-        float block_start_y = pixel_rect[1];
-        if (element.vertical_alignment == "bottom") {
-            block_start_y += std::max(0.0f, pixel_rect[3] - total_h);
-        } else if (element.vertical_alignment != "top") {
-            block_start_y += std::max(0.0f, (pixel_rect[3] - total_h) * 0.5f);
-        }
-
-        size_t start = 0;
-        size_t line_idx = 0;
-        while (start <= effective_text.size()) {
-            size_t end = effective_text.find('\n', start);
-            std::string_view line = (end == std::string_view::npos)
-                ? effective_text.substr(start)
-                : effective_text.substr(start, end - start);
-
-            std::array<float, 4> line_rect{
-                pixel_rect[0],
-                block_start_y + (static_cast<float>(line_idx) * step_y),
-                pixel_rect[2],
-                line_h
-            };
-
-            GenerateCommands(
-                element, line, line_rect, base_color, rapid_fire,
-                window_height, batch, tilt_deg, container_rect,
-                clip_to_container);
-
-            if (end == std::string_view::npos) break;
-            start = end + 1;
-            line_idx++;
-        }
-        return;
-    }
-
     std::string color;
     if (!element.color.empty() && element.color != "#ffffff") {
         color = element.color;
@@ -244,111 +348,44 @@ void TextComponent::GenerateCommands(
         color = "#ffffff";
     }
 
-    const auto runs = RichTextLayout::ParseMarkup(raw_text, color);
+    const auto runs = RichTextLayout::ParseMarkup(effective_text, color);
     if (runs.empty()) return;
 
-    // Fast-path: single plain text run
-    if (runs.size() == 1 && !runs[0].is_image) {
-        RenderCommand cmd;
-        cmd.type = RenderCommand::Type::Text;
-        cmd.pixel_rect = pixel_rect;
-        cmd.text = runs[0].text;
-        cmd.font = element.font;
-        cmd.hex_color = runs[0].hex_color;
-        cmd.font_size_px = font_size_px;
-        cmd.alignment = element.alignment.empty() ? "left" : element.alignment;
-        cmd.vertical_alignment = element.vertical_alignment.empty()
-            ? "middle"
-            : element.vertical_alignment;
-        cmd.black_outline = true;
-        cmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
-        cmd.outline_size_px = element.text_border_size.value_or(-1.0f);
-        cmd.rapid_fire_effect = rapid_fire;
-        cmd.opacity = element.opacity;
-        cmd.tilt_deg = tilt_deg;
-        cmd.container_rect = container_rect;
-        cmd.clip_to_container = clip_to_container;
-        batch.commands.push_back(cmd);
+    const auto lines = SplitRunsByNewline(runs);
+    if (lines.size() == 1) {
+        EmitLineCommands(
+            element, lines[0], pixel_rect, rapid_fire, font_size_px, batch,
+            tilt_deg, container_rect, clip_to_container);
         return;
     }
 
-    // Multi-run layout with inline images or multiple colors
-    std::vector<float> run_widths;
-    float total_width = 0.0f;
-
-    for (const auto& run : runs) {
-        float w = 0.0f;
-        if (run.is_image) {
-            w = font_size_px;
-        } else {
-            w = FontRenderer::MeasureText(
-                run.text, element.font, font_size_px);
-        }
-        run_widths.push_back(w);
-        total_width += w;
+    const float line_h = font_size_px;
+    const float scaled_spacing =
+        RichTextLayout::ComputePixelVerticalSpacing(
+            element.vertical_spacing, window_height);
+    const float step_y = line_h + scaled_spacing;
+    const size_t num_lines = lines.size();
+    const float total_h =
+        (static_cast<float>(num_lines) * line_h) +
+        (static_cast<float>(num_lines - 1) * scaled_spacing);
+    float block_start_y = pixel_rect[1];
+    if (element.vertical_alignment == "bottom") {
+        block_start_y += std::max(0.0f, pixel_rect[3] - total_h);
+    } else if (element.vertical_alignment != "top") {
+        block_start_y += std::max(0.0f, (pixel_rect[3] - total_h) * 0.5f);
     }
 
-    float cur_x = pixel_rect[0];
-    const std::string align =
-        element.alignment.empty() ? "left" : element.alignment;
-    const std::string v_align =
-        element.vertical_alignment.empty() ? "middle" : element.vertical_alignment;
-    if (align == "center") {
-        cur_x += std::max(0.0f, (pixel_rect[2] - total_width) * 0.5f);
-    } else if (align == "right") {
-        cur_x += std::max(0.0f, pixel_rect[2] - total_width);
-    }
-
-    float img_y = pixel_rect[1];
-    if (v_align == "bottom") {
-        img_y += std::max(0.0f, pixel_rect[3] - font_size_px);
-    } else if (v_align != "top") {
-        img_y += std::max(0.0f, (pixel_rect[3] - font_size_px) * 0.5f);
-    }
-
-    for (size_t i = 0; i < runs.size(); ++i) {
-        const auto& run = runs[i];
-        const float rw = run_widths[i];
-
-        if (run.is_image) {
-            RenderCommand icmd;
-            icmd.type = RenderCommand::Type::TexturedQuad;
-            icmd.pixel_rect = {
-                cur_x,
-                img_y,
-                font_size_px,
-                font_size_px
-            };
-            icmd.texture_asset = run.image_asset;
-            icmd.opacity = element.opacity;
-            icmd.aliasing = element.aliasing.empty()
-                ? "trilinear" : element.aliasing;
-            icmd.tilt_deg = tilt_deg;
-            icmd.container_rect = container_rect;
-            icmd.clip_to_container = clip_to_container;
-            batch.commands.push_back(icmd);
-        } else if (!run.text.empty()) {
-            RenderCommand tcmd;
-            tcmd.type = RenderCommand::Type::Text;
-            tcmd.pixel_rect = {cur_x, pixel_rect[1], rw, pixel_rect[3]};
-            tcmd.text = run.text;
-            tcmd.font = element.font;
-            tcmd.hex_color = run.hex_color;
-            tcmd.font_size_px = font_size_px;
-            tcmd.alignment = "left";
-            tcmd.vertical_alignment = v_align;
-            tcmd.black_outline = true;
-            tcmd.outline_alpha = element.text_border_alpha.value_or(1.0f);
-            tcmd.outline_size_px = element.text_border_size.value_or(-1.0f);
-            tcmd.rapid_fire_effect = rapid_fire;
-            tcmd.opacity = element.opacity;
-            tcmd.tilt_deg = tilt_deg;
-            tcmd.container_rect = container_rect;
-            tcmd.clip_to_container = clip_to_container;
-            batch.commands.push_back(tcmd);
-        }
-
-        cur_x += rw;
+    for (size_t line_idx = 0; line_idx < num_lines; ++line_idx) {
+        if (lines[line_idx].empty()) continue;
+        std::array<float, 4> line_rect{
+            pixel_rect[0],
+            block_start_y + (static_cast<float>(line_idx) * step_y),
+            pixel_rect[2],
+            line_h
+        };
+        EmitLineCommands(
+            element, lines[line_idx], line_rect, rapid_fire, font_size_px,
+            batch, tilt_deg, container_rect, clip_to_container);
     }
 }
 

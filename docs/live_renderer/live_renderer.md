@@ -127,7 +127,8 @@ the window.
   Border Size**, and an information icon button next to
   **Text Content / Pattern** that opens a **Template Arguments** reference
   window listing all supported placeholders, which can be clicked to insert
-  directly into the text field; use `\n` in text strings to force a new line),
+  directly into the text field; use `\n` in text strings to force a new line,
+  and `<b>...</b>` or `<i>...</i>` for bold or italic text),
   image/movie assets (`Fit`, `Aliasing` [`Trilinear (High Quality)` by default,
   `Bilinear`, or `Nearest (Pixelated)` for image assets and backgrounds],
   `Opacity`, `Playback Speed`, `Tint Team Color`), feed settings (`Feed`

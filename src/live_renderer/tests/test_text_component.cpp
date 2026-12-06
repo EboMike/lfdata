@@ -770,4 +770,61 @@ TEST(TextComponentTest, PlayerTextTintTeamColorDefaultAndOverrides) {
     EXPECT_EQ(b_half.commands[0].hex_color, "#ff8080");
 }
 
+TEST(TextComponentTest, BoldAndItalicMarkupInUserTextAndMultiline) {
+    GameStateSnapshot state;
+    ElementConfig el;
+    el.type = "user_text";
+    el.font_size = 20.0f;
+    el.text = "A <b>B</b> <i>C</i>";
+    RenderBatch batch;
+    TextComponent::GenerateUserTextCommands(
+        el, state, {0.0f, 0.0f, 400.0f, 40.0f}, 800.0f, batch);
+
+    ASSERT_EQ(batch.commands.size(), 4u);
+    EXPECT_EQ(batch.commands[0].text, "A ");
+    EXPECT_FALSE(batch.commands[0].bold);
+    EXPECT_FALSE(batch.commands[0].italic);
+
+    EXPECT_EQ(batch.commands[1].text, "B");
+    EXPECT_TRUE(batch.commands[1].bold);
+    EXPECT_FALSE(batch.commands[1].italic);
+
+    EXPECT_EQ(batch.commands[2].text, " ");
+    EXPECT_FALSE(batch.commands[2].bold);
+    EXPECT_FALSE(batch.commands[2].italic);
+
+    EXPECT_EQ(batch.commands[3].text, "C");
+    EXPECT_FALSE(batch.commands[3].bold);
+    EXPECT_TRUE(batch.commands[3].italic);
+
+    // Tag spanning across newline preserves bold on both lines
+    el.text = "<b>Line1\nLine2</b>";
+    RenderBatch ml_batch;
+    TextComponent::GenerateUserTextCommands(
+        el, state, {0.0f, 0.0f, 400.0f, 80.0f}, 800.0f, ml_batch);
+    ASSERT_EQ(ml_batch.commands.size(), 2u);
+    EXPECT_EQ(ml_batch.commands[0].text, "Line1");
+    EXPECT_TRUE(ml_batch.commands[0].bold);
+    EXPECT_EQ(ml_batch.commands[1].text, "Line2");
+    EXPECT_TRUE(ml_batch.commands[1].bold);
+
+    // Player custom text with bold & italic
+    PlayerSnapshot p;
+    p.name = "Nova";
+    p.score = 1200;
+    ElementConfig pel;
+    pel.type = "custom";
+    pel.text = "<b>{name}</b> <i>{score}</i>";
+    RenderBatch p_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        pel, p, "#00ff00", {0.0f, 0.0f, 300.0f, 30.0f}, 800.0f, p_batch);
+    ASSERT_EQ(p_batch.commands.size(), 3u);
+    EXPECT_EQ(p_batch.commands[0].text, "Nova");
+    EXPECT_TRUE(p_batch.commands[0].bold);
+    EXPECT_FALSE(p_batch.commands[0].italic);
+    EXPECT_EQ(p_batch.commands[2].text, "1200");
+    EXPECT_FALSE(p_batch.commands[2].bold);
+    EXPECT_TRUE(p_batch.commands[2].italic);
+}
+
 

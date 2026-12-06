@@ -48,8 +48,8 @@ public:
     /**
      * @brief Generates render commands for a text string within target pixel coordinates.
      *
-     * Handles rich text markup (<font color="...">, [img:...]), multi-run alignment,
-     * default black outline, and rapid-fire visual effects.
+     * Handles rich text markup (<font color="...">, <b>, <i>, [img:...]),
+     * multi-run alignment, default black outline, and rapid-fire visual effects.
      *
      * @param element ElementConfig containing typography, alignment, and styling.
      * @param raw_text Pre-substituted string or markup text.

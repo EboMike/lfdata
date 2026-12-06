@@ -150,3 +150,62 @@ TEST(RichTextLayoutTest, TeamPointDiffPlaceholderAndLeadingColor) {
     EXPECT_EQ(leading_rgb, "#ff0000");
 }
 
+TEST(RichTextLayoutTest, ParseMarkupBoldAndItalic) {
+    const std::string raw =
+        "Plain <b>Bold</b> <i>Italic</i> <b><i>BoldItalic</i></b> "
+        "<font color=\"#00ff00\"><b>GreenBold</b></font> "
+        "<B>Upper</B> <i>Unclosed";
+    const auto runs = RichTextLayout::ParseMarkup(raw, "#ffffff");
+
+    ASSERT_EQ(runs.size(), 12u);
+
+    EXPECT_EQ(runs[0].text, "Plain ");
+    EXPECT_FALSE(runs[0].bold);
+    EXPECT_FALSE(runs[0].italic);
+    EXPECT_EQ(runs[0].hex_color, "#ffffff");
+
+    EXPECT_EQ(runs[1].text, "Bold");
+    EXPECT_TRUE(runs[1].bold);
+    EXPECT_FALSE(runs[1].italic);
+
+    EXPECT_EQ(runs[2].text, " ");
+    EXPECT_FALSE(runs[2].bold);
+    EXPECT_FALSE(runs[2].italic);
+
+    EXPECT_EQ(runs[3].text, "Italic");
+    EXPECT_FALSE(runs[3].bold);
+    EXPECT_TRUE(runs[3].italic);
+
+    EXPECT_EQ(runs[4].text, " ");
+    EXPECT_FALSE(runs[4].bold);
+    EXPECT_FALSE(runs[4].italic);
+
+    EXPECT_EQ(runs[5].text, "BoldItalic");
+    EXPECT_TRUE(runs[5].bold);
+    EXPECT_TRUE(runs[5].italic);
+
+    EXPECT_EQ(runs[6].text, " ");
+    EXPECT_FALSE(runs[6].bold);
+    EXPECT_FALSE(runs[6].italic);
+
+    EXPECT_EQ(runs[7].text, "GreenBold");
+    EXPECT_TRUE(runs[7].bold);
+    EXPECT_FALSE(runs[7].italic);
+    EXPECT_EQ(runs[7].hex_color, "#00ff00");
+
+    EXPECT_EQ(runs[8].text, " ");
+    EXPECT_EQ(runs[8].hex_color, "#ffffff");
+
+    EXPECT_EQ(runs[9].text, "Upper");
+    EXPECT_TRUE(runs[9].bold);
+    EXPECT_FALSE(runs[9].italic);
+
+    EXPECT_EQ(runs[10].text, " ");
+    EXPECT_FALSE(runs[10].bold);
+    EXPECT_FALSE(runs[10].italic);
+
+    EXPECT_EQ(runs[11].text, "Unclosed");
+    EXPECT_FALSE(runs[11].bold);
+    EXPECT_TRUE(runs[11].italic);
+}
+

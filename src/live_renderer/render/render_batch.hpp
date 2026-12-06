@@ -35,6 +35,8 @@ struct RenderCommand {
     float outline_alpha = 1.0f;
     float outline_size_px = -1.0f;  // < 0.0f = auto (scaled by font_size_px), 0.0f = none
     bool rapid_fire_effect = false;
+    bool bold = false;
+    bool italic = false;
 
     // Perspective tilt / container clipping
     float tilt_deg = 0.0f;

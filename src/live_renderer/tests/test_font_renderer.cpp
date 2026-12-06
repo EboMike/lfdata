@@ -221,5 +221,48 @@ TEST(FontRendererTest, ExplicitOutlineRadiusOffsetsAndRenderWithAlphaAndSize) {
     EXPECT_NO_THROW(renderer.RenderText(cmd));
 }
 
+TEST(FontRendererTest, MeasureTextAndRenderBoldAndItalic) {
+    FontRenderer renderer;
+    const std::string prev_default = renderer.GetDefaultFont();
+    renderer.SetDefaultFont("default");
+
+    const float reg_fb = renderer.MeasureTextWidth("Hello", "default", 20.0f);
+    const float bold_fb = renderer.MeasureTextWidth(
+        "Hello", "default", 20.0f, true, false);
+    const float italic_fb = renderer.MeasureTextWidth(
+        "Hello", "default", 20.0f, false, true);
+    EXPECT_GT(bold_fb, reg_fb);
+    EXPECT_FLOAT_EQ(italic_fb, reg_fb);
+
+    // Synthetic bold on project font without separate bold file
+    const float reg_anton = renderer.MeasureTextWidth(
+        "Hello", "Anton-Regular", 20.0f, false, false);
+    const float bold_anton = renderer.MeasureTextWidth(
+        "Hello", "Anton-Regular", 20.0f, true, false);
+    EXPECT_GE(bold_anton, reg_anton);
+
+#if defined(_WIN32)
+    std::string arial_bold = FontRenderer::ResolveFontPath("Arial", true, false);
+    if (!arial_bold.empty()) {
+        EXPECT_TRUE(std::filesystem::exists(arial_bold));
+    }
+#endif
+
+    RenderCommand cmd;
+    cmd.type = RenderCommand::Type::Text;
+    cmd.text = "Styled";
+    cmd.font = "default";
+    cmd.pixel_rect = {10.0f, 10.0f, 200.0f, 40.0f};
+    cmd.font_size_px = 24.0f;
+    cmd.bold = true;
+    cmd.italic = true;
+    EXPECT_NO_THROW(renderer.RenderText(cmd));
+
+    cmd.font = "Arial";
+    EXPECT_NO_THROW(renderer.RenderText(cmd));
+
+    renderer.SetDefaultFont(prev_default);
+}
+
 }  // namespace live_renderer
 

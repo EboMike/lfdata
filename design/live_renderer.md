@@ -48,7 +48,8 @@ used for.
 ### Text
 
 A text element, which might be formatted using the formatting elements described
-in the parser definition (for example `<font color="#00ff00">`). It could also
+in the parser definition (for example `<font color="#00ff00">`), as well as
+HTML-style `<b>...</b>` (bold) and `<i>...</i>` (italic) tags. It could also
 contain image assets. Literal newline characters and `\n` sequences in text
 strings force a new line.
 
