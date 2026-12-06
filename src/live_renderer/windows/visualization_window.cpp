@@ -11,6 +11,14 @@ namespace live_renderer {
 
 namespace {
 
+template <typename FitConfig>
+void ApplyFitSettings(RenderCommand& cmd, const FitConfig& cfg) {
+    cmd.fit = cfg.fit.empty() ? "stretch" : cfg.fit;
+    cmd.zoom = cfg.zoom;
+    cmd.zoom_anchor_x = cfg.zoom_anchor_x;
+    cmd.zoom_anchor_y = cfg.zoom_anchor_y;
+}
+
 std::string DimHex(const std::string& hex, float dim_factor) {
     if (hex.size() < 7 || hex[0] != '#') return hex;
     int r = 255, g = 255, b = 255;
@@ -523,7 +531,7 @@ void VisualizationWindow::GenerateElementCommands(
             cmd.pixel_rect = content_px_rect;
             cmd.texture_asset = resolved_el.image_file;
             cmd.opacity = resolved_el.opacity;
-            cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+            ApplyFitSettings(cmd, resolved_el);
             cmd.aliasing = resolved_el.aliasing.empty()
                 ? "trilinear" : resolved_el.aliasing;
             if (resolved_el.tint_team_color > 0.0f &&
@@ -544,7 +552,7 @@ void VisualizationWindow::GenerateElementCommands(
             cmd.pixel_rect = content_px_rect;
             cmd.texture_asset = resolved_el.movie_file;
             cmd.opacity = resolved_el.opacity;
-            cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+            ApplyFitSettings(cmd, resolved_el);
             cmd.is_movie = true;
             cmd.playback_speed = resolved_el.playback_speed;
             if (resolved_el.tint_team_color > 0.0f &&
@@ -563,7 +571,7 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.pixel_rect = content_px_rect;
         cmd.texture_asset = resolved_el.feed_name;
         cmd.opacity = resolved_el.opacity;
-        cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+        ApplyFitSettings(cmd, resolved_el);
         cmd.is_feed = true;
         batch.commands.push_back(cmd);
     } else if (resolved_el.type == "team_scorecard") {
@@ -623,7 +631,7 @@ void VisualizationWindow::GenerateElementCommands(
         }
         cmd.texture_asset = pic;
         cmd.opacity = resolved_el.opacity;
-        cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+        ApplyFitSettings(cmd, resolved_el);
         cmd.aliasing = resolved_el.aliasing.empty()
             ? "trilinear" : resolved_el.aliasing;
         if (resolved_el.tint_team_color > 0.0f &&
@@ -677,7 +685,7 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.pixel_rect = content_px_rect;
         cmd.texture_asset = logo;
         cmd.opacity = resolved_el.opacity;
-        cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+        ApplyFitSettings(cmd, resolved_el);
         cmd.aliasing = resolved_el.aliasing.empty()
             ? "trilinear" : resolved_el.aliasing;
         if (resolved_el.tint_team_color > 0.0f && team_id > 0) {
@@ -709,7 +717,7 @@ void VisualizationWindow::GenerateElementCommands(
                 ? resolved_el.image_file
                 : kDefaultEliminationImageAsset;
             cmd.opacity = resolved_el.opacity;
-            cmd.fit = resolved_el.fit.empty() ? "stretch" : resolved_el.fit;
+            ApplyFitSettings(cmd, resolved_el);
             cmd.aliasing = resolved_el.aliasing.empty()
                 ? "trilinear" : resolved_el.aliasing;
             if (resolved_el.tint_team_color > 0.0f &&
@@ -890,7 +898,7 @@ void VisualizationWindow::GenerateBackgroundCommands(
         cmd.pixel_rect = pixel_rect;
         cmd.texture_asset = bg.movie_file;
         cmd.opacity = alpha;
-        cmd.fit = bg.fit.empty() ? "stretch" : bg.fit;
+        ApplyFitSettings(cmd, bg);
         cmd.is_movie = true;
         cmd.playback_speed = bg.playback_speed;
         cmd.corner_radius = scaled_radius;
@@ -908,7 +916,7 @@ void VisualizationWindow::GenerateBackgroundCommands(
         cmd.pixel_rect = pixel_rect;
         cmd.texture_asset = bg.image_file;
         cmd.opacity = alpha;
-        cmd.fit = bg.fit.empty() ? "stretch" : bg.fit;
+        ApplyFitSettings(cmd, bg);
         cmd.aliasing = bg.aliasing.empty() ? "trilinear" : bg.aliasing;
         cmd.corner_radius = scaled_radius;
         if (bg.tint_team_color > 0.0f && !team_rgb.empty()) {
@@ -1091,7 +1099,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     cmd.pixel_rect = hp_rect;
                     cmd.texture_asset = hel.image_file;
                     cmd.opacity = hel.opacity;
-                    cmd.fit = hel.fit.empty() ? "stretch" : hel.fit;
+                    ApplyFitSettings(cmd, hel);
                     cmd.aliasing = hel.aliasing.empty()
                         ? "trilinear" : hel.aliasing;
                     if (hel.tint_team_color > 0.0f) {
@@ -1107,7 +1115,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     cmd.pixel_rect = hp_rect;
                     cmd.texture_asset = hel.movie_file;
                     cmd.opacity = hel.opacity;
-                    cmd.fit = hel.fit.empty() ? "stretch" : hel.fit;
+                    ApplyFitSettings(cmd, hel);
                     cmd.is_movie = true;
                     cmd.playback_speed = hel.playback_speed;
                     if (hel.tint_team_color > 0.0f) {
@@ -1265,7 +1273,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         cmd.pixel_rect = rpx_rect;
                         cmd.texture_asset = rel.image_file;
                         cmd.opacity = rel.opacity;
-                        cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        ApplyFitSettings(cmd, rel);
                         cmd.aliasing = rel.aliasing.empty()
                             ? "trilinear" : rel.aliasing;
                         if (rel.tint_team_color > 0.0f) {
@@ -1281,7 +1289,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         cmd.pixel_rect = rpx_rect;
                         cmd.texture_asset = rel.movie_file;
                         cmd.opacity = rel.opacity;
-                        cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        ApplyFitSettings(cmd, rel);
                         cmd.is_movie = true;
                         cmd.playback_speed = rel.playback_speed;
                         if (rel.tint_team_color > 0.0f) {
@@ -1302,7 +1310,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                                    : kDefaultProfilePictureAsset);
                         cmd.texture_asset = pic;
                         cmd.opacity = rel.opacity;
-                        cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        ApplyFitSettings(cmd, rel);
                         cmd.aliasing = rel.aliasing.empty()
                             ? "trilinear" : rel.aliasing;
                         if (rel.tint_team_color > 0.0f) {
@@ -1323,7 +1331,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                                    : "assets/ball.png");
                         cmd.texture_asset = logo;
                         cmd.opacity = rel.opacity;
-                        cmd.fit = rel.fit.empty() ? "stretch" : rel.fit;
+                        ApplyFitSettings(cmd, rel);
                         cmd.aliasing = rel.aliasing.empty()
                             ? "trilinear" : rel.aliasing;
                         if (rel.tint_team_color > 0.0f) {
@@ -1654,7 +1662,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 cmd.pixel_rect = pel_rect;
                 cmd.texture_asset = pel.image_file;
                 cmd.opacity = pel.opacity;
-                cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+                ApplyFitSettings(cmd, pel);
                 cmd.aliasing = pel.aliasing.empty()
                     ? "trilinear" : pel.aliasing;
                 if (pel.tint_team_color > 0.0f) {
@@ -1670,7 +1678,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 cmd.pixel_rect = pel_rect;
                 cmd.texture_asset = pel.movie_file;
                 cmd.opacity = pel.opacity;
-                cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+                ApplyFitSettings(cmd, pel);
                 cmd.is_movie = true;
                 cmd.playback_speed = pel.playback_speed;
                 if (pel.tint_team_color > 0.0f) {
@@ -1690,7 +1698,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                        : kDefaultProfilePictureAsset);
             cmd.texture_asset = pic;
             cmd.opacity = pel.opacity;
-            cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+            ApplyFitSettings(cmd, pel);
             cmd.aliasing = pel.aliasing.empty()
                 ? "trilinear" : pel.aliasing;
             if (pel.tint_team_color > 0.0f) {
@@ -1709,7 +1717,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                     ? pel.image_file
                     : kDefaultEliminationImageAsset;
                 cmd.opacity = pel.opacity;
-                cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+                ApplyFitSettings(cmd, pel);
                 cmd.aliasing = pel.aliasing.empty()
                     ? "trilinear" : pel.aliasing;
                 if (pel.tint_team_color > 0.0f) {
@@ -1729,7 +1737,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                        : "assets/ball.png");
             cmd.texture_asset = logo;
             cmd.opacity = pel.opacity;
-            cmd.fit = pel.fit.empty() ? "stretch" : pel.fit;
+            ApplyFitSettings(cmd, pel);
             cmd.aliasing = pel.aliasing.empty()
                 ? "trilinear" : pel.aliasing;
             if (pel.tint_team_color > 0.0f) {

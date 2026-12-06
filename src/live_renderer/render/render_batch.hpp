@@ -48,6 +48,9 @@ struct RenderCommand {
     float opacity = 1.0f;
     std::array<float, 4> color_rgba{1.0f, 1.0f, 1.0f, 1.0f};
     std::string fit = "stretch"; // "stretch", "scale", "crop"
+    float zoom = 1.0f;
+    float zoom_anchor_x = 0.5f;
+    float zoom_anchor_y = 0.5f;
     std::string aliasing = "trilinear"; // "trilinear", "bilinear", "nearest"
     std::array<float, 4> uv_rect{0.0f, 0.0f, 1.0f, 1.0f};
     bool is_movie = false;

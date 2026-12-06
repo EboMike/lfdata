@@ -104,5 +104,61 @@ TEST(TextureFitTest, CropModeCropsLeftAndRightInTallContainer) {
     EXPECT_FLOAT_EQ(res.uv_rect[3], 1.0f);
 }
 
+TEST(TextureFitTest, CropModeZoomCentered) {
+    // Container 100x100 (aspect 1.0), Texture 100x100 (aspect 1.0), zoom 2.0
+    std::array<float, 4> rect{0.0f, 0.0f, 100.0f, 100.0f};
+    auto res = TextureFit::Compute(rect, 100, 100, "crop", 2.0f, 0.5f, 0.5f);
+
+    EXPECT_EQ(res.pixel_rect, rect);
+    EXPECT_FLOAT_EQ(res.uv_rect[0], 0.25f);
+    EXPECT_FLOAT_EQ(res.uv_rect[1], 0.25f);
+    EXPECT_FLOAT_EQ(res.uv_rect[2], 0.75f);
+    EXPECT_FLOAT_EQ(res.uv_rect[3], 0.75f);
+}
+
+TEST(TextureFitTest, CropModeZoomWithCustomAnchorAndEdgeClamping) {
+    // Container 200x100 (aspect 2.0), Texture 100x100 (aspect 1.0), zoom 2.0
+    // Base v_fraction = 0.5, zoomed u_span = 0.5, v_span = 0.25
+    std::array<float, 4> rect{0.0f, 0.0f, 200.0f, 100.0f};
+
+    // Anchor at (0.3, 0.4): u=[0.05, 0.55], v=[0.275, 0.525]
+    auto res1 = TextureFit::Compute(rect, 100, 100, "crop", 2.0f, 0.3f, 0.4f);
+    EXPECT_FLOAT_EQ(res1.uv_rect[0], 0.05f);
+    EXPECT_FLOAT_EQ(res1.uv_rect[1], 0.275f);
+    EXPECT_FLOAT_EQ(res1.uv_rect[2], 0.55f);
+    EXPECT_FLOAT_EQ(res1.uv_rect[3], 0.525f);
+
+    // Anchor at top-left corner (0.0, 0.0): clamped to [0, u_span], [0, v_span]
+    auto res2 = TextureFit::Compute(rect, 100, 100, "crop", 2.0f, 0.0f, 0.0f);
+    EXPECT_FLOAT_EQ(res2.uv_rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(res2.uv_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(res2.uv_rect[2], 0.5f);
+    EXPECT_FLOAT_EQ(res2.uv_rect[3], 0.25f);
+
+    // Anchor at bottom-right corner (1.0, 1.0): clamped to [1-span, 1]
+    auto res3 = TextureFit::Compute(rect, 100, 100, "crop", 2.0f, 1.0f, 1.0f);
+    EXPECT_FLOAT_EQ(res3.uv_rect[0], 0.5f);
+    EXPECT_FLOAT_EQ(res3.uv_rect[1], 0.75f);
+    EXPECT_FLOAT_EQ(res3.uv_rect[2], 1.0f);
+    EXPECT_FLOAT_EQ(res3.uv_rect[3], 1.0f);
+}
+
+TEST(TextureFitTest, ZoomIgnoredInStretchAndScaleModes) {
+    std::array<float, 4> rect{0.0f, 0.0f, 200.0f, 100.0f};
+    auto stretch_res = TextureFit::Compute(
+        rect, 100, 100, "stretch", 2.5f, 0.2f, 0.8f);
+    EXPECT_FLOAT_EQ(stretch_res.uv_rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(stretch_res.uv_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(stretch_res.uv_rect[2], 1.0f);
+    EXPECT_FLOAT_EQ(stretch_res.uv_rect[3], 1.0f);
+
+    auto scale_res = TextureFit::Compute(
+        rect, 100, 100, "scale", 2.5f, 0.2f, 0.8f);
+    EXPECT_FLOAT_EQ(scale_res.uv_rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(scale_res.uv_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(scale_res.uv_rect[2], 1.0f);
+    EXPECT_FLOAT_EQ(scale_res.uv_rect[3], 1.0f);
+}
+
 }  // namespace live_renderer
 

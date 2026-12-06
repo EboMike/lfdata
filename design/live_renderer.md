@@ -158,6 +158,10 @@ Parameters:
   the element.
   - **Scale**: Scale to fit within boundaries, keeping aspect ratio.
   - **Crop**: Scale to fill boundaries, keeping aspect ratio.
+    - **Zoom**: Zoom factor (>= `1.0`, defaults to `1.0`) applied when `Fit`
+      is `crop`, cropping more of the image.
+    - **Zoom Anchor X / Y**: Normalized coordinates (`0.0` to `1.0`, defaults
+      to `0.5`, `0.5`) specifying the center of the zoom in `crop` mode.
   - **Stretch**: Stretch to fill boundaries, ignoring aspect ratio.
 - **Aliasing**: Texture filtering mode when scaling the image.
   - **Trilinear** (`trilinear`, default): Mipmapped trilinear filtering for
@@ -180,6 +184,10 @@ Parameters:
   the element.
   - **Scale**: Scale to fit within boundaries, keeping aspect ratio.
   - **Crop**: Scale to fill boundaries, keeping aspect ratio.
+    - **Zoom**: Zoom factor (>= `1.0`, defaults to `1.0`) applied when `Fit`
+      is `crop`, cropping more of the image.
+    - **Zoom Anchor X / Y**: Normalized coordinates (`0.0` to `1.0`, defaults
+      to `0.5`, `0.5`) specifying the center of the zoom in `crop` mode.
   - **Stretch**: Stretch to fill boundaries, ignoring aspect ratio.
 - **Playback speed**: Multiplier for the playback speed, defaults to 1.0.
 - **Tint team color**: Can be used only if the video is in the context of a team

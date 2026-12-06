@@ -283,7 +283,8 @@ void TextureManager::RenderTexturedQuad(const RenderCommand& cmd) {
     }
 
     TextureFitResult fit_res = TextureFit::Compute(
-        cmd.pixel_rect, tex_w, tex_h, cmd.fit);
+        cmd.pixel_rect, tex_w, tex_h, cmd.fit,
+        cmd.zoom, cmd.zoom_anchor_x, cmd.zoom_anchor_y);
 
     const float x = fit_res.pixel_rect[0];
     const float y = fit_res.pixel_rect[1];

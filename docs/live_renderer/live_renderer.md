@@ -130,10 +130,13 @@ the window.
   window listing all supported placeholders, which can be clicked to insert
   directly into the text field; use `\n` in text strings to force a new line,
   and `<b>...</b>` or `<i>...</i>` for bold or italic text),
-  image/movie assets (`Fit`, `Aliasing` [`Trilinear (High Quality)` by default,
-  `Bilinear`, or `Nearest (Pixelated)` for image assets and backgrounds],
-  `Opacity`, `Playback Speed`, `Tint Team Color`), feed settings (`Feed`
-  dropdown, `Feed container name`, `Opacity`, `Fit Mode`), scorecard/roster/`team_logo`
+  image/movie assets (`Fit`, `Zoom` and `Zoom Anchor X` / `Zoom Anchor Y` when
+  `Fit` is `crop` [defaulting to `1.0` and `0.5`, `0.5`], `Aliasing`
+  [`Trilinear (High Quality)` by default, `Bilinear`, or `Nearest (Pixelated)`
+  for image assets and backgrounds], `Opacity`, `Playback Speed`,
+  `Tint Team Color`), feed settings (`Feed` dropdown, `Feed container name`,
+  `Opacity`, `Fit Mode`, and `Zoom` / `Zoom Anchor X` / `Zoom Anchor Y` when
+  `Fit Mode` is `crop`), scorecard/roster/`team_logo`
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
   backgrounds, event scroller `Tilt`, message
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or

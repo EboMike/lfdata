@@ -74,6 +74,9 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     scorecard.background.image_file = "assets/bg.png";
     scorecard.background.movie_file = "assets/bg.mp4";
     scorecard.background.fit = "crop";
+    scorecard.background.zoom = 1.75f;
+    scorecard.background.zoom_anchor_x = 0.25f;
+    scorecard.background.zoom_anchor_y = 0.8f;
     scorecard.background.aliasing = "nearest";
     scorecard.background.playback_speed = 0.5f;
     scorecard.background.tint_team_color = 0.8f;
@@ -100,6 +103,9 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     img.type = "user_image";
     img.image_file = "assets/logo.png";
     img.fit = "crop";
+    img.zoom = 2.5f;
+    img.zoom_anchor_x = 0.35f;
+    img.zoom_anchor_y = 0.65f;
     img.aliasing = "nearest";
     img.tint_team_color = 0.75f;
     win.elements.push_back(img);
@@ -151,6 +157,11 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     EXPECT_EQ(
         loaded.windows[0].elements[1].background.movie_file, "assets/bg.mp4");
     EXPECT_EQ(loaded.windows[0].elements[1].background.fit, "crop");
+    EXPECT_FLOAT_EQ(loaded.windows[0].elements[1].background.zoom, 1.75f);
+    EXPECT_FLOAT_EQ(
+        loaded.windows[0].elements[1].background.zoom_anchor_x, 0.25f);
+    EXPECT_FLOAT_EQ(
+        loaded.windows[0].elements[1].background.zoom_anchor_y, 0.8f);
     EXPECT_EQ(loaded.windows[0].elements[1].background.aliasing, "nearest");
     EXPECT_FLOAT_EQ(
         loaded.windows[0].elements[1].background.playback_speed, 0.5f);
@@ -182,6 +193,9 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     EXPECT_EQ(loaded.windows[0].elements[3].type, "user_image");
     EXPECT_EQ(loaded.windows[0].elements[3].image_file, "assets/logo.png");
     EXPECT_EQ(loaded.windows[0].elements[3].fit, "crop");
+    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].zoom, 2.5f);
+    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].zoom_anchor_x, 0.35f);
+    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].zoom_anchor_y, 0.65f);
     EXPECT_EQ(loaded.windows[0].elements[3].aliasing, "nearest");
     EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].tint_team_color, 0.75f);
 

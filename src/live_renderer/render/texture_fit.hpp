@@ -67,13 +67,19 @@ class TextureFit {
      * @param tex_w Texture pixel width.
      * @param tex_h Texture pixel height.
      * @param mode Fit mode enum (Stretch, Scale, Crop).
+     * @param zoom Zoom factor (>= 1.0) applied in Crop mode.
+     * @param zoom_anchor_x Horizontal zoom center (0.0 to 1.0) in Crop mode.
+     * @param zoom_anchor_y Vertical zoom center (0.0 to 1.0) in Crop mode.
      * @return TextureFitResult Computed pixel_rect and uv_rect.
      */
     static TextureFitResult Compute(
         const std::array<float, 4>& container_rect,
         int tex_w,
         int tex_h,
-        TextureFitMode mode);
+        TextureFitMode mode,
+        float zoom = 1.0f,
+        float zoom_anchor_x = 0.5f,
+        float zoom_anchor_y = 0.5f);
 
     /**
      * @brief Computes geometry and UV coordinates from a string fit mode.
@@ -82,13 +88,19 @@ class TextureFit {
      * @param tex_w Texture pixel width.
      * @param tex_h Texture pixel height.
      * @param fit_mode String "stretch", "scale", or "crop".
+     * @param zoom Zoom factor (>= 1.0) applied in Crop mode.
+     * @param zoom_anchor_x Horizontal zoom center (0.0 to 1.0) in Crop mode.
+     * @param zoom_anchor_y Vertical zoom center (0.0 to 1.0) in Crop mode.
      * @return TextureFitResult Computed pixel_rect and uv_rect.
      */
     static TextureFitResult Compute(
         const std::array<float, 4>& container_rect,
         int tex_w,
         int tex_h,
-        const std::string& fit_mode);
+        const std::string& fit_mode,
+        float zoom = 1.0f,
+        float zoom_anchor_x = 0.5f,
+        float zoom_anchor_y = 0.5f);
 };
 
 }  // namespace live_renderer

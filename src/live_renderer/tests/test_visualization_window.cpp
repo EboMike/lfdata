@@ -549,6 +549,9 @@ TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
     img.image_file = "assets/ball.png";
     img.opacity = 0.75f;
     img.fit = "crop";
+    img.zoom = 1.8f;
+    img.zoom_anchor_x = 0.2f;
+    img.zoom_anchor_y = 0.9f;
     wcfg.elements.push_back(img);
 
     UIConfig ui;
@@ -562,6 +565,9 @@ TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
     EXPECT_EQ(batch.commands[0].texture_asset, "assets/ball.png");
     EXPECT_FLOAT_EQ(batch.commands[0].opacity, 0.75f);
     EXPECT_EQ(batch.commands[0].fit, "crop");
+    EXPECT_FLOAT_EQ(batch.commands[0].zoom, 1.8f);
+    EXPECT_FLOAT_EQ(batch.commands[0].zoom_anchor_x, 0.2f);
+    EXPECT_FLOAT_EQ(batch.commands[0].zoom_anchor_y, 0.9f);
     EXPECT_EQ(batch.commands[0].aliasing, "trilinear");
     EXPECT_FALSE(batch.commands[0].is_movie);
 
@@ -794,6 +800,9 @@ TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
     sc.background.image_file = "assets/bg.png";
     sc.background.movie_file = "assets/bg.mp4";
     sc.background.fit = "crop";
+    sc.background.zoom = 1.5f;
+    sc.background.zoom_anchor_x = 0.3f;
+    sc.background.zoom_anchor_y = 0.7f;
     sc.background.playback_speed = 1.2f;
     sc.background.tint_team_color = 0.5f;
     sc.background.opacity = 0.8f;
@@ -819,6 +828,9 @@ TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
     EXPECT_TRUE(batch.commands[1].is_movie);
     EXPECT_EQ(batch.commands[1].texture_asset, "assets/bg.mp4");
     EXPECT_EQ(batch.commands[1].fit, "crop");
+    EXPECT_FLOAT_EQ(batch.commands[1].zoom, 1.5f);
+    EXPECT_FLOAT_EQ(batch.commands[1].zoom_anchor_x, 0.3f);
+    EXPECT_FLOAT_EQ(batch.commands[1].zoom_anchor_y, 0.7f);
     EXPECT_FLOAT_EQ(batch.commands[1].playback_speed, 1.2f);
     EXPECT_FLOAT_EQ(batch.commands[1].opacity, 0.8f);
     EXPECT_FLOAT_EQ(batch.commands[1].corner_radius, 16.0f);
@@ -828,6 +840,9 @@ TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
     EXPECT_FALSE(batch.commands[2].is_movie);
     EXPECT_EQ(batch.commands[2].texture_asset, "assets/bg.png");
     EXPECT_EQ(batch.commands[2].fit, "crop");
+    EXPECT_FLOAT_EQ(batch.commands[2].zoom, 1.5f);
+    EXPECT_FLOAT_EQ(batch.commands[2].zoom_anchor_x, 0.3f);
+    EXPECT_FLOAT_EQ(batch.commands[2].zoom_anchor_y, 0.7f);
     EXPECT_FLOAT_EQ(batch.commands[2].opacity, 0.8f);
     EXPECT_FLOAT_EQ(batch.commands[2].corner_radius, 16.0f);
 }

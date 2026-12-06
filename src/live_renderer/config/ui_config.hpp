@@ -19,6 +19,9 @@ struct BackgroundConfig {
     std::string image_file;           // Path to image asset
     std::string movie_file;           // Path to movie/video asset
     std::string fit = "stretch";      // "stretch", "scale", "crop"
+    float zoom = 1.0f;                // Zoom factor (>= 1.0) for "crop"
+    float zoom_anchor_x = 0.5f;       // Horizontal zoom center (0.0 to 1.0)
+    float zoom_anchor_y = 0.5f;       // Vertical zoom center (0.0 to 1.0)
     std::string aliasing = "trilinear"; // "trilinear", "bilinear", "nearest"
     float playback_speed = 1.0f;      // Playback speed multiplier
     float tint_team_color = 0.0f;     // Tint team color (0 to 1)
@@ -94,6 +97,9 @@ struct ElementConfig {
     std::string feed_name;                        // Feed name from GlobalConfig::feeds
     std::string feed_container_name;              // Feed container name
     std::string fit = "stretch";                  // "stretch", "scale", "crop"
+    float zoom = 1.0f;                            // Zoom factor (>= 1.0) for "crop"
+    float zoom_anchor_x = 0.5f;                   // Horizontal zoom center (0.0 to 1.0)
+    float zoom_anchor_y = 0.5f;                   // Vertical zoom center (0.0 to 1.0)
     std::string aliasing = "trilinear";           // "trilinear", "bilinear", "nearest"
     float playback_speed = 1.0f;                  // Playback speed multiplier
     float tint_team_color = 0.0f;                 // Tint team color (0 to 1)

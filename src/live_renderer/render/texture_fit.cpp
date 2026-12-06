@@ -34,7 +34,10 @@ TextureFitResult TextureFit::Compute(
     const std::array<float, 4>& container_rect,
     int tex_w,
     int tex_h,
-    TextureFitMode mode) {
+    TextureFitMode mode,
+    float zoom,
+    float zoom_anchor_x,
+    float zoom_anchor_y) {
     TextureFitResult result;
     result.pixel_rect = container_rect;
     result.uv_rect = {0.0f, 0.0f, 1.0f, 1.0f};
@@ -69,19 +72,27 @@ TextureFitResult TextureFit::Compute(
 
     if (mode == TextureFitMode::Crop) {
         result.pixel_rect = container_rect;
+        const float safe_zoom = std::max(1.0f, zoom);
+        const float anchor_x = std::clamp(zoom_anchor_x, 0.0f, 1.0f);
+        const float anchor_y = std::clamp(zoom_anchor_y, 0.0f, 1.0f);
+
+        float u_span = 1.0f;
+        float v_span = 1.0f;
         if (r_rect > r_tex) {
             // Container is wider than texture: crop vertically (top and bottom)
-            const float v_fraction = r_tex / r_rect;
-            const float v0 = 0.5f * (1.0f - v_fraction);
-            const float v1 = 0.5f * (1.0f + v_fraction);
-            result.uv_rect = {0.0f, v0, 1.0f, v1};
+            v_span = (r_tex / r_rect) / safe_zoom;
+            u_span = 1.0f / safe_zoom;
         } else {
             // Container taller than texture: crop width (left and right)
-            const float u_fraction = r_rect / r_tex;
-            const float u0 = 0.5f * (1.0f - u_fraction);
-            const float u1 = 0.5f * (1.0f + u_fraction);
-            result.uv_rect = {u0, 0.0f, u1, 1.0f};
+            u_span = (r_rect / r_tex) / safe_zoom;
+            v_span = 1.0f / safe_zoom;
         }
+
+        const float u0 = std::clamp(
+            anchor_x - u_span * 0.5f, 0.0f, 1.0f - u_span);
+        const float v0 = std::clamp(
+            anchor_y - v_span * 0.5f, 0.0f, 1.0f - v_span);
+        result.uv_rect = {u0, v0, u0 + u_span, v0 + v_span};
         return result;
     }
 
@@ -92,8 +103,18 @@ TextureFitResult TextureFit::Compute(
     const std::array<float, 4>& container_rect,
     int tex_w,
     int tex_h,
-    const std::string& fit_mode) {
-    return Compute(container_rect, tex_w, tex_h, ParseFitMode(fit_mode));
+    const std::string& fit_mode,
+    float zoom,
+    float zoom_anchor_x,
+    float zoom_anchor_y) {
+    return Compute(
+        container_rect,
+        tex_w,
+        tex_h,
+        ParseFitMode(fit_mode),
+        zoom,
+        zoom_anchor_x,
+        zoom_anchor_y);
 }
 
 }  // namespace live_renderer

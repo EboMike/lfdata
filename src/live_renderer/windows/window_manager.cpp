@@ -231,7 +231,8 @@ void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
     }
 
     const TextureFitResult fit_res = TextureFit::Compute(
-        cmd.pixel_rect, slot.width, slot.height, cmd.fit);
+        cmd.pixel_rect, slot.width, slot.height, cmd.fit,
+        cmd.zoom, cmd.zoom_anchor_x, cmd.zoom_anchor_y);
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(slot.texture_id));
     glColor4f(1.0f, 1.0f, 1.0f, cmd.opacity);

@@ -164,6 +164,15 @@ static void ParseBackgroundConfigNode(
     if (bg["fit"]) {
         out_bg.fit = bg["fit"].as<std::string>();
     }
+    if (bg["zoom"]) {
+        out_bg.zoom = bg["zoom"].as<float>();
+    }
+    if (bg["zoom_anchor_x"]) {
+        out_bg.zoom_anchor_x = bg["zoom_anchor_x"].as<float>();
+    }
+    if (bg["zoom_anchor_y"]) {
+        out_bg.zoom_anchor_y = bg["zoom_anchor_y"].as<float>();
+    }
     if (bg["aliasing"]) {
         out_bg.aliasing = bg["aliasing"].as<std::string>();
     }
@@ -282,6 +291,13 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
         el.feed_container_name = node["feed_container_name"].as<std::string>();
     }
     if (node["fit"]) el.fit = node["fit"].as<std::string>();
+    if (node["zoom"]) el.zoom = node["zoom"].as<float>();
+    if (node["zoom_anchor_x"]) {
+        el.zoom_anchor_x = node["zoom_anchor_x"].as<float>();
+    }
+    if (node["zoom_anchor_y"]) {
+        el.zoom_anchor_y = node["zoom_anchor_y"].as<float>();
+    }
     if (node["aliasing"]) el.aliasing = node["aliasing"].as<std::string>();
     if (node["playback_speed"]) {
         el.playback_speed = node["playback_speed"].as<float>();
@@ -399,6 +415,17 @@ static void EmitBackgroundConfigNode(
     if (!bg.fit.empty() && bg.fit != "stretch") {
         out << YAML::Key << "fit" << YAML::Value << bg.fit;
     }
+    if (bg.zoom != 1.0f) {
+        out << YAML::Key << "zoom" << YAML::Value << bg.zoom;
+    }
+    if (bg.zoom_anchor_x != 0.5f) {
+        out << YAML::Key << "zoom_anchor_x" << YAML::Value
+            << bg.zoom_anchor_x;
+    }
+    if (bg.zoom_anchor_y != 0.5f) {
+        out << YAML::Key << "zoom_anchor_y" << YAML::Value
+            << bg.zoom_anchor_y;
+    }
     if (!bg.aliasing.empty() && bg.aliasing != "trilinear") {
         out << YAML::Key << "aliasing" << YAML::Value << bg.aliasing;
     }
@@ -499,6 +526,17 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (!el.fit.empty() && el.fit != "stretch") {
         out << YAML::Key << "fit" << YAML::Value << el.fit;
+    }
+    if (el.zoom != 1.0f) {
+        out << YAML::Key << "zoom" << YAML::Value << el.zoom;
+    }
+    if (el.zoom_anchor_x != 0.5f) {
+        out << YAML::Key << "zoom_anchor_x" << YAML::Value
+            << el.zoom_anchor_x;
+    }
+    if (el.zoom_anchor_y != 0.5f) {
+        out << YAML::Key << "zoom_anchor_y" << YAML::Value
+            << el.zoom_anchor_y;
     }
     if (!el.aliasing.empty() && el.aliasing != "trilinear") {
         out << YAML::Key << "aliasing" << YAML::Value << el.aliasing;

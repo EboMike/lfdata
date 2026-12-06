@@ -387,7 +387,8 @@ void MovieManager::RenderMovieQuad(
         cmd.texture_asset, current_time_ms, cmd.playback_speed);
 
     TextureFitResult fit_res = TextureFit::Compute(
-        cmd.pixel_rect, frame.width, frame.height, cmd.fit);
+        cmd.pixel_rect, frame.width, frame.height, cmd.fit,
+        cmd.zoom, cmd.zoom_anchor_x, cmd.zoom_anchor_y);
 
     const float x = fit_res.pixel_rect[0];
     const float y = fit_res.pixel_rect[1];

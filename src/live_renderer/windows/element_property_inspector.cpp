@@ -34,6 +34,37 @@ int AliasingIndex(const std::string& aliasing) {
     return 0;
 }
 
+template <typename FitConfig>
+void RenderFitAndZoomControls(
+    FitConfig& cfg,
+    const char* fit_label,
+    const std::string& id_suffix) {
+    int fit_idx = 0;
+    if (cfg.fit == "scale") fit_idx = 1;
+    else if (cfg.fit == "crop") fit_idx = 2;
+    if (ImGui::Combo(
+            fit_label, &fit_idx, kFitModes, IM_ARRAYSIZE(kFitModes))) {
+        cfg.fit = kFitModes[fit_idx];
+    }
+
+    if (cfg.fit == "crop") {
+        std::string zoom_label = std::string("Zoom") + id_suffix;
+        ImGui::DragFloat(
+            zoom_label.c_str(), &cfg.zoom, 0.05f, 1.0f, 10.0f, "%.2fx");
+        if (cfg.zoom < 1.0f) {
+            cfg.zoom = 1.0f;
+        }
+
+        std::string ax_label = std::string("Zoom Anchor X") + id_suffix;
+        ImGui::SliderFloat(
+            ax_label.c_str(), &cfg.zoom_anchor_x, 0.0f, 1.0f, "%.2f");
+
+        std::string ay_label = std::string("Zoom Anchor Y") + id_suffix;
+        ImGui::SliderFloat(
+            ay_label.c_str(), &cfg.zoom_anchor_y, 0.0f, 1.0f, "%.2f");
+    }
+}
+
 bool IsPlayerTextElementType(const std::string& type) {
     return type.rfind("player_", 0) == 0 ||
         type.rfind("missile", 0) == 0 ||
@@ -714,13 +745,7 @@ void ElementPropertyInspector::RenderImageControls(ElementConfig& element) {
 
         ImGui::SliderFloat("Opacity", &element.opacity, 0.0f, 1.0f, "%.2f");
 
-        int current_fit = 0;
-        if (element.fit == "scale") current_fit = 1;
-        else if (element.fit == "crop") current_fit = 2;
-        if (ImGui::Combo(
-                "Fit Mode", &current_fit, kFitModes, IM_ARRAYSIZE(kFitModes))) {
-            element.fit = kFitModes[current_fit];
-        }
+        RenderFitAndZoomControls(element, "Fit Mode", "");
 
         int current_aliasing = AliasingIndex(element.aliasing);
         if (ImGui::Combo(
@@ -761,16 +786,7 @@ void ElementPropertyInspector::RenderMovieControls(ElementConfig& element) {
         ImGui::SliderFloat(
             "Opacity##movie", &element.opacity, 0.0f, 1.0f, "%.2f");
 
-        int current_fit = 0;
-        if (element.fit == "scale") current_fit = 1;
-        else if (element.fit == "crop") current_fit = 2;
-        if (ImGui::Combo(
-                "Fit Mode##movie",
-                &current_fit,
-                kFitModes,
-                IM_ARRAYSIZE(kFitModes))) {
-            element.fit = kFitModes[current_fit];
-        }
+        RenderFitAndZoomControls(element, "Fit Mode##movie", "##movie");
 
         ImGui::SliderFloat(
             "Playback Speed", &element.playback_speed, 0.1f, 5.0f, "%.2fx");
@@ -843,16 +859,7 @@ void ElementPropertyInspector::RenderFeedControls(
         ImGui::SliderFloat(
             "Opacity##feed", &element.opacity, 0.0f, 1.0f, "%.2f");
 
-        int current_fit = 0;
-        if (element.fit == "scale") current_fit = 1;
-        else if (element.fit == "crop") current_fit = 2;
-        if (ImGui::Combo(
-                "Fit Mode##feed",
-                &current_fit,
-                kFitModes,
-                IM_ARRAYSIZE(kFitModes))) {
-            element.fit = kFitModes[current_fit];
-        }
+        RenderFitAndZoomControls(element, "Fit Mode##feed", "##feed");
     }
 }
 
@@ -1116,17 +1123,8 @@ void ElementPropertyInspector::RenderBackgroundSection(
                 bg.movie_file,
                 true);
 
-            int fit_idx = 0;
-            if (bg.fit == "scale") fit_idx = 1;
-            else if (bg.fit == "crop") fit_idx = 2;
             std::string fit_label = std::string("Fit") + id_suffix;
-            if (ImGui::Combo(
-                    fit_label.c_str(),
-                    &fit_idx,
-                    kFitModes,
-                    IM_ARRAYSIZE(kFitModes))) {
-                bg.fit = kFitModes[fit_idx];
-            }
+            RenderFitAndZoomControls(bg, fit_label.c_str(), id_suffix);
 
             int aliasing_idx = AliasingIndex(bg.aliasing);
             std::string aliasing_label = std::string("Aliasing") + id_suffix;
