@@ -25,7 +25,8 @@ namespace live_renderer {
  */
 enum class CounterRenderMode {
     Number,
-    Circle
+    Circle,
+    Ticks
 };
 
 /**
@@ -83,6 +84,11 @@ class CounterComponent {
      * @brief Returns true if element uses Circle render mode.
      */
     static bool IsCircleMode(const ElementConfig& element);
+
+    /**
+     * @brief Returns true if element uses Ticks render mode.
+     */
+    static bool IsTicksMode(const ElementConfig& element);
 
     /**
      * @brief Resolves current/max values, intervals, and icon for a player.

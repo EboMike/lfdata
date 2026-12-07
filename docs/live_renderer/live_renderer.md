@@ -117,14 +117,17 @@ template changes can be previewed in context without modifying the window.
   geometry (`X`, `Y`, `Width`, `Height`, `Z Position`, `Padding`, `Margin`),
   border settings (`Color`, `Thickness`, `Hardness`, `Roundness` drawn between
   margin and padding), **Counter Display** (`Render Mode` dropdown with
-  `Number` or `Circle` for bounded numeric elements: `player_lives`,
+  `Number`, `Circle`, or `Ticks` for bounded numeric elements: `player_lives`,
   `player_ammo`, `player_missiles`, `player_hitpoints`,
   `player_special_points`; when `Circle` is selected, a `Label` dropdown chooses
   `center` [current value centered inside the circle instead of the icon],
   `center_logo` [icon centered inside the circle with no numeric text],
   `left_logo` [behaves like `center` with the icon placed to the left of the
   circle], `right_full` [`current/max` to the right of the circle], or
-  `right_short` [current value only to the right of the circle]),
+  `right_short` [current value only to the right of the circle]; when `Ticks` is
+  selected, configure **Full Image**, **Empty Image**, **Orientation**
+  (`horizontal` or `vertical`), **Minimum** (default `0`), **Maximum** (default
+  `5`), **Tick Frequency** (default `1`), and **Scale** (default `1.0`)),
   typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], **Tint Team Color** for player-context text
   elements and `user_text`, **Override Text Border Alpha** / **Override Text

@@ -385,13 +385,20 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
             "Counter Display", ImGuiTreeNodeFlags_DefaultOpen)) {
         static constexpr const char* const kRenderModeLabels[] = {
             "Number",
-            "Circle"
+            "Circle",
+            "Ticks"
         };
         static constexpr const char* const kRenderModeValues[] = {
             "number",
-            "circle"
+            "circle",
+            "ticks"
         };
-        int mode_idx = CounterComponent::IsCircleMode(element) ? 1 : 0;
+        int mode_idx = 0;
+        if (CounterComponent::IsCircleMode(element)) {
+            mode_idx = 1;
+        } else if (CounterComponent::IsTicksMode(element)) {
+            mode_idx = 2;
+        }
         if (ImGui::Combo(
                 "Render Mode",
                 &mode_idx,
@@ -426,6 +433,46 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
                     kLabelValues,
                     IM_ARRAYSIZE(kLabelValues))) {
                 element.label = kLabelValues[label_idx];
+            }
+        } else if (CounterComponent::IsTicksMode(element)) {
+            RenderPathInputWithPicker(
+                "Full Image",
+                "##tick_full_img",
+                "Browse...##tick_full_btn",
+                element.tick_full_image,
+                false);
+            RenderPathInputWithPicker(
+                "Empty Image",
+                "##tick_empty_img",
+                "Browse...##tick_empty_btn",
+                element.tick_empty_image,
+                false);
+
+            int orient_idx = (element.orientation == "horizontal") ? 1 : 0;
+            if (ImGui::Combo(
+                    "Orientation##ticks",
+                    &orient_idx,
+                    kOrientations,
+                    IM_ARRAYSIZE(kOrientations))) {
+                element.orientation = kOrientations[orient_idx];
+            }
+
+            ImGui::InputInt("Minimum##ticks", &element.tick_minimum);
+            ImGui::InputInt("Maximum##ticks", &element.tick_maximum);
+            if (ImGui::InputInt("Tick Frequency##ticks", &element.tick_frequency)) {
+                if (element.tick_frequency < 1) {
+                    element.tick_frequency = 1;
+                }
+            }
+            ImGui::DragFloat(
+                "Scale##ticks",
+                &element.tick_scale,
+                0.05f,
+                0.1f,
+                5.0f,
+                "%.2fx");
+            if (element.tick_scale < 0.05f) {
+                element.tick_scale = 0.05f;
             }
         }
     }

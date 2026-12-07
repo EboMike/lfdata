@@ -493,7 +493,8 @@ void TextComponent::GeneratePlayerElementCommands(
 
     if (!player.is_dummy &&
         CounterComponent::IsBoundedNumericElement(element.type) &&
-        CounterComponent::IsCircleMode(element)) {
+        (CounterComponent::IsCircleMode(element) ||
+         CounterComponent::IsTicksMode(element))) {
         CounterComponent::GenerateCommands(
             element, player, pixel_rect, window_height, batch);
         return;

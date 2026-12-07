@@ -400,3 +400,75 @@ TEST(CounterComponentTest, GeneratesRightShortAndCenterLabelModes) {
     EXPECT_FLOAT_EQ(left_batch.commands[0].pixel_rect[3], 80.0f);
     EXPECT_EQ(left_batch.commands[2].pixel_rect, left_batch.commands[0].pixel_rect);
 }
+
+TEST(CounterComponentTest, TicksModeRendersFullAndEmptyImagesInLine) {
+    EXPECT_EQ(
+        CounterComponent::ParseRenderMode("ticks"),
+        CounterRenderMode::Ticks);
+    EXPECT_EQ(
+        CounterComponent::ParseRenderMode("TICKS"),
+        CounterRenderMode::Ticks);
+
+    ElementConfig el;
+    el.type = "player_lives";
+    el.render_mode = "ticks";
+    el.orientation = "horizontal";
+    el.tick_full_image = "assets/full.png";
+    el.tick_empty_image = "assets/empty.png";
+    el.tick_minimum = 3;
+    el.tick_maximum = 6;
+    el.tick_frequency = 1;
+    el.tick_scale = 0.5f;
+    el.alignment = "left";
+    el.vertical_alignment = "top";
+    EXPECT_TRUE(CounterComponent::IsTicksMode(el));
+
+    PlayerSnapshot p;
+    p.role = "scout";
+
+    auto check_values = [&](int lives,
+                            const std::array<std::string, 3>& expected) {
+        p.lives = lives;
+        RenderBatch batch;
+        CounterComponent::GenerateCommands(
+            el, p, {10.0f, 20.0f, 300.0f, 80.0f}, 800.0f, batch);
+        ASSERT_EQ(batch.commands.size(), 3u);
+        for (size_t i = 0; i < 3; ++i) {
+            EXPECT_EQ(batch.commands[i].type, RenderCommand::Type::TexturedQuad);
+            EXPECT_EQ(batch.commands[i].texture_asset, expected[i]);
+            EXPECT_EQ(batch.commands[i].fit, "scale");
+        }
+        // Horizontal layout with tick_scale = 0.5: base_size = 80, item_size = 40
+        EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[0], 10.0f);
+        EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[1], 20.0f);
+        EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[2], 40.0f);
+        EXPECT_FLOAT_EQ(batch.commands[0].pixel_rect[3], 40.0f);
+        // Second item at x = 10 + 40 + 4 = 54
+        EXPECT_FLOAT_EQ(batch.commands[1].pixel_rect[0], 54.0f);
+        EXPECT_FLOAT_EQ(batch.commands[2].pixel_rect[0], 98.0f);
+    };
+
+    check_values(3, {"assets/empty.png", "assets/empty.png", "assets/empty.png"});
+    check_values(4, {"assets/full.png", "assets/empty.png", "assets/empty.png"});
+    check_values(5, {"assets/full.png", "assets/full.png", "assets/empty.png"});
+    check_values(6, {"assets/full.png", "assets/full.png", "assets/full.png"});
+
+    // Vertical orientation with tick_frequency = 2 (range 0..6 -> 3 ticks)
+    el.orientation = "vertical";
+    el.tick_minimum = 0;
+    el.tick_maximum = 6;
+    el.tick_frequency = 2;
+    el.tick_scale = 1.0f;
+    p.lives = 4;
+    RenderBatch v_batch;
+    CounterComponent::GenerateCommands(
+        el, p, {0.0f, 0.0f, 50.0f, 300.0f}, 800.0f, v_batch);
+    ASSERT_EQ(v_batch.commands.size(), 3u);
+    EXPECT_EQ(v_batch.commands[0].texture_asset, "assets/full.png");
+    EXPECT_EQ(v_batch.commands[1].texture_asset, "assets/full.png");
+    EXPECT_EQ(v_batch.commands[2].texture_asset, "assets/empty.png");
+    EXPECT_FLOAT_EQ(v_batch.commands[0].pixel_rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(v_batch.commands[0].pixel_rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(v_batch.commands[1].pixel_rect[1], 55.0f);
+    EXPECT_FLOAT_EQ(v_batch.commands[2].pixel_rect[1], 110.0f);
+}

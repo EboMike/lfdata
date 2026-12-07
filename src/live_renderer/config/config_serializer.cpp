@@ -284,6 +284,18 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["timer_mode"]) el.timer_mode = node["timer_mode"].as<std::string>();
     if (node["render_mode"]) el.render_mode = node["render_mode"].as<std::string>();
     if (node["label"]) el.label = node["label"].as<std::string>();
+    if (node["tick_full_image"]) {
+        el.tick_full_image = node["tick_full_image"].as<std::string>();
+    }
+    if (node["tick_empty_image"]) {
+        el.tick_empty_image = node["tick_empty_image"].as<std::string>();
+    }
+    if (node["tick_minimum"]) el.tick_minimum = node["tick_minimum"].as<int>();
+    if (node["tick_maximum"]) el.tick_maximum = node["tick_maximum"].as<int>();
+    if (node["tick_frequency"]) {
+        el.tick_frequency = node["tick_frequency"].as<int>();
+    }
+    if (node["tick_scale"]) el.tick_scale = node["tick_scale"].as<float>();
     if (node["image_file"]) el.image_file = node["image_file"].as<std::string>();
     if (node["movie_file"]) el.movie_file = node["movie_file"].as<std::string>();
     if (node["feed_name"]) el.feed_name = node["feed_name"].as<std::string>();
@@ -612,6 +624,31 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     }
     if (!el.label.empty() && el.label != "right_full") {
         out << YAML::Key << "label" << YAML::Value << el.label;
+    }
+    if (el.render_mode == "ticks" && !el.orientation.empty() &&
+        el.orientation != "vertical") {
+        out << YAML::Key << "orientation" << YAML::Value << el.orientation;
+    }
+    if (!el.tick_full_image.empty()) {
+        out << YAML::Key << "tick_full_image" << YAML::Value
+            << el.tick_full_image;
+    }
+    if (!el.tick_empty_image.empty()) {
+        out << YAML::Key << "tick_empty_image" << YAML::Value
+            << el.tick_empty_image;
+    }
+    if (el.tick_minimum != 0) {
+        out << YAML::Key << "tick_minimum" << YAML::Value << el.tick_minimum;
+    }
+    if (el.tick_maximum != 5) {
+        out << YAML::Key << "tick_maximum" << YAML::Value << el.tick_maximum;
+    }
+    if (el.tick_frequency != 1) {
+        out << YAML::Key << "tick_frequency" << YAML::Value
+            << el.tick_frequency;
+    }
+    if (el.tick_scale != 1.0f) {
+        out << YAML::Key << "tick_scale" << YAML::Value << el.tick_scale;
     }
     if (el.momentum_max_diff != 30000) {
         out << YAML::Key << "momentum_max_diff" << YAML::Value

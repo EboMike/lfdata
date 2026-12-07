@@ -90,8 +90,14 @@ struct ElementConfig {
     std::string alignment = "left";               // "left", "center", "right"
     std::string vertical_alignment = "middle";    // "top", "middle", "bottom"
     std::string timer_mode = "remaining";         // For game_timer: "remaining" or "elapsed"
-    std::string render_mode = "number";           // For bounded numeric elements: "number" or "circle"
+    std::string render_mode = "number";           // For bounded numeric elements: "number", "circle", or "ticks"
     std::string label = "right_full";             // For circle render_mode: "center", "center_logo", "left_logo", "right_full", "right_short"
+    std::string tick_full_image;                  // For ticks render_mode: full tick image path
+    std::string tick_empty_image;                 // For ticks render_mode: empty tick image path
+    int tick_minimum = 0;                         // For ticks render_mode: minimum value
+    int tick_maximum = 5;                         // For ticks render_mode: maximum value
+    int tick_frequency = 1;                       // For ticks render_mode: value step per tick
+    float tick_scale = 1.0f;                      // For ticks render_mode: image size multiplier
     std::string image_file;                       // Path to image asset
     std::string movie_file;                       // Path to movie asset
     std::string feed_name;                        // Feed name from GlobalConfig::feeds

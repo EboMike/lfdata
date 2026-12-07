@@ -447,6 +447,17 @@ property controls how the number is rendered in `circle` mode:
 - `right_short`: Renders the centered icon inside the circle and only the
   current value to the right of the circle.
 
+In `ticks` mode, bounded numeric elements render `(maximum - minimum) /
+tick_frequency` image ticks in a horizontal or vertical line:
+
+- `tick_full_image` / `tick_empty_image`: Image assets for filled and empty
+  ticks. Tick `i` is rendered as full when `value >= minimum + (i + 1) *
+  tick_frequency`.
+- `orientation`: `horizontal` or `vertical`.
+- `minimum` / `maximum`: Numeric bounds (default `0` and `5`).
+- `tick_frequency`: Value step per tick (default `1`).
+- `tick_scale`: Scale multiplier for tick image size (default `1.0`).
+
 ### Player profile picture
 
 An image component with an image of the player, loaded from the lfstats page.

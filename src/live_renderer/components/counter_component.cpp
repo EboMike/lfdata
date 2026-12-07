@@ -109,8 +109,12 @@ bool CounterComponent::IsBoundedNumericElement(std::string_view element_type) {
 }
 
 CounterRenderMode CounterComponent::ParseRenderMode(std::string_view mode) {
-    if (ToLowerString(mode) == "circle") {
+    const std::string lower = ToLowerString(mode);
+    if (lower == "circle") {
         return CounterRenderMode::Circle;
+    }
+    if (lower == "ticks") {
+        return CounterRenderMode::Ticks;
     }
     return CounterRenderMode::Number;
 }
@@ -134,6 +138,10 @@ CounterLabelMode CounterComponent::ParseLabelMode(std::string_view label) {
 
 bool CounterComponent::IsCircleMode(const ElementConfig& element) {
     return ParseRenderMode(element.render_mode) == CounterRenderMode::Circle;
+}
+
+bool CounterComponent::IsTicksMode(const ElementConfig& element) {
+    return ParseRenderMode(element.render_mode) == CounterRenderMode::Ticks;
 }
 
 CounterSpec CounterComponent::ResolveCounterSpec(
@@ -260,6 +268,80 @@ void CounterComponent::GenerateCommands(
     RenderBatch& batch) {
     const CounterSpec spec = ResolveCounterSpec(element.type, player);
     if (!spec.applicable || spec.max <= 0) {
+        return;
+    }
+
+    if (IsTicksMode(element)) {
+        const int freq = std::max(1, element.tick_frequency);
+        const int range = element.tick_maximum - element.tick_minimum;
+        const int tick_count = range > 0 ? (range / freq) : 0;
+        if (tick_count <= 0) {
+            return;
+        }
+
+        const float w = pixel_rect[2];
+        const float h = pixel_rect[3];
+        if (w <= 0.0f || h <= 0.0f) {
+            return;
+        }
+
+        constexpr float kTickGapRatio = 0.1f;
+        const bool is_horizontal = (element.orientation == "horizontal");
+        const float denom =
+            static_cast<float>(tick_count) +
+            static_cast<float>(tick_count - 1) * kTickGapRatio;
+        const float base_size = is_horizontal
+            ? std::min(h, w / denom)
+            : std::min(w, h / denom);
+        const float scale = std::max(0.05f, element.tick_scale);
+        const float item_size = base_size * scale;
+        const float gap = item_size * kTickGapRatio;
+        const float span =
+            static_cast<float>(tick_count) * item_size +
+            static_cast<float>(tick_count - 1) * gap;
+        const float total_w = is_horizontal ? span : item_size;
+        const float total_h = is_horizontal ? item_size : span;
+
+        float start_x = pixel_rect[0];
+        if (element.alignment == "center") {
+            start_x += (w - total_w) * 0.5f;
+        } else if (element.alignment == "right") {
+            start_x += (w - total_w);
+        }
+
+        float start_y = pixel_rect[1];
+        if (element.vertical_alignment == "bottom") {
+            start_y += (h - total_h);
+        } else if (element.vertical_alignment != "top") {
+            start_y += (h - total_h) * 0.5f;
+        }
+
+        const int full_count = std::clamp(
+            (spec.current - element.tick_minimum) / freq, 0, tick_count);
+        const float opacity = std::clamp(element.opacity, 0.0f, 1.0f);
+        const std::string aliasing =
+            element.aliasing.empty() ? "trilinear" : element.aliasing;
+
+        for (int i = 0; i < tick_count; ++i) {
+            const std::string& asset = (i < full_count)
+                ? element.tick_full_image
+                : element.tick_empty_image;
+            if (asset.empty()) {
+                continue;
+            }
+            const float offset = static_cast<float>(i) * (item_size + gap);
+            const float tx = is_horizontal ? (start_x + offset) : start_x;
+            const float ty = is_horizontal ? start_y : (start_y + offset);
+
+            RenderCommand cmd;
+            cmd.type = RenderCommand::Type::TexturedQuad;
+            cmd.pixel_rect = {tx, ty, item_size, item_size};
+            cmd.texture_asset = asset;
+            cmd.opacity = opacity;
+            cmd.fit = "scale";
+            cmd.aliasing = aliasing;
+            batch.commands.push_back(cmd);
+        }
         return;
     }
 

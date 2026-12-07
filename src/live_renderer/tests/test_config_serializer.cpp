@@ -568,6 +568,18 @@ TEST(ConfigSerializerTest, RoundTripElementRenderMode) {
     sp_el.label = "right_short";
     tmpl.elements.push_back(sp_el);
 
+    ElementConfig ticks_el;
+    ticks_el.type = "player_missiles";
+    ticks_el.render_mode = "ticks";
+    ticks_el.orientation = "horizontal";
+    ticks_el.tick_full_image = "assets/tick_full.png";
+    ticks_el.tick_empty_image = "assets/tick_empty.png";
+    ticks_el.tick_minimum = 3;
+    ticks_el.tick_maximum = 6;
+    ticks_el.tick_frequency = 2;
+    ticks_el.tick_scale = 1.5f;
+    tmpl.elements.push_back(ticks_el);
+
     ui.templates.push_back(tmpl);
 
     ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
@@ -576,13 +588,25 @@ TEST(ConfigSerializerTest, RoundTripElementRenderMode) {
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
     ASSERT_EQ(loaded.templates.size(), 1u);
-    ASSERT_EQ(loaded.templates[0].elements.size(), 3u);
+    ASSERT_EQ(loaded.templates[0].elements.size(), 4u);
     EXPECT_EQ(loaded.templates[0].elements[0].render_mode, "circle");
     EXPECT_EQ(loaded.templates[0].elements[0].label, "center");
     EXPECT_EQ(loaded.templates[0].elements[1].render_mode, "number");
     EXPECT_EQ(loaded.templates[0].elements[1].label, "right_full");
     EXPECT_EQ(loaded.templates[0].elements[2].render_mode, "circle");
     EXPECT_EQ(loaded.templates[0].elements[2].label, "right_short");
+    EXPECT_EQ(loaded.templates[0].elements[3].render_mode, "ticks");
+    EXPECT_EQ(loaded.templates[0].elements[3].orientation, "horizontal");
+    EXPECT_EQ(
+        loaded.templates[0].elements[3].tick_full_image,
+        "assets/tick_full.png");
+    EXPECT_EQ(
+        loaded.templates[0].elements[3].tick_empty_image,
+        "assets/tick_empty.png");
+    EXPECT_EQ(loaded.templates[0].elements[3].tick_minimum, 3);
+    EXPECT_EQ(loaded.templates[0].elements[3].tick_maximum, 6);
+    EXPECT_EQ(loaded.templates[0].elements[3].tick_frequency, 2);
+    EXPECT_FLOAT_EQ(loaded.templates[0].elements[3].tick_scale, 1.5f);
 
     std::filesystem::remove(ui_path);
 }
