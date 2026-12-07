@@ -137,6 +137,7 @@ set(CORE_SOURCES
     model/competition.cpp
     lfstats/competition_info.cpp
     lfstats/lfstats_fetcher.cpp
+    iplaylaserforce/iplaylaserforce_fetcher.cpp
 )
 
 add_library(live_renderer_core STATIC ${CORE_SOURCES})
@@ -190,6 +191,7 @@ add_executable(live_renderer_tests
     tests/test_render_geometry.cpp
     tests/test_competition.cpp
     tests/test_lfstats_fetcher.cpp
+    tests/test_iplaylaserforce_fetcher.cpp
     tests/test_shake_tracker.cpp
     tests/test_element_property_inspector.cpp
     tests/test_game_momentum_component.cpp
