@@ -8,10 +8,12 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
+#include "live_renderer/iplaylaserforce/iplaylaserforce_fetcher.hpp"
 #include "live_renderer/lfstats/competition_info.hpp"
 #include "live_renderer/lfstats/lfstats_fetcher.hpp"
 #include "live_renderer/network/tcp_consumer_client.hpp"
@@ -52,7 +54,8 @@ public:
         UIConfig& ui_config,
         LiveStateStore& state_store,
         TcpConsumerClient& client,
-        std::shared_ptr<LFStatsFetcher> stats_fetcher = nullptr);
+        std::shared_ptr<LFStatsFetcher> stats_fetcher = nullptr,
+        std::shared_ptr<IPlayLaserforceFetcher> iplay_fetcher = nullptr);
 
     ~MainControlWindow();
 
@@ -73,6 +76,9 @@ public:
     void SetStatsFetcher(
         std::shared_ptr<LFStatsFetcher> fetcher,
         bool auto_fetch = true);
+    void SetIPlayLaserforceFetcher(
+        std::shared_ptr<IPlayLaserforceFetcher> fetcher);
+    void PollMemberDetailsFetches();
     void StartFetchCompetitions();
     bool WaitForCompetitionFetch(int timeout_ms = 2000);
 
@@ -213,6 +219,9 @@ private:
     Callbacks callbacks_;
 
     std::shared_ptr<LFStatsFetcher> stats_fetcher_;
+    std::shared_ptr<IPlayLaserforceFetcher> iplay_fetcher_;
+    uint64_t last_member_poll_version_{0};
+    std::unordered_set<std::string> fetched_member_ids_;
     std::shared_ptr<std::atomic<bool>> is_alive_;
     mutable std::mutex competitions_mutex_;
     CompetitionLoadingState competition_state_{CompetitionLoadingState::kLoading};

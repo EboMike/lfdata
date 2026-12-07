@@ -34,13 +34,15 @@ MainControlWindow::MainControlWindow(
     UIConfig& ui_config,
     LiveStateStore& state_store,
     TcpConsumerClient& client,
-    std::shared_ptr<LFStatsFetcher> stats_fetcher)
+    std::shared_ptr<LFStatsFetcher> stats_fetcher,
+    std::shared_ptr<IPlayLaserforceFetcher> iplay_fetcher)
     : global_config_path_(global_config_path),
       global_config_(global_config),
       ui_config_(ui_config),
       state_store_(state_store),
       client_(client),
       stats_fetcher_(std::move(stats_fetcher)),
+      iplay_fetcher_(std::move(iplay_fetcher)),
       is_alive_(std::make_shared<std::atomic<bool>>(true)),
       draft_settings_(global_config) {
     std::snprintf(open_config_path_buf_, sizeof(open_config_path_buf_), "%s", global_config_path_.c_str());
@@ -74,6 +76,43 @@ void MainControlWindow::SetStatsFetcher(
     stats_fetcher_ = std::move(fetcher);
     if (auto_fetch && stats_fetcher_) {
         StartFetchCompetitions();
+    }
+}
+
+void MainControlWindow::SetIPlayLaserforceFetcher(
+    std::shared_ptr<IPlayLaserforceFetcher> fetcher) {
+    iplay_fetcher_ = std::move(fetcher);
+    last_member_poll_version_ = 0;
+}
+
+void MainControlWindow::PollMemberDetailsFetches() {
+    if (!iplay_fetcher_) return;
+    const GameStateSnapshot snap = state_store_.GetSnapshot();
+    if (snap.version == last_member_poll_version_) {
+        return;
+    }
+    last_member_poll_version_ = snap.version;
+
+    auto alive = is_alive_;
+    for (const auto& [pid, player] : snap.players) {
+        if (player.is_dummy || player.member_id.empty() ||
+            player.member_details.has_value()) {
+            continue;
+        }
+        if (!fetched_member_ids_.insert(player.member_id).second) {
+            continue;
+        }
+        const std::string member_id = player.member_id;
+        iplay_fetcher_->FetchMemberDetailsAsync(
+            member_id,
+            "",
+            [this, alive, member_id](
+                const MemberDetails& details, const std::string& error) {
+                if (!alive || !*alive) return;
+                if (error.empty()) {
+                    state_store_.UpdatePlayerMemberDetails(member_id, details);
+                }
+            });
     }
 }
 
@@ -783,6 +822,7 @@ std::string MainControlWindow::BrowseYamlFileDialog(const char* dialog_title) {
 }
 
 void MainControlWindow::RenderImGui() {
+    PollMemberDetailsFetches();
     RenderMenuBar();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();

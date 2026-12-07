@@ -1,6 +1,7 @@
 #include "live_renderer/state/live_state_store.hpp"
 #include <algorithm>
 #include <chrono>
+#include <sstream>
 #include "live_renderer/config/global_config.hpp"
 
 namespace live_renderer {
@@ -198,6 +199,46 @@ const PlayerDetailsUpdate* LiveStateStore::FindPlayerDetailsLocked(
     return nullptr;
 }
 
+std::string LiveStateStore::ExtractMemberId(const std::string& raw_id) {
+    if (raw_id.empty()) return "";
+    size_t start = 0;
+    while (start < raw_id.size() && raw_id[start] == ' ') {
+        start++;
+    }
+    if (start >= raw_id.size() || raw_id[start] == '#') {
+        return "";
+    }
+    if (raw_id[start] == '@') {
+        start++;
+    }
+    const std::string trimmed = raw_id.substr(start);
+    std::istringstream iss(trimmed);
+    std::string seg;
+    int parts[3]{};
+    int count = 0;
+    while (std::getline(iss, seg, '-')) {
+        if (count >= 3 || seg.empty()) {
+            return "";
+        }
+        try {
+            size_t idx = 0;
+            int val = std::stoi(seg, &idx);
+            if (idx != seg.size()) {
+                return "";
+            }
+            parts[count++] = val;
+        } catch (...) {
+            return "";
+        }
+    }
+    if (count != 3) {
+        return "";
+    }
+    return std::to_string(parts[0]) + "-" +
+        std::to_string(parts[1]) + "-" +
+        std::to_string(parts[2]);
+}
+
 void LiveStateStore::UpdatePlayerDescription(
     int player_id,
     const std::string& name,
@@ -209,12 +250,16 @@ void LiveStateStore::UpdatePlayerDescription(
     player.id = player_id;
     player.name = name;
     player.entity_id = entity_id;
+    player.member_id = ExtractMemberId(entity_id);
     player.team_id = team_id;
     player.role = role;
 
     // Check if competition details provide picture or team metadata
     const auto* match = FindPlayerDetailsLocked(entity_id, name);
     if (match) {
+        if (player.member_id.empty() && !match->entity_id.empty()) {
+            player.member_id = ExtractMemberId(match->entity_id);
+        }
         player.picture_url = match->picture_url.empty()
             ? default_profile_picture_url_
             : match->picture_url;
@@ -226,6 +271,13 @@ void LiveStateStore::UpdatePlayerDescription(
         }
     } else if (player.picture_url.empty()) {
         player.picture_url = default_profile_picture_url_;
+    }
+
+    if (!player.member_id.empty()) {
+        auto cache_it = member_details_cache_.find(player.member_id);
+        if (cache_it != member_details_cache_.end()) {
+            player.member_details = cache_it->second;
+        }
     }
 
     if (team_id > 0 && state_.teams[team_id].dummy_player_id == player_id) {
@@ -479,6 +531,9 @@ void LiveStateStore::UpdateCompetitionPlayerDetails(
         const auto* match =
             FindPlayerDetailsLocked(player.entity_id, player.name);
         if (match) {
+            if (player.member_id.empty() && !match->entity_id.empty()) {
+                player.member_id = ExtractMemberId(match->entity_id);
+            }
             player.picture_url = match->picture_url.empty()
                 ? default_profile_picture_url_
                 : match->picture_url;
@@ -490,6 +545,26 @@ void LiveStateStore::UpdateCompetitionPlayerDetails(
             }
         } else if (player.picture_url.empty()) {
             player.picture_url = default_profile_picture_url_;
+        }
+        if (!player.member_id.empty() && !player.member_details.has_value()) {
+            auto cache_it = member_details_cache_.find(player.member_id);
+            if (cache_it != member_details_cache_.end()) {
+                player.member_details = cache_it->second;
+            }
+        }
+    }
+    BumpVersionLocked();
+}
+
+void LiveStateStore::UpdatePlayerMemberDetails(
+    const std::string& member_id,
+    const MemberDetails& details) {
+    if (member_id.empty()) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    member_details_cache_[member_id] = details;
+    for (auto& [pid, player] : state_.players) {
+        if (!player.is_dummy && player.member_id == member_id) {
+            player.member_details = details;
         }
     }
     BumpVersionLocked();

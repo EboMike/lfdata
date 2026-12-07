@@ -221,7 +221,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.126");
+        MainControlWindow::GetApplicationVersion(), "0.1.127");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -717,4 +717,63 @@ TEST(MainControlWindowTest, StreamSettingsDialogSaveAndCancel) {
     EXPECT_EQ(reloaded.stream_latency_ms, 2500);
 
     std::filesystem::remove(cfg_path);
+}
+
+TEST(MainControlWindowTest, PollsAndCachesMemberDetailsForPlayers) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    int fetch_count = 0;
+    auto mock_transport = [&](const std::string&,
+                              const std::string&,
+                              const std::string&,
+                              int64_t) -> std::string {
+        fetch_count++;
+        return R"({"requestId":1,"centre":[{"name":"Arena","codename":"EboMike","avatar":"118","joined":"2020-01-01","missions":42,"skillLevelNum":3,"skillLevelName":"Journeyman","summary":[]}]})";
+    };
+    auto iplay_fetcher = std::make_shared<IPlayLaserforceFetcher>(
+        IPlayLaserforceFetcherOptions{}, mock_transport);
+
+    MainControlWindow win(
+        "test_ipl_poll_cfg.yaml",
+        global_cfg,
+        ui_cfg,
+        store,
+        client,
+        nullptr,
+        iplay_fetcher);
+
+    // Non-member pack ID should not trigger fetch; member ID @4-1-101 should.
+    store.UpdatePlayerDescription(1, "Guest", "#101", 1, "scout");
+    store.UpdatePlayerDescription(2, "EboMike", "@4-1-101", 1, "commander");
+    win.PollMemberDetailsFetches();
+
+    // Wait briefly for detached async fetch to update LiveStateStore
+    for (int i = 0; i < 100; ++i) {
+        auto snap = store.GetSnapshot();
+        if (snap.players.count(2) &&
+            snap.players.at(2).member_details.has_value()) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    auto snap = store.GetSnapshot();
+    ASSERT_TRUE(snap.players.count(1));
+    EXPECT_TRUE(snap.players.at(1).member_id.empty());
+    EXPECT_FALSE(snap.players.at(1).member_details.has_value());
+
+    ASSERT_TRUE(snap.players.count(2));
+    EXPECT_EQ(snap.players.at(2).member_id, "4-1-101");
+    ASSERT_TRUE(snap.players.at(2).member_details.has_value());
+    EXPECT_EQ(snap.players.at(2).member_details->centres.size(), 1u);
+    EXPECT_EQ(snap.players.at(2).member_details->centres[0].missions, 42);
+    EXPECT_EQ(fetch_count, 1);
+
+    // Polling again should not re-fetch the same member_id
+    win.PollMemberDetailsFetches();
+    EXPECT_EQ(fetch_count, 1);
 }

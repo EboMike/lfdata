@@ -2,9 +2,11 @@
 #define LIVE_RENDERER_STATE_GAME_STATE_SNAPSHOT_HPP_
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include "live_renderer/iplaylaserforce/member_details.hpp"
 #include "live_renderer/model/scheduled_game.hpp"
 
 namespace live_renderer {
@@ -44,6 +46,8 @@ struct PlayerSnapshot {
     std::string team_name;
     std::string team_logo_url;
     bool down_by_resupply = false;
+    std::string member_id;
+    std::optional<MemberDetails> member_details;
 };
 
 /**
@@ -64,6 +68,8 @@ struct TeamSnapshot {
 struct TargetSnapshot {
     int id = 0;
     std::string entity_id;
+    std::string member_id;
+    std::optional<MemberDetails> member_details;
     std::string name;
     std::string rgb = "#ffffff";
 };

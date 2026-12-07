@@ -4,7 +4,10 @@ This document describes how to fetch member details from the
 [iplaylaserforce.com](http://iplaylaserforce.com/) web backend.
 
 In `live_renderer`, this is implemented by `IPlayLaserforceFetcher` in
-`src/live_renderer/iplaylaserforce/`.
+`src/live_renderer/iplaylaserforce/`. `LiveStateStore` extracts each player's
+3-part `member_id` (from `lflive` `entity_id` such as `@4-1-101` or `lfstats`
+`ipl_id`), and `MainControlWindow` automatically fetches and caches
+`MemberDetails` per `member_id` onto `PlayerSnapshot::member_details`.
 
 ## Member Details
 

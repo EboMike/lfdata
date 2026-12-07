@@ -51,6 +51,10 @@ public:
     void UpdateTeamRankings(const std::vector<int>& team_ids);
 
     void UpdatePlayerDescription(int player_id, const std::string& name, const std::string& entity_id, int team_id, const std::string& role);
+    void UpdatePlayerMemberDetails(
+        const std::string& member_id,
+        const MemberDetails& details);
+    static std::string ExtractMemberId(const std::string& raw_id);
     void UpdatePlayerScore(int player_id, int score);
     void UpdatePlayerLives(int player_id, int lives);
     void UpdatePlayerShots(
@@ -142,6 +146,8 @@ private:
         competition_player_details_;
     std::unordered_map<std::string, PlayerDetailsUpdate>
         competition_player_details_by_name_;
+    std::unordered_map<std::string, MemberDetails>
+        member_details_cache_;
 };
 
 }  // namespace live_renderer

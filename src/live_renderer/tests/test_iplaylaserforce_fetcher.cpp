@@ -6,6 +6,7 @@
 #include <string>
 
 #include "live_renderer/iplaylaserforce/iplaylaserforce_fetcher.hpp"
+#include "live_renderer/state/live_state_store.hpp"
 
 namespace live_renderer {
 namespace {
@@ -155,6 +156,33 @@ TEST(IPlayLaserforceFetcherTest, LoadsFixtureInTestMode) {
     EXPECT_EQ(details.centres[0].codename, "EboMike");
 
     std::filesystem::remove_all(temp_dir);
+}
+
+TEST(IPlayLaserforceFetcherTest, ExtractsMemberIdAndAttachesCachedDetails) {
+    EXPECT_EQ(LiveStateStore::ExtractMemberId("@4-1-101"), "4-1-101");
+    EXPECT_EQ(LiveStateStore::ExtractMemberId("4-1-101"), "4-1-101");
+    EXPECT_EQ(LiveStateStore::ExtractMemberId("#101"), "");
+    EXPECT_EQ(LiveStateStore::ExtractMemberId("#1-2-3"), "");
+    EXPECT_EQ(LiveStateStore::ExtractMemberId("invalid"), "");
+    EXPECT_EQ(LiveStateStore::ExtractMemberId(""), "");
+
+    LiveStateStore store;
+    // Player arrives with pack ID only, then competition details provide ipl_id
+    store.UpdatePlayerDescription(1, "EboMike", "#101", 1, "commander");
+    EXPECT_EQ(store.GetSnapshot().players.at(1).member_id, "");
+
+    store.UpdateCompetitionPlayerDetails({
+        {"7-8-9", "EboMike", "pic.png", "Red", "logo.png"},
+    });
+    EXPECT_EQ(store.GetSnapshot().players.at(1).member_id, "7-8-9");
+
+    const MemberDetails details =
+        IPlayLaserforceFetcher::ParseMemberDetailsJson(
+            kSampleMemberDetailsJson);
+    store.UpdatePlayerMemberDetails("7-8-9", details);
+    auto snap = store.GetSnapshot();
+    ASSERT_TRUE(snap.players.at(1).member_details.has_value());
+    EXPECT_EQ(snap.players.at(1).member_details->centres[0].missions, 1610);
 }
 
 }  // namespace

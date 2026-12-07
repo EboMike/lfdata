@@ -28,6 +28,7 @@
 #include "live_renderer/windows/main_control_window.hpp"
 #include "live_renderer/windows/ui_editor_window.hpp"
 #include "live_renderer/diagnostics/crash_handler.hpp"
+#include "live_renderer/iplaylaserforce/iplaylaserforce_fetcher.hpp"
 #include "live_renderer/lfstats/lfstats_fetcher.hpp"
 #include "live_renderer/version.hpp"
 #include "live_renderer/windows/window_manager.hpp"
@@ -190,8 +191,13 @@ int main(int argc, char* argv[]) {
     if (!lfstats_api_key.empty()) {
         stats_fetcher->SetApiKey(lfstats_api_key);
     }
+    live_renderer::IPlayLaserforceFetcherOptions iplay_opts;
+    iplay_opts.test_mode = lfstats_test_mode;
+    auto iplay_fetcher =
+        std::make_shared<live_renderer::IPlayLaserforceFetcher>(iplay_opts);
     live_renderer::MainControlWindow control_window(
-        config_path, global_cfg, ui_cfg, state_store, client, stats_fetcher);
+        config_path, global_cfg, ui_cfg, state_store, client,
+        stats_fetcher, iplay_fetcher);
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
     live_renderer::FeedStreamManager feed_stream_manager;
