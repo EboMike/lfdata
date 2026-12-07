@@ -54,6 +54,8 @@ public:
     void UpdatePlayerMemberDetails(
         const std::string& member_id,
         const MemberDetails& details);
+    void UpdatePlayerSm5RoleStatsBatch(
+        const std::vector<PlayerSm5RoleStats>& stats_list);
     static std::string ExtractMemberId(const std::string& raw_id);
     void UpdatePlayerScore(int player_id, int score);
     void UpdatePlayerLives(int player_id, int lives);
@@ -148,6 +150,8 @@ private:
         competition_player_details_by_name_;
     std::unordered_map<std::string, MemberDetails>
         member_details_cache_;
+    std::unordered_map<std::string, PlayerSm5RoleStats>
+        sm5_role_stats_cache_;
 };
 
 }  // namespace live_renderer

@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <regex>
 #include <sstream>
 #include <stdexcept>
@@ -134,8 +135,10 @@ std::string WideToUtf8(const std::wstring& wstr) {
     return result;
 }
 
-std::string DefaultWinHttpTransport(
+std::string DefaultWinHttpRequest(
+    const wchar_t* method,
     const std::string& url_str,
+    const std::string& body,
     const std::string& user_agent,
     const std::string& api_key,
     int64_t timeout_ms) {
@@ -181,7 +184,7 @@ std::string DefaultWinHttpTransport(
                            ? WINHTTP_FLAG_SECURE
                            : 0;
     HINTERNET hRequest = WinHttpOpenRequest(
-        hConnect, L"GET", path.c_str(), nullptr,
+        hConnect, method, path.c_str(), nullptr,
         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, open_flags);
     if (!hRequest) {
         WinHttpCloseHandle(hConnect);
@@ -190,15 +193,22 @@ std::string DefaultWinHttpTransport(
     }
 
     std::wstring headers = L"Accept: application/json\r\n";
+    if (!body.empty()) {
+        headers += L"Content-Type: application/json\r\n";
+    }
     if (!api_key.empty()) {
         std::wstring wide_key = Utf8ToWide(api_key);
         headers += L"Authorization: Bearer " + wide_key + L"\r\n";
         headers += L"X-API-Key: " + wide_key + L"\r\n";
     }
 
+    LPVOID body_ptr = body.empty()
+        ? WINHTTP_NO_REQUEST_DATA
+        : const_cast<char*>(body.data());
+    DWORD body_len = static_cast<DWORD>(body.size());
     BOOL sent = WinHttpSendRequest(
         hRequest, headers.c_str(), static_cast<DWORD>(-1),
-        nullptr, 0, 0, 0);
+        body_ptr, body_len, body_len, 0);
     if (!sent || !WinHttpReceiveResponse(hRequest, nullptr)) {
         WinHttpCloseHandle(hRequest);
         WinHttpCloseHandle(hConnect);
@@ -247,6 +257,25 @@ std::string DefaultWinHttpTransport(
     WinHttpCloseHandle(hConnect);
     WinHttpCloseHandle(hSession);
     return response;
+}
+
+std::string DefaultWinHttpTransport(
+    const std::string& url_str,
+    const std::string& user_agent,
+    const std::string& api_key,
+    int64_t timeout_ms) {
+    return DefaultWinHttpRequest(
+        L"GET", url_str, "", user_agent, api_key, timeout_ms);
+}
+
+std::string DefaultWinHttpPostTransport(
+    const std::string& url_str,
+    const std::string& body,
+    const std::string& user_agent,
+    const std::string& api_key,
+    int64_t timeout_ms) {
+    return DefaultWinHttpRequest(
+        L"POST", url_str, body, user_agent, api_key, timeout_ms);
 }
 
 std::string DefaultWinHttpTransport(
@@ -504,6 +533,81 @@ std::vector<CompetitionPlayerInfo> ConvertNodeToCompetitionPlayers(
     return result;
 }
 
+constexpr size_t kMaxQueryPlayersPerRequest = 10;
+
+std::string JsonEscape(const std::string& input) {
+    std::string out;
+    out.reserve(input.size() + 4);
+    for (unsigned char ch : input) {
+        switch (ch) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (ch < 0x20) {
+                    char buf[8];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", ch);
+                    out += buf;
+                } else {
+                    out.push_back(static_cast<char>(ch));
+                }
+                break;
+        }
+    }
+    return out;
+}
+
+std::string ToLowerStr(const std::string& input) {
+    std::string out = input;
+    std::transform(
+        out.begin(),
+        out.end(),
+        out.begin(),
+        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    return out;
+}
+
+std::string StripLeadingHash(const std::string& input) {
+    if (!input.empty() && input[0] == '#') {
+        return input.substr(1);
+    }
+    return input;
+}
+
+bool MatchesRequestedPlayerId(
+    const PlayerSm5RoleStats& stats,
+    const std::string& requested_id) {
+    const std::string req_lower = ToLowerStr(TrimWhitespace(requested_id));
+    if (req_lower.empty()) return false;
+    const std::string req_no_hash = StripLeadingHash(req_lower);
+
+    if (!stats.ipl_id.empty()) {
+        const std::string ipl_lower = ToLowerStr(stats.ipl_id);
+        if (ipl_lower == req_lower ||
+            StripLeadingHash(ipl_lower) == req_no_hash) {
+            return true;
+        }
+    }
+    if (!stats.member_id.empty() &&
+        ToLowerStr(stats.member_id) == req_lower) {
+        return true;
+    }
+    if (!stats.callsign.empty() &&
+        ToLowerStr(stats.callsign) == req_lower) {
+        return true;
+    }
+    return false;
+}
+
+bool IsNotFoundOrBadRequestError(const std::string& msg) {
+    return msg.find("HTTP 404") != std::string::npos ||
+           msg.find("HTTP 400") != std::string::npos;
+}
+
 }  // namespace
 
 LFStatsFetcher::LFStatsFetcher()
@@ -570,6 +674,18 @@ void LFStatsFetcher::SetHttpTransport(HttpTransport transport) {
 void LFStatsFetcher::SetHttpTransport(HttpTransportWithKey transport) {
     std::lock_guard<std::mutex> lock(options_mutex_);
     http_transport_with_key_ = std::move(transport);
+}
+
+void LFStatsFetcher::SetHttpPostTransport(HttpPostTransport transport) {
+    std::lock_guard<std::mutex> lock(options_mutex_);
+    http_post_transport_ = std::move(transport);
+}
+
+bool LFStatsFetcher::CanQueryPlayerStats() const {
+    std::lock_guard<std::mutex> lock(options_mutex_);
+    return options_.test_mode ||
+           !options_.api_key.empty() ||
+           static_cast<bool>(http_post_transport_);
 }
 
 std::string LFStatsFetcher::GetApiKey() const {
@@ -747,6 +863,66 @@ std::string LFStatsFetcher::FetchRemoteJson(const std::string& endpoint_path) {
             }
         }
         std::cerr << "[lfstats] Error fetching " << full_url << ": "
+                  << msg << "\n";
+        throw std::runtime_error(msg);
+    }
+}
+
+std::string LFStatsFetcher::PostRemoteJson(
+    const std::string& endpoint_path,
+    const std::string& json_body) {
+    std::string base_url;
+    std::string user_agent;
+    std::string api_key;
+    int64_t timeout_ms = 0;
+    HttpPostTransport custom_post_transport;
+    {
+        std::lock_guard<std::mutex> lock(options_mutex_);
+        base_url = options_.base_url;
+        user_agent = options_.user_agent;
+        api_key = options_.api_key;
+        timeout_ms = options_.timeout_ms;
+        custom_post_transport = http_post_transport_;
+    }
+
+    while (!base_url.empty() && base_url.back() == '/') {
+        base_url.pop_back();
+    }
+    std::string norm_path = (endpoint_path.empty() || endpoint_path[0] != '/')
+                                ? ("/" + endpoint_path)
+                                : endpoint_path;
+    std::string full_url = base_url + norm_path;
+    std::cout << "[lfstats] [LIVE MODE] Posting JSON to "
+              << full_url << "...\n";
+
+    try {
+        if (custom_post_transport) {
+            return custom_post_transport(
+                full_url, json_body, user_agent, api_key, timeout_ms);
+        }
+
+#ifdef _WIN32
+        return DefaultWinHttpPostTransport(
+            full_url, json_body, user_agent, api_key, timeout_ms);
+#else
+        throw std::runtime_error(
+            "Direct HTTP POST transport not implemented on non-Windows "
+            "platforms.");
+#endif
+    } catch (const std::exception& e) {
+        std::string msg = e.what();
+        const bool is_auth_error =
+            msg.find("HTTP 401") != std::string::npos ||
+            msg.find("HTTP 403") != std::string::npos;
+        if (is_auth_error && msg.find("API key") == std::string::npos) {
+            if (api_key.empty()) {
+                msg += ": LFStats API key is missing "
+                       "(set LFSTATS_API_KEY in .env or --lfstats-api-key).";
+            } else {
+                msg += ": LFStats API key is incorrect or unauthorized.";
+            }
+        }
+        std::cerr << "[lfstats] Error posting to " << full_url << ": "
                   << msg << "\n";
         throw std::runtime_error(msg);
     }
@@ -1114,6 +1290,232 @@ void LFStatsFetcher::FetchCompetitionPlayerDetailsAsync(
             callback({}, e.what());
         } catch (...) {
             callback({}, "Unknown error occurred while fetching player details.");
+        }
+    });
+}
+
+std::string LFStatsFetcher::BuildPlayerSm5RoleStatsRequestBody(
+    const std::vector<std::string>& player_ids) {
+    std::ostringstream oss;
+    oss << "{\"players\":[";
+    bool first = true;
+    for (const auto& id : player_ids) {
+        const std::string trimmed = TrimWhitespace(id);
+        if (trimmed.empty()) continue;
+        if (!first) oss << ",";
+        first = false;
+        oss << "\"" << JsonEscape(trimmed) << "\"";
+    }
+    oss << "],\"scope\":{\"game_type\":\"sm5\"},"
+        << "\"metrics\":[\"games\"],"
+        << "\"breakdown\":[\"position\"],"
+        << "\"include_rating\":false,"
+        << "\"include_baseline\":false}";
+    return oss.str();
+}
+
+std::vector<PlayerSm5RoleStats> LFStatsFetcher::ParsePlayerSm5RoleStatsJson(
+    const std::string& raw_json) {
+    YAML::Node doc = YAML::Load(raw_json);
+    if (!doc.IsMap()) {
+        throw std::runtime_error("Expected JSON object for player_stats.");
+    }
+
+    YAML::Node players_node;
+    if (doc["data"] && doc["data"].IsMap() && doc["data"]["players"]) {
+        players_node = doc["data"]["players"];
+    } else if (doc["players"]) {
+        players_node = doc["players"];
+    } else {
+        throw std::runtime_error(
+            "Expected data.players array in player_stats response.");
+    }
+
+    if (!players_node.IsSequence()) {
+        throw std::runtime_error("Expected players to be a list.");
+    }
+
+    std::vector<PlayerSm5RoleStats> results;
+    results.reserve(players_node.size());
+    for (size_t i = 0; i < players_node.size(); ++i) {
+        const auto& item = players_node[i];
+        if (!item.IsMap()) continue;
+
+        PlayerSm5RoleStats stats;
+        if (item["ipl_id"] && !item["ipl_id"].IsNull()) {
+            stats.ipl_id = TrimWhitespace(item["ipl_id"].as<std::string>());
+        }
+        if (item["member_id"] && !item["member_id"].IsNull()) {
+            stats.member_id = TrimWhitespace(
+                item["member_id"].as<std::string>());
+        }
+        if (item["callsign"] && !item["callsign"].IsNull()) {
+            stats.callsign = TrimWhitespace(item["callsign"].as<std::string>());
+        }
+
+        if (item["breakdown"] && item["breakdown"].IsSequence()) {
+            const auto& breakdown = item["breakdown"];
+            for (size_t j = 0; j < breakdown.size(); ++j) {
+                const auto& cell = breakdown[j];
+                if (!cell.IsMap()) continue;
+                std::string pos;
+                if (cell["position"] && !cell["position"].IsNull()) {
+                    pos = TrimWhitespace(cell["position"].as<std::string>());
+                }
+                int games = 0;
+                if (cell["games"] && !cell["games"].IsNull()) {
+                    games = cell["games"].as<int>();
+                }
+                if (!pos.empty() && games > 0) {
+                    stats.roles.push_back({pos, games});
+                }
+            }
+        }
+
+        std::stable_sort(
+            stats.roles.begin(),
+            stats.roles.end(),
+            [](const PlayerSm5RoleCount& a, const PlayerSm5RoleCount& b) {
+                if (a.games != b.games) return a.games > b.games;
+                return a.role < b.role;
+            });
+
+        results.push_back(std::move(stats));
+    }
+    return results;
+}
+
+std::vector<PlayerSm5RoleStats> LFStatsFetcher::FetchPlayerSm5RoleStats(
+    const std::vector<std::string>& player_ids) {
+    std::vector<std::string> unique_ids;
+    unique_ids.reserve(player_ids.size());
+    for (const auto& raw_id : player_ids) {
+        std::string trimmed = TrimWhitespace(raw_id);
+        if (trimmed.empty()) continue;
+        if (std::find(unique_ids.begin(), unique_ids.end(), trimmed) ==
+            unique_ids.end()) {
+            unique_ids.push_back(std::move(trimmed));
+        }
+    }
+    if (unique_ids.empty()) {
+        return {};
+    }
+
+    bool test_mode = false;
+    std::string test_dir;
+    {
+        std::lock_guard<std::mutex> lock(options_mutex_);
+        test_mode = options_.test_mode;
+        test_dir = options_.test_data_dir;
+    }
+
+    if (test_mode) {
+        std::filesystem::path base(test_dir);
+        std::vector<std::string> candidates;
+        if (unique_ids.size() == 1) {
+            const std::string& id = unique_ids[0];
+            const std::string clean_id = StripLeadingHash(id);
+            candidates.push_back(
+                (base / "query" / "player_stats" / (id + ".json")).string());
+            if (clean_id != id) {
+                candidates.push_back(
+                    (base / "query" / "player_stats" /
+                     (clean_id + ".json")).string());
+            }
+            candidates.push_back(
+                (base / ("player_stats_" + id + ".json")).string());
+            if (clean_id != id) {
+                candidates.push_back(
+                    (base / ("player_stats_" + clean_id + ".json")).string());
+            }
+        }
+        candidates.push_back((base / "query" / "player_stats.json").string());
+        candidates.push_back((base / "player_stats.json").string());
+
+        const std::string raw_json = LoadLocalFixture(
+            candidates, "SM5 role stats");
+        auto parsed = ParsePlayerSm5RoleStatsJson(raw_json);
+        if (unique_ids.size() == 1 && parsed.size() == 1) {
+            return parsed;
+        }
+        std::vector<PlayerSm5RoleStats> matched;
+        for (const auto& entry : parsed) {
+            for (const auto& req_id : unique_ids) {
+                if (MatchesRequestedPlayerId(entry, req_id)) {
+                    matched.push_back(entry);
+                    break;
+                }
+            }
+        }
+        return matched;
+    }
+
+    std::vector<PlayerSm5RoleStats> all_results;
+    for (size_t offset = 0;
+         offset < unique_ids.size();
+         offset += kMaxQueryPlayersPerRequest) {
+        const size_t end = (std::min)(
+            unique_ids.size(), offset + kMaxQueryPlayersPerRequest);
+        std::vector<std::string> batch(
+            unique_ids.begin() + offset, unique_ids.begin() + end);
+
+        try {
+            const std::string raw_json = PostRemoteJson(
+                "/query/v1/player_stats",
+                BuildPlayerSm5RoleStatsRequestBody(batch));
+            auto parsed = ParsePlayerSm5RoleStatsJson(raw_json);
+            all_results.insert(
+                all_results.end(),
+                std::make_move_iterator(parsed.begin()),
+                std::make_move_iterator(parsed.end()));
+        } catch (const std::exception& e) {
+            if (!IsNotFoundOrBadRequestError(e.what())) {
+                throw;
+            }
+            if (batch.size() > 1) {
+                for (const auto& single_id : batch) {
+                    try {
+                        const std::string raw_json = PostRemoteJson(
+                            "/query/v1/player_stats",
+                            BuildPlayerSm5RoleStatsRequestBody({single_id}));
+                        auto parsed = ParsePlayerSm5RoleStatsJson(raw_json);
+                        all_results.insert(
+                            all_results.end(),
+                            std::make_move_iterator(parsed.begin()),
+                            std::make_move_iterator(parsed.end()));
+                    } catch (const std::exception& single_err) {
+                        if (!IsNotFoundOrBadRequestError(single_err.what())) {
+                            throw;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return all_results;
+}
+
+std::future<std::vector<PlayerSm5RoleStats>>
+LFStatsFetcher::FetchPlayerSm5RoleStatsAsync(
+    const std::vector<std::string>& player_ids) {
+    return EnqueueTask([this, player_ids]() {
+        return FetchPlayerSm5RoleStats(player_ids);
+    });
+}
+
+void LFStatsFetcher::FetchPlayerSm5RoleStatsAsync(
+    const std::vector<std::string>& player_ids,
+    PlayerSm5RoleStatsCallback callback) {
+    EnqueueTask([this, player_ids, callback = std::move(callback)]() {
+        try {
+            auto result = FetchPlayerSm5RoleStats(player_ids);
+            callback(result, "");
+        } catch (const std::exception& e) {
+            callback({}, e.what());
+        } catch (...) {
+            callback(
+                {},
+                "Unknown error occurred while fetching player SM5 role stats.");
         }
     });
 }

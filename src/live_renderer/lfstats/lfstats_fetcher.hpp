@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "live_renderer/lfstats/competition_info.hpp"
+#include "live_renderer/lfstats/player_sm5_role_stats.hpp"
 #include "live_renderer/model/competition_team.hpp"
 #include "live_renderer/model/scheduled_game.hpp"
 
@@ -88,6 +89,13 @@ public:
         const std::string& api_key,
         int64_t timeout_ms)>;
 
+    using HttpPostTransport = std::function<std::string(
+        const std::string& url,
+        const std::string& body,
+        const std::string& user_agent,
+        const std::string& api_key,
+        int64_t timeout_ms)>;
+
     using CompetitionsCallback = std::function<void(
         const std::vector<CompetitionInfo>&,
         const std::string& error)>;
@@ -102,6 +110,10 @@ public:
 
     using PlayersCallback = std::function<void(
         const std::vector<CompetitionPlayerInfo>&,
+        const std::string& error)>;
+
+    using PlayerSm5RoleStatsCallback = std::function<void(
+        const std::vector<PlayerSm5RoleStats>&,
         const std::string& error)>;
 
     /**
@@ -145,6 +157,19 @@ public:
      * @param transport Pluggable transport function accepting API key.
      */
     void SetHttpTransport(HttpTransportWithKey transport);
+
+    /**
+     * Sets a custom HTTP POST transport function (e.g. for testing or mocking).
+     * @param transport Pluggable HTTP POST transport accepting body and API key.
+     */
+    void SetHttpPostTransport(HttpPostTransport transport);
+
+    /**
+     * Checks whether Query API requests can be executed (test mode, API key set,
+     * or custom POST transport configured).
+     * @return True if Query API calls should be attempted.
+     */
+    bool CanQueryPlayerStats() const;
 
     /**
      * Gets the configured API key for LFstats queries.
@@ -308,6 +333,32 @@ public:
     std::vector<CompetitionPlayerInfo> FetchCompetitionPlayerDetails(
         const std::string& competition_slug);
 
+    /**
+     * Builds the JSON request body for POST /api/query/v1/player_stats.
+     * @param player_ids Up to 10 player identifiers (IPL IDs, member IDs, or callsigns).
+     * @return Serialized JSON string.
+     */
+    static std::string BuildPlayerSm5RoleStatsRequestBody(
+        const std::vector<std::string>& player_ids);
+
+    /**
+     * Parses a JSON response from POST /api/query/v1/player_stats.
+     * @param raw_json Raw JSON response text.
+     * @return Vector of PlayerSm5RoleStats sorted per player by games descending.
+     * @throws std::runtime_error On invalid JSON structure.
+     */
+    static std::vector<PlayerSm5RoleStats> ParsePlayerSm5RoleStatsJson(
+        const std::string& raw_json);
+
+    /**
+     * Fetches SM5 role game counts for one or more players via the Query API.
+     * Automatically chunks requests into batches of up to 10 players.
+     * @param player_ids Player identifiers (IPL IDs, member IDs, or callsigns).
+     * @return Vector of PlayerSm5RoleStats for resolved players.
+     */
+    std::vector<PlayerSm5RoleStats> FetchPlayerSm5RoleStats(
+        const std::vector<std::string>& player_ids);
+
     // --- Asynchronous Future-based methods (Non-blocking) ---
 
     /**
@@ -371,6 +422,14 @@ public:
     std::future<std::vector<CompetitionPlayerInfo>>
     FetchCompetitionPlayerDetailsAsync(const std::string& competition_slug);
 
+    /**
+     * Fetches SM5 role game counts asynchronously via background thread.
+     * @param player_ids Player identifiers (IPL IDs, member IDs, or callsigns).
+     * @return std::future holding vector of PlayerSm5RoleStats.
+     */
+    std::future<std::vector<PlayerSm5RoleStats>>
+    FetchPlayerSm5RoleStatsAsync(const std::vector<std::string>& player_ids);
+
     // --- Asynchronous Callback-based methods (Non-blocking) ---
 
     /**
@@ -416,8 +475,20 @@ public:
         const std::string& competition_slug,
         PlayersCallback callback);
 
+    /**
+     * Fetches SM5 role game counts asynchronously and invokes callback.
+     * @param player_ids Player identifiers (IPL IDs, member IDs, or callsigns).
+     * @param callback Function receiving vector of PlayerSm5RoleStats and error.
+     */
+    void FetchPlayerSm5RoleStatsAsync(
+        const std::vector<std::string>& player_ids,
+        PlayerSm5RoleStatsCallback callback);
+
 private:
     std::string FetchRemoteJson(const std::string& endpoint_path);
+    std::string PostRemoteJson(
+        const std::string& endpoint_path,
+        const std::string& json_body);
     std::string LoadLocalFixture(
         const std::vector<std::string>& candidate_paths,
         const std::string& item_description);
@@ -433,6 +504,7 @@ private:
     mutable std::mutex options_mutex_;
     HttpTransport http_transport_;
     HttpTransportWithKey http_transport_with_key_;
+    HttpPostTransport http_post_transport_;
 
     // Thread pool state
     std::vector<std::thread> workers_;

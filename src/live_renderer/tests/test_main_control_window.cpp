@@ -221,7 +221,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.128");
+        MainControlWindow::GetApplicationVersion(), "0.1.129");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -776,4 +776,87 @@ TEST(MainControlWindowTest, PollsAndCachesMemberDetailsForPlayers) {
     // Polling again should not re-fetch the same member_id
     win.PollMemberDetailsFetches();
     EXPECT_EQ(fetch_count, 1);
+}
+
+TEST(MainControlWindowTest, PollSm5RoleStatsFetchesOnceAndAttachesToStore) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    auto stats_fetcher = std::make_shared<LFStatsFetcher>(false);
+    stats_fetcher->SetApiKey("query_key_test");
+
+    int post_count = 0;
+    stats_fetcher->SetHttpPostTransport(
+        [&](const std::string&,
+            const std::string&,
+            const std::string&,
+            const std::string&,
+            int64_t) -> std::string {
+            post_count++;
+            return R"({
+                "data": {
+                    "players": [
+                        {
+                            "ipl_id": "#3HcR6fG",
+                            "member_id": null,
+                            "callsign": "Sabo",
+                            "breakdown": [
+                                { "position": "commander", "games": 300 },
+                                { "position": "scout", "games": 150 }
+                            ]
+                        },
+                        {
+                            "ipl_id": "#999999",
+                            "member_id": "4-1-101",
+                            "callsign": "EboMike",
+                            "breakdown": [
+                                { "position": "heavy", "games": 88 }
+                            ]
+                        }
+                    ]
+                }
+            })";
+        });
+
+    MainControlWindow win(
+        "test_sm5_poll_cfg.yaml",
+        global_cfg,
+        ui_cfg,
+        store,
+        client,
+        stats_fetcher);
+
+    store.UpdatePlayerDescription(1, "Sabo", "#3HcR6fG", 1, "commander");
+    store.UpdatePlayerDescription(2, "EboMike", "@4-1-101", 1, "heavy");
+    win.PollSm5RoleStatsFetches();
+
+    for (int i = 0; i < 100; ++i) {
+        auto snap = store.GetSnapshot();
+        if (snap.players.count(1) &&
+            snap.players.at(1).sm5_role_stats.has_value() &&
+            snap.players.count(2) &&
+            snap.players.at(2).sm5_role_stats.has_value()) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    auto snap = store.GetSnapshot();
+    ASSERT_TRUE(snap.players.at(1).sm5_role_stats.has_value());
+    ASSERT_EQ(snap.players.at(1).sm5_role_stats->roles.size(), 2u);
+    EXPECT_EQ(snap.players.at(1).sm5_role_stats->roles[0].role, "commander");
+    EXPECT_EQ(snap.players.at(1).sm5_role_stats->roles[0].games, 300);
+
+    ASSERT_TRUE(snap.players.at(2).sm5_role_stats.has_value());
+    ASSERT_EQ(snap.players.at(2).sm5_role_stats->roles.size(), 1u);
+    EXPECT_EQ(snap.players.at(2).sm5_role_stats->roles[0].role, "heavy");
+    EXPECT_EQ(snap.players.at(2).sm5_role_stats->roles[0].games, 88);
+    EXPECT_EQ(post_count, 1);
+
+    // Polling again must not re-fetch the same players
+    win.PollSm5RoleStatsFetches();
+    EXPECT_EQ(post_count, 1);
 }

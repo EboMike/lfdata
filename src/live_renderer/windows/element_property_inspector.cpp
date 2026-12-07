@@ -1411,6 +1411,12 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Player's #2 most played center and mission count, or empty."},
         {"{player_top_center_3}", "Player",
          "Player's #3 most played center and mission count, or empty."},
+        {"{player_top_sm5_role_1}", "Player",
+         "Player's #1 most played SM5 role and game count, or empty."},
+        {"{player_top_sm5_role_2}", "Player",
+         "Player's #2 most played SM5 role and game count, or empty."},
+        {"{player_top_sm5_role_3}", "Player",
+         "Player's #3 most played SM5 role and game count, or empty."},
     };
     return kTemplateArgs;
 }

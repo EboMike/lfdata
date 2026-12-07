@@ -251,6 +251,10 @@ void LiveStateStore::UpdatePlayerDescription(
     player.name = name;
     player.entity_id = entity_id;
     player.member_id = ExtractMemberId(entity_id);
+    if (!entity_id.empty() && entity_id[0] == '#' &&
+        ExtractMemberId(entity_id.substr(1)).empty()) {
+        player.ipl_id = entity_id;
+    }
     player.team_id = team_id;
     player.role = role;
 
@@ -259,6 +263,10 @@ void LiveStateStore::UpdatePlayerDescription(
     if (match) {
         if (player.member_id.empty() && !match->entity_id.empty()) {
             player.member_id = ExtractMemberId(match->entity_id);
+        }
+        if (player.ipl_id.empty() && !match->entity_id.empty() &&
+            match->entity_id[0] == '#') {
+            player.ipl_id = match->entity_id;
         }
         player.picture_url = match->picture_url.empty()
             ? default_profile_picture_url_
@@ -277,6 +285,22 @@ void LiveStateStore::UpdatePlayerDescription(
         auto cache_it = member_details_cache_.find(player.member_id);
         if (cache_it != member_details_cache_.end()) {
             player.member_details = cache_it->second;
+        }
+    }
+
+    if (!player.sm5_role_stats.has_value()) {
+        const std::string keys[] = {
+            ToLowerTrim(player.ipl_id),
+            ToLowerTrim(player.member_id),
+            ToLowerTrim(player.entity_id)
+        };
+        for (const auto& k : keys) {
+            if (k.empty()) continue;
+            auto rit = sm5_role_stats_cache_.find(k);
+            if (rit != sm5_role_stats_cache_.end()) {
+                player.sm5_role_stats = rit->second;
+                break;
+            }
         }
     }
 
@@ -534,6 +558,10 @@ void LiveStateStore::UpdateCompetitionPlayerDetails(
             if (player.member_id.empty() && !match->entity_id.empty()) {
                 player.member_id = ExtractMemberId(match->entity_id);
             }
+            if (player.ipl_id.empty() && !match->entity_id.empty() &&
+                match->entity_id[0] == '#') {
+                player.ipl_id = match->entity_id;
+            }
             player.picture_url = match->picture_url.empty()
                 ? default_profile_picture_url_
                 : match->picture_url;
@@ -552,6 +580,21 @@ void LiveStateStore::UpdateCompetitionPlayerDetails(
                 player.member_details = cache_it->second;
             }
         }
+        if (!player.sm5_role_stats.has_value()) {
+            const std::string keys[] = {
+                ToLowerTrim(player.ipl_id),
+                ToLowerTrim(player.member_id),
+                ToLowerTrim(player.entity_id)
+            };
+            for (const auto& k : keys) {
+                if (k.empty()) continue;
+                auto rit = sm5_role_stats_cache_.find(k);
+                if (rit != sm5_role_stats_cache_.end()) {
+                    player.sm5_role_stats = rit->second;
+                    break;
+                }
+            }
+        }
     }
     BumpVersionLocked();
 }
@@ -565,6 +608,45 @@ void LiveStateStore::UpdatePlayerMemberDetails(
     for (auto& [pid, player] : state_.players) {
         if (!player.is_dummy && player.member_id == member_id) {
             player.member_details = details;
+        }
+    }
+    BumpVersionLocked();
+}
+
+void LiveStateStore::UpdatePlayerSm5RoleStatsBatch(
+    const std::vector<PlayerSm5RoleStats>& stats_list) {
+    if (stats_list.empty()) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const auto& stats : stats_list) {
+        const std::string ipl_key = ToLowerTrim(stats.ipl_id);
+        const std::string ipl_norm = ToLowerTrim(
+            NormalizeEntityId(stats.ipl_id));
+        const std::string mem_key = ToLowerTrim(stats.member_id);
+        if (!ipl_key.empty()) sm5_role_stats_cache_[ipl_key] = stats;
+        if (!ipl_norm.empty()) sm5_role_stats_cache_[ipl_norm] = stats;
+        if (!mem_key.empty()) sm5_role_stats_cache_[mem_key] = stats;
+
+        for (auto& [pid, player] : state_.players) {
+            if (player.is_dummy) continue;
+            const std::string p_ipl = ToLowerTrim(player.ipl_id);
+            const std::string p_mem = ToLowerTrim(player.member_id);
+            const std::string p_ent = ToLowerTrim(player.entity_id);
+            const std::string p_ent_norm = ToLowerTrim(
+                NormalizeEntityId(player.entity_id));
+
+            const bool match_ipl = !ipl_key.empty() && (
+                p_ipl == ipl_key || p_ent == ipl_key ||
+                (!ipl_norm.empty() && p_ent_norm == ipl_norm));
+            const bool match_mem = !mem_key.empty() && p_mem == mem_key;
+            if (match_ipl || match_mem) {
+                player.sm5_role_stats = stats;
+                if (player.ipl_id.empty() && !stats.ipl_id.empty()) {
+                    player.ipl_id = stats.ipl_id;
+                }
+                if (player.member_id.empty() && !stats.member_id.empty()) {
+                    player.member_id = stats.member_id;
+                }
+            }
         }
     }
     BumpVersionLocked();

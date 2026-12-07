@@ -91,3 +91,23 @@ In test mode (`test_mode=True`), reads from local JSON fixtures located
 under `tests/fixtures/lfstats/` (or custom `test_data_dir`).
 
 ### Lookup a player by entity ID
+
+### Player SM5 role counts (Query API)
+
+API call: `POST /api/query/v1/player_stats`
+
+Fetched in `live_renderer` by `LFStatsFetcher::FetchPlayerSm5RoleStats` with
+`scope.game_type = "sm5"`, `metrics = ["games"]`, and `breakdown = ["position"]`
+in batches of up to 10 player identifiers (`ipl_id`, `member_id`, or `entity_id`).
+Returns `PlayerSm5RoleStats` per resolved player containing per-role SM5 game
+counts sorted descending by games played.
+
+NOTE: This call requires an API key with `query:read` permission.
+
+In test mode (`test_mode=True`), reads from `query/player_stats/<id>.json`,
+`player_stats_<id>.json`, `query/player_stats.json`, or `player_stats.json`
+under `tests/fixtures/lfstats/` (or custom `test_data_dir`).
+
+`MainControlWindow::PollSm5RoleStatsFetches()` automatically fetches and caches
+`PlayerSm5RoleStats` onto `PlayerSnapshot::sm5_role_stats` via `LiveStateStore`
+when Query API credentials (or test mode) are available.

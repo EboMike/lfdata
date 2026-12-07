@@ -921,4 +921,77 @@ TEST(TextComponentTest, ResolvesPlayerTopCentersSortedByMissions) {
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_center_1", p), "");
 }
 
+TEST(TextComponentTest, ResolvesPlayerTopSm5RolesSortedByGames) {
+    PlayerSnapshot p;
+    p.name = "EboMike";
+
+    // Without sm5_role_stats, all top SM5 role placeholders resolve to empty
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_sm5_role_1", p), "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_sm5_role_1}|{player_top_sm5_role_2}|"
+            "{player_top_sm5_role_3}"),
+        "||");
+
+    PlayerSm5RoleStats stats;
+    stats.ipl_id = "#1234567";
+    stats.roles = {
+        {.role = "ammo", .games = 45},
+        {.role = "commander", .games = 300},
+        {.role = "medic", .games = 12},
+        {.role = "scout", .games = 180},
+        {.role = "heavy", .games = 90},
+    };
+    p.sm5_role_stats = stats;
+
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_sm5_role_1", p),
+        "Commander (300)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_sm5_role_2", p),
+        "Scout (180)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_sm5_role_3", p),
+        "Heavy (90)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_sm5_role_1} / {player_top_sm5_role_2} / "
+            "{player_top_sm5_role_3}"),
+        "Commander (300) / Scout (180) / Heavy (90)");
+
+    // With only 1 role (plus a 0-game entry), #2 and #3 are empty
+    p.sm5_role_stats->roles = {
+        {.role = "medic", .games = 75},
+        {.role = "ammo", .games = 0},
+    };
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_sm5_role_1}|{player_top_sm5_role_2}|"
+            "{player_top_sm5_role_3}"),
+        "Medic (75)||");
+
+    // With 2 roles, #3 is empty
+    p.sm5_role_stats->roles = {
+        {.role = "ammo", .games = 50},
+        {.role = "heavy", .games = 120},
+    };
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_sm5_role_1}|{player_top_sm5_role_2}|"
+            "{player_top_sm5_role_3}"),
+        "Heavy (120)|Ammo (50)|");
+
+    // Dummy players always resolve to empty
+    p.is_dummy = true;
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_sm5_role_1", p), "");
+}
+
 

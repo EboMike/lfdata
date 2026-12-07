@@ -74,6 +74,7 @@ void MainControlWindow::SetStatsFetcher(
     std::shared_ptr<LFStatsFetcher> fetcher,
     bool auto_fetch) {
     stats_fetcher_ = std::move(fetcher);
+    last_sm5_role_poll_version_ = 0;
     if (auto_fetch && stats_fetcher_) {
         StartFetchCompetitions();
     }
@@ -114,6 +115,52 @@ void MainControlWindow::PollMemberDetailsFetches() {
                 }
             });
     }
+}
+
+void MainControlWindow::PollSm5RoleStatsFetches() {
+    if (!stats_fetcher_ || !stats_fetcher_->CanQueryPlayerStats()) return;
+    const GameStateSnapshot snap = state_store_.GetSnapshot();
+    if (snap.version == last_sm5_role_poll_version_) {
+        return;
+    }
+    last_sm5_role_poll_version_ = snap.version;
+
+    std::vector<std::string> pending_ids;
+    for (const auto& [pid, player] : snap.players) {
+        if (player.is_dummy || player.sm5_role_stats.has_value()) {
+            continue;
+        }
+        std::string query_id;
+        if (!player.ipl_id.empty()) {
+            query_id = player.ipl_id;
+        } else if (!player.member_id.empty()) {
+            query_id = player.member_id;
+        } else if (!player.entity_id.empty() && player.entity_id[0] == '#') {
+            query_id = player.entity_id;
+        } else {
+            continue;
+        }
+        if (!fetched_sm5_role_ids_.insert(query_id).second) {
+            continue;
+        }
+        pending_ids.push_back(std::move(query_id));
+    }
+
+    if (pending_ids.empty()) {
+        return;
+    }
+
+    auto alive = is_alive_;
+    stats_fetcher_->FetchPlayerSm5RoleStatsAsync(
+        pending_ids,
+        [this, alive](
+            const std::vector<PlayerSm5RoleStats>& results,
+            const std::string& error) {
+            if (!alive || !*alive) return;
+            if (error.empty() && !results.empty()) {
+                state_store_.UpdatePlayerSm5RoleStatsBatch(results);
+            }
+        });
 }
 
 void MainControlWindow::StartFetchCompetitions() {
@@ -823,6 +870,7 @@ std::string MainControlWindow::BrowseYamlFileDialog(const char* dialog_title) {
 
 void MainControlWindow::RenderImGui() {
     PollMemberDetailsFetches();
+    PollSm5RoleStatsFetches();
     RenderMenuBar();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();

@@ -7,6 +7,7 @@
 #include <vector>
 #include <unordered_map>
 #include "live_renderer/iplaylaserforce/member_details.hpp"
+#include "live_renderer/lfstats/player_sm5_role_stats.hpp"
 #include "live_renderer/model/scheduled_game.hpp"
 
 namespace live_renderer {
@@ -47,7 +48,9 @@ struct PlayerSnapshot {
     std::string team_logo_url;
     bool down_by_resupply = false;
     std::string member_id;
+    std::string ipl_id;
     std::optional<MemberDetails> member_details;
+    std::optional<PlayerSm5RoleStats> sm5_role_stats;
 };
 
 /**

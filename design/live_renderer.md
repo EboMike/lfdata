@@ -136,6 +136,12 @@ Some placeholders exist in the context of a template that involves one player
   most played center, or empty string if fewer than 2 centers
 - **{player_top_center_3}**: Name and mission count of the player's third
   most played center, or empty string if fewer than 3 centers
+- **{player_top_sm5_role_1}**: Most played SM5 role and game count (e.g.
+  `Commander (300)`), or empty string if unknown
+- **{player_top_sm5_role_2}**: Second most played SM5 role and game count, or
+  empty string if fewer than 2 SM5 roles played
+- **{player_top_sm5_role_3}**: Third most played SM5 role and game count, or
+  empty string if fewer than 3 SM5 roles played
 
 Text elements by default have a black outline around them.
 

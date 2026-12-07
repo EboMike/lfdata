@@ -104,6 +104,9 @@ TEST_F(
     EXPECT_TRUE(has_placeholder("{player_top_center_1}"));
     EXPECT_TRUE(has_placeholder("{player_top_center_2}"));
     EXPECT_TRUE(has_placeholder("{player_top_center_3}"));
+    EXPECT_TRUE(has_placeholder("{player_top_sm5_role_1}"));
+    EXPECT_TRUE(has_placeholder("{player_top_sm5_role_2}"));
+    EXPECT_TRUE(has_placeholder("{player_top_sm5_role_3}"));
 }
 
 TEST_F(

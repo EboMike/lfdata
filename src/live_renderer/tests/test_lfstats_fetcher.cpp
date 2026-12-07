@@ -1,9 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <future>
 #include <thread>
 #include <vector>
+#include <yaml-cpp/yaml.h>
 
 #include "live_renderer/lfstats/competition_info.hpp"
 #include "live_renderer/lfstats/lfstats_fetcher.hpp"
@@ -450,6 +453,160 @@ TEST(LFStatsFetcherTest, AuthErrorReportsMissingAndIncorrectApiKey) {
     }
     std::string stderr_wrong = testing::internal::GetCapturedStderr();
     EXPECT_NE(stderr_wrong.find("incorrect or unauthorized"), std::string::npos);
+}
+
+TEST(LFStatsFetcherTest, BuildAndParsePlayerSm5RoleStats) {
+    const std::string body =
+        LFStatsFetcher::BuildPlayerSm5RoleStatsRequestBody(
+            {"#1234567", "4-19-1137"});
+    YAML::Node req = YAML::Load(body);
+    ASSERT_TRUE(req["players"].IsSequence());
+    ASSERT_EQ(req["players"].size(), 2u);
+    EXPECT_EQ(req["players"][0].as<std::string>(), "#1234567");
+    EXPECT_EQ(req["players"][1].as<std::string>(), "4-19-1137");
+    EXPECT_EQ(req["scope"]["game_type"].as<std::string>(), "sm5");
+    ASSERT_EQ(req["breakdown"].size(), 1u);
+    EXPECT_EQ(req["breakdown"][0].as<std::string>(), "position");
+
+    const std::string raw_resp = R"({
+        "data": {
+            "players": [
+                {
+                    "ipl_id": "#1234567",
+                    "member_id": "4-19-1137",
+                    "callsign": "SHRAPNEL",
+                    "overall": { "games": 450 },
+                    "breakdown": [
+                        { "position": "ammo", "games": 30 },
+                        { "position": "commander", "games": 300 },
+                        { "position": "scout", "games": 120 },
+                        { "position": "medic", "games": 0 }
+                    ]
+                }
+            ]
+        }
+    })";
+
+    const auto parsed = LFStatsFetcher::ParsePlayerSm5RoleStatsJson(raw_resp);
+    ASSERT_EQ(parsed.size(), 1u);
+    EXPECT_EQ(parsed[0].ipl_id, "#1234567");
+    EXPECT_EQ(parsed[0].member_id, "4-19-1137");
+    EXPECT_EQ(parsed[0].callsign, "SHRAPNEL");
+    ASSERT_EQ(parsed[0].roles.size(), 3u);
+    EXPECT_EQ(parsed[0].roles[0].role, "commander");
+    EXPECT_EQ(parsed[0].roles[0].games, 300);
+    EXPECT_EQ(parsed[0].roles[1].role, "scout");
+    EXPECT_EQ(parsed[0].roles[1].games, 120);
+    EXPECT_EQ(parsed[0].roles[2].role, "ammo");
+    EXPECT_EQ(parsed[0].roles[2].games, 30);
+}
+
+TEST(LFStatsFetcherTest, FetchPlayerSm5RoleStatsBatchingAnd404Fallback) {
+    LFStatsFetcherOptions opts;
+    opts.test_mode = false;
+    opts.base_url = "https://lfstats.com/api";
+    opts.api_key = "query_key_123";
+    LFStatsFetcher fetcher(opts);
+
+    std::vector<std::vector<std::string>> seen_batches;
+    fetcher.SetHttpPostTransport(
+        [&](const std::string& url,
+            const std::string& body,
+            const std::string&,
+            const std::string& api_key,
+            int64_t) -> std::string {
+            EXPECT_EQ(url, "https://lfstats.com/api/query/v1/player_stats");
+            EXPECT_EQ(api_key, "query_key_123");
+            YAML::Node req = YAML::Load(body);
+            std::vector<std::string> ids;
+            for (size_t i = 0; i < req["players"].size(); ++i) {
+                ids.push_back(req["players"][i].as<std::string>());
+            }
+            seen_batches.push_back(ids);
+
+            for (const auto& id : ids) {
+                if (id == "#unknown") {
+                    throw std::runtime_error("HTTP 404 from " + url);
+                }
+            }
+            std::string json = "{\"data\":{\"players\":[";
+            for (size_t i = 0; i < ids.size(); ++i) {
+                if (i > 0) json += ",";
+                json += "{\"ipl_id\":\"" + ids[i] +
+                        "\",\"breakdown\":[{\"position\":\"commander\","
+                        "\"games\":10}]}";
+            }
+            json += "]}}";
+            return json;
+        });
+
+    // 11 players -> chunked into 10 + 1; #unknown in chunk 1 triggers fallback
+    std::vector<std::string> input_ids = {
+        "#p1", "#p2", "#p3", "#p4", "#p5",
+        "#p6", "#p7", "#p8", "#p9", "#unknown",
+        "#p11"
+    };
+    const auto results = fetcher.FetchPlayerSm5RoleStats(input_ids);
+    // 10 valid players succeed, #unknown is skipped cleanly
+    ASSERT_EQ(results.size(), 10u);
+    EXPECT_GE(seen_batches.size(), 12u);
+    EXPECT_EQ(seen_batches[0].size(), 10u);
+}
+
+TEST(LFStatsFetcherTest, FetchPlayerSm5RoleStatsTestModeAndAsync) {
+    const std::filesystem::path temp_dir = "test_lfstats_query_temp";
+    std::filesystem::create_directories(temp_dir / "query");
+    {
+        std::ofstream out(temp_dir / "query" / "player_stats.json");
+        out << R"({
+            "data": {
+                "players": [
+                    {
+                        "ipl_id": "#abc123",
+                        "member_id": "4-19-100",
+                        "callsign": "Alpha",
+                        "breakdown": [
+                            { "position": "heavy", "games": 55 },
+                            { "position": "commander", "games": 200 }
+                        ]
+                    },
+                    {
+                        "ipl_id": "#def456",
+                        "member_id": "4-19-200",
+                        "callsign": "Beta",
+                        "breakdown": [
+                            { "position": "medic", "games": 40 }
+                        ]
+                    }
+                ]
+            }
+        })";
+    }
+
+    LFStatsFetcher fetcher(true, temp_dir.string());
+    auto fut = fetcher.FetchPlayerSm5RoleStatsAsync({"#abc123"});
+    const auto sync_like = fut.get();
+    ASSERT_EQ(sync_like.size(), 1u);
+    EXPECT_EQ(sync_like[0].ipl_id, "#abc123");
+    ASSERT_EQ(sync_like[0].roles.size(), 2u);
+    EXPECT_EQ(sync_like[0].roles[0].role, "commander");
+    EXPECT_EQ(sync_like[0].roles[0].games, 200);
+
+    std::promise<std::vector<PlayerSm5RoleStats>> promise;
+    auto cb_fut = promise.get_future();
+    fetcher.FetchPlayerSm5RoleStatsAsync(
+        {"4-19-200"},
+        [&promise](
+            const std::vector<PlayerSm5RoleStats>& res,
+            const std::string& err) {
+            EXPECT_TRUE(err.empty());
+            promise.set_value(res);
+        });
+    const auto cb_res = cb_fut.get();
+    ASSERT_EQ(cb_res.size(), 1u);
+    EXPECT_EQ(cb_res[0].callsign, "Beta");
+
+    std::filesystem::remove_all(temp_dir);
 }
 
 }  // namespace

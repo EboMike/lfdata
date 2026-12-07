@@ -1,5 +1,6 @@
 #include "live_renderer/components/text_component.hpp"
 #include <algorithm>
+#include <cctype>
 #include <vector>
 #include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
@@ -41,6 +42,54 @@ std::string FormatPlayerTopCenter(
         });
     const MemberCentreDetails* target = sorted[rank_index];
     return target->name + " (" + std::to_string(target->missions) + ")";
+}
+
+std::string FormatSm5RoleDisplayName(std::string_view role) {
+    std::string lower;
+    lower.reserve(role.size());
+    for (unsigned char ch : role) {
+        if (!std::isspace(ch)) {
+            lower.push_back(static_cast<char>(std::tolower(ch)));
+        }
+    }
+    if (lower == "commander") return "Commander";
+    if (lower == "heavy") return "Heavy";
+    if (lower == "scout") return "Scout";
+    if (lower == "ammo") return "Ammo";
+    if (lower == "medic") return "Medic";
+    if (lower.empty()) return "";
+    lower[0] = static_cast<char>(
+        std::toupper(static_cast<unsigned char>(lower[0])));
+    return lower;
+}
+
+std::string FormatPlayerTopSm5Role(
+    const PlayerSnapshot& player,
+    size_t rank_index) {
+    if (player.is_dummy || !player.sm5_role_stats.has_value()) {
+        return "";
+    }
+    const auto& roles = player.sm5_role_stats->roles;
+    std::vector<const PlayerSm5RoleCount*> sorted;
+    sorted.reserve(roles.size());
+    for (const auto& r : roles) {
+        if (!r.role.empty() && r.games > 0) {
+            sorted.push_back(&r);
+        }
+    }
+    if (rank_index >= sorted.size()) {
+        return "";
+    }
+    std::stable_sort(
+        sorted.begin(),
+        sorted.end(),
+        [](const PlayerSm5RoleCount* a, const PlayerSm5RoleCount* b) {
+            if (a->games != b->games) return a->games > b->games;
+            return a->role < b->role;
+        });
+    const PlayerSm5RoleCount* target = sorted[rank_index];
+    return FormatSm5RoleDisplayName(target->role) + " (" +
+           std::to_string(target->games) + ")";
 }
 
 std::vector<std::vector<TextRun>> SplitRunsByNewline(
@@ -310,6 +359,15 @@ std::string TextComponent::ResolvePlayerText(
     if (element_type == "player_top_center_3") {
         return FormatPlayerTopCenter(player, 2);
     }
+    if (element_type == "player_top_sm5_role_1") {
+        return FormatPlayerTopSm5Role(player, 0);
+    }
+    if (element_type == "player_top_sm5_role_2") {
+        return FormatPlayerTopSm5Role(player, 1);
+    }
+    if (element_type == "player_top_sm5_role_3") {
+        return FormatPlayerTopSm5Role(player, 2);
+    }
 
     if (!default_text.empty()) {
         std::string res(default_text);
@@ -349,6 +407,18 @@ std::string TextComponent::ResolvePlayerText(
             res, "{player_top_center_2}", FormatPlayerTopCenter(player, 1));
         ReplaceAll(
             res, "{player_top_center_3}", FormatPlayerTopCenter(player, 2));
+        ReplaceAll(
+            res,
+            "{player_top_sm5_role_1}",
+            FormatPlayerTopSm5Role(player, 0));
+        ReplaceAll(
+            res,
+            "{player_top_sm5_role_2}",
+            FormatPlayerTopSm5Role(player, 1));
+        ReplaceAll(
+            res,
+            "{player_top_sm5_role_3}",
+            FormatPlayerTopSm5Role(player, 2));
         return res;
     }
 
