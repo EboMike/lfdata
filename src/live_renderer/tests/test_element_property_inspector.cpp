@@ -59,8 +59,10 @@ TEST_F(
     EXPECT_TRUE(has_placeholder("{competition_team_1_short_name}"));
     EXPECT_TRUE(has_placeholder("{competition_team_2_short_name}"));
     EXPECT_TRUE(has_placeholder("{competition_team_1_wins}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_1_wins_this_round}"));
     EXPECT_TRUE(has_placeholder("{competition_team_1_losses}"));
     EXPECT_TRUE(has_placeholder("{competition_team_2_wins}"));
+    EXPECT_TRUE(has_placeholder("{competition_team_2_wins_this_round}"));
     EXPECT_TRUE(has_placeholder("{competition_team_2_losses}"));
     EXPECT_TRUE(has_placeholder("{next_scheduled_game_team_1_name}"));
     EXPECT_TRUE(has_placeholder("{next_scheduled_game_team_2_name}"));

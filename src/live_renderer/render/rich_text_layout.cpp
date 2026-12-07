@@ -85,12 +85,20 @@ std::string RichTextLayout::SubstitutePlaceholders(
         state.competition_team_1_wins);
     replace_all(
         result,
+        "{competition_team_1_wins_this_round}",
+        state.competition_team_1_wins_this_round);
+    replace_all(
+        result,
         "{competition_team_1_losses}",
         state.competition_team_1_losses);
     replace_all(
         result,
         "{competition_team_2_wins}",
         state.competition_team_2_wins);
+    replace_all(
+        result,
+        "{competition_team_2_wins_this_round}",
+        state.competition_team_2_wins_this_round);
     replace_all(
         result,
         "{competition_team_2_losses}",

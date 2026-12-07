@@ -606,9 +606,51 @@ TEST(LiveStateStoreCompetitionTest, ComputesTeamWinsAndLosses) {
     store.ClearCompetition();
     auto s_cleared = store.GetSnapshot();
     EXPECT_TRUE(s_cleared.competition_team_1_wins.empty());
+    EXPECT_TRUE(s_cleared.competition_team_1_wins_this_round.empty());
     EXPECT_TRUE(s_cleared.competition_team_1_losses.empty());
     EXPECT_TRUE(s_cleared.competition_team_2_wins.empty());
+    EXPECT_TRUE(s_cleared.competition_team_2_wins_this_round.empty());
     EXPECT_TRUE(s_cleared.competition_team_2_losses.empty());
+}
+
+TEST(LiveStateStoreCompetitionTest, ComputesWinsThisRoundOnlyForCurrentMatch) {
+    LiveStateStore store;
+    // Earlier match (R1 M1): Alpha beats Bravo
+    ScheduledGame m1_g1(
+        "R1 M1 G1", {"Alpha", "Bravo"}, {}, 1000LL, 2000LL,
+        1, 1, 1, "G", std::vector<int>{30000, 20000});
+    // Current match (R1 M2): G1 Alpha beats Bravo, G2 Bravo beats Alpha,
+    // G3 Alpha beats Bravo, G4 current (incomplete)
+    ScheduledGame m2_g1(
+        "R1 M2 G1", {"Alpha", "Bravo"}, {}, 3000LL, 4000LL,
+        1, 2, 1, "G", std::vector<int>{25000, 15000});
+    ScheduledGame m2_g2(
+        "R1 M2 G2", {"Alpha", "Bravo"}, {}, 5000LL, 6000LL,
+        1, 2, 2, "G", std::vector<int>{12000, 22000});
+    ScheduledGame m2_g3(
+        "R1 M2 G3", {"Alpha", "Bravo"}, {}, 7000LL, 8000LL,
+        1, 2, 3, "G", std::vector<int>{28000, 18000});
+    ScheduledGame m2_g4(
+        "R1 M2 G4", {"Alpha", "Bravo"}, {}, 9000LL, 10000LL,
+        1, 2, 4, "G", std::nullopt);
+
+    store.SetCompetition("Cup 2026", {m1_g1, m2_g1, m2_g2, m2_g3, m2_g4});
+
+    auto s = store.GetSnapshot();
+    // Overall competition wins: Alpha 3, Bravo 1
+    EXPECT_EQ(s.competition_team_1_wins, "3");
+    EXPECT_EQ(s.competition_team_2_wins, "1");
+    // Current match (R1 M2) wins only: Alpha 2, Bravo 1
+    EXPECT_EQ(s.competition_team_1_wins_this_round, "2");
+    EXPECT_EQ(s.competition_team_2_wins_this_round, "1");
+
+    // Override to first game of R1 M2 (index 1): 0 wins this round for both
+    store.SetCurrentMatchOverride(1);
+    auto s_start_m2 = store.GetSnapshot();
+    EXPECT_EQ(s_start_m2.competition_team_1_wins, "1");
+    EXPECT_EQ(s_start_m2.competition_team_2_wins, "0");
+    EXPECT_EQ(s_start_m2.competition_team_1_wins_this_round, "0");
+    EXPECT_EQ(s_start_m2.competition_team_2_wins_this_round, "0");
 }
 
 }  // namespace

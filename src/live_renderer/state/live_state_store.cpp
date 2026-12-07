@@ -634,8 +634,10 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         state_.competition_team_1_short_name.clear();
         state_.competition_team_2_short_name.clear();
         state_.competition_team_1_wins.clear();
+        state_.competition_team_1_wins_this_round.clear();
         state_.competition_team_1_losses.clear();
         state_.competition_team_2_wins.clear();
+        state_.competition_team_2_wins_this_round.clear();
         state_.competition_team_2_losses.clear();
         state_.next_scheduled_game_team_1_name.clear();
         state_.next_scheduled_game_team_2_name.clear();
@@ -687,7 +689,11 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             current_game.GetGameNameNoPrefix();
 
         std::unordered_map<std::string, int> wins_by_team;
+        std::unordered_map<std::string, int> round_wins_by_team;
         std::unordered_map<std::string, int> losses_by_team;
+        const bool has_match_id =
+            current_game.GetRoundNumber().has_value() &&
+            current_game.GetMatchNumber().has_value();
         for (int i = 0; i < effective_current_match_index_; ++i) {
             const auto& prev_game = sorted_schedule[i];
             if (!prev_game.IsComplete()) continue;
@@ -697,13 +703,25 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
                 prev_scores->size() < 2) {
                 continue;
             }
+            const bool is_same_match =
+                has_match_id &&
+                prev_game.GetRoundNumber() == current_game.GetRoundNumber() &&
+                prev_game.GetMatchNumber() == current_game.GetMatchNumber() &&
+                prev_game.GetStageIndicator() ==
+                    current_game.GetStageIndicator();
             const int score1 = (*prev_scores)[0];
             const int score2 = (*prev_scores)[1];
             if (score1 > score2) {
-                if (!prev_teams[0].empty()) wins_by_team[prev_teams[0]]++;
+                if (!prev_teams[0].empty()) {
+                    wins_by_team[prev_teams[0]]++;
+                    if (is_same_match) round_wins_by_team[prev_teams[0]]++;
+                }
                 if (!prev_teams[1].empty()) losses_by_team[prev_teams[1]]++;
             } else if (score2 > score1) {
-                if (!prev_teams[1].empty()) wins_by_team[prev_teams[1]]++;
+                if (!prev_teams[1].empty()) {
+                    wins_by_team[prev_teams[1]]++;
+                    if (is_same_match) round_wins_by_team[prev_teams[1]]++;
+                }
                 if (!prev_teams[0].empty()) losses_by_team[prev_teams[0]]++;
             }
         }
@@ -711,6 +729,11 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             state_.competition_team_1_name.empty()
                 ? ""
                 : std::to_string(wins_by_team[state_.competition_team_1_name]);
+        state_.competition_team_1_wins_this_round =
+            state_.competition_team_1_name.empty()
+                ? ""
+                : std::to_string(
+                      round_wins_by_team[state_.competition_team_1_name]);
         state_.competition_team_1_losses =
             state_.competition_team_1_name.empty()
                 ? ""
@@ -720,6 +743,11 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
             state_.competition_team_2_name.empty()
                 ? ""
                 : std::to_string(wins_by_team[state_.competition_team_2_name]);
+        state_.competition_team_2_wins_this_round =
+            state_.competition_team_2_name.empty()
+                ? ""
+                : std::to_string(
+                      round_wins_by_team[state_.competition_team_2_name]);
         state_.competition_team_2_losses =
             state_.competition_team_2_name.empty()
                 ? ""
@@ -731,8 +759,10 @@ void LiveStateStore::RecomputeCompetitionValuesLocked() {
         state_.competition_team_1_short_name.clear();
         state_.competition_team_2_short_name.clear();
         state_.competition_team_1_wins.clear();
+        state_.competition_team_1_wins_this_round.clear();
         state_.competition_team_1_losses.clear();
         state_.competition_team_2_wins.clear();
+        state_.competition_team_2_wins_this_round.clear();
         state_.competition_team_2_losses.clear();
         state_.current_competition_short_game_name.clear();
         state_.current_competition_long_game_name.clear();

@@ -21,8 +21,10 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
     state.competition_team_1_short_name = "TIG";
     state.competition_team_2_short_name = "LIO";
     state.competition_team_1_wins = "3";
+    state.competition_team_1_wins_this_round = "2";
     state.competition_team_1_losses = "1";
     state.competition_team_2_wins = "2";
+    state.competition_team_2_wins_this_round = "1";
     state.competition_team_2_losses = "2";
     state.next_scheduled_game_team_1_name = "Wolves";
     state.next_scheduled_game_team_2_name = "Bears";
@@ -37,9 +39,11 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
     std::string text =
         "Tournament: {competition_name} | "
         "Now: {competition_team_1_name} ({competition_team_1_short_name} "
-        "{competition_team_1_wins}-{competition_team_1_losses}) vs "
+        "{competition_team_1_wins}-{competition_team_1_losses} "
+        "[{competition_team_1_wins_this_round}]) vs "
         "{competition_team_2_name} ({competition_team_2_short_name} "
-        "{competition_team_2_wins}-{competition_team_2_losses}) "
+        "{competition_team_2_wins}-{competition_team_2_losses} "
+        "[{competition_team_2_wins_this_round}]) "
         "({current_competition_short_game_name} / "
         "{current_competition_long_game_name} / "
         "{current_competition_game_name_no_prefix}) | "
@@ -52,7 +56,7 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
     EXPECT_EQ(
         res,
         "Tournament: LF World Championships 2026 | "
-        "Now: Tigers (TIG 3-1) vs Lions (LIO 2-2) "
+        "Now: Tigers (TIG 3-1 [2]) vs Lions (LIO 2-2 [1]) "
         "(R1 M3 G2 / R1 M3 G2: Tigers vs Lions / Tigers vs Lions) | "
         "Next: Wolves vs Bears "
         "(R1 M4 G1 / R1 M4 G1: Wolves vs Bears / Wolves vs Bears)");
@@ -62,7 +66,7 @@ TEST(RichTextLayoutTest, CompetitionPlaceholderSubstitution) {
     std::string empty_res = RichTextLayout::SubstitutePlaceholders(text, empty_state);
     EXPECT_EQ(
         empty_res,
-        "Tournament:  | Now:  ( -) vs  ( -) ( /  / ) | "
+        "Tournament:  | Now:  ( - []) vs  ( - []) ( /  / ) | "
         "Next:  vs  ( /  / )");
 }
 
