@@ -274,3 +274,87 @@ TEST(WindowManagerTest, EnforcesAspectRatioOnStartupNormalAndEditorModes) {
         std::filesystem::remove(temp_prefs_path);
     }
 }
+
+TEST(WindowManagerTest, KeepsActiveWindowOpenAndReadOnlyDuringTemplateEditing) {
+    UIConfig ui;
+
+    TemplateConfig tmpl;
+    tmpl.id = 10;
+    tmpl.name = "ScorecardRow";
+    tmpl.type = "scorecard_row";
+    ElementConfig tmpl_el;
+    tmpl_el.type = "player_name";
+    tmpl_el.rect = {0.1f, 0.1f, 0.4f, 0.8f};
+    tmpl.elements.push_back(tmpl_el);
+    ui.templates.push_back(tmpl);
+
+    WindowConfig w1;
+    w1.id = 1;
+    w1.title = "Window 1";
+    w1.rect = {50, 50, 640, 360};
+
+    WindowConfig w2;
+    w2.id = 2;
+    w2.title = "Window 2";
+    w2.rect = {100, 100, 800, 450};
+    ElementConfig win_el;
+    win_el.type = "user_text";
+    win_el.text = "Hello";
+    win_el.rect = {0.1f, 0.1f, 0.5f, 0.5f};
+    w2.elements.push_back(win_el);
+
+    ui.windows = {w1, w2};
+
+    WindowManager mgr(ui, nullptr);
+    if (mgr.GetWindowCount() < 2 || !mgr.GetSdlWindow(0) ||
+        !mgr.GetSdlWindow(1)) {
+        GTEST_SKIP()
+            << "SDL video backend not available in current test environment";
+    }
+
+    UIEditorWindow editor(ui);
+    editor.SetActiveWindowIndex(1);
+    editor.SelectTemplateForEditing(10);
+    ASSERT_TRUE(editor.IsEditingTemplate());
+
+    GameStateSnapshot state;
+    mgr.RenderAllWindows(
+        state,
+        /*is_editor_mode=*/true,
+        /*active_editor_window_index=*/1,
+        /*active_editor_template_id=*/10,
+        /*selected_element_index=*/0);
+
+    // Template window and most recent active window (index 1) remain open;
+    // inactive window (index 0) is hidden.
+    if (mgr.GetTemplateSdlWindow()) {
+        Uint32 tmpl_flags = SDL_GetWindowFlags(mgr.GetTemplateSdlWindow());
+        EXPECT_NE(tmpl_flags & SDL_WINDOW_SHOWN, 0u);
+    }
+    Uint32 w1_flags = SDL_GetWindowFlags(mgr.GetSdlWindow(0));
+    EXPECT_EQ(w1_flags & SDL_WINDOW_SHOWN, 0u);
+    Uint32 w2_flags = SDL_GetWindowFlags(mgr.GetSdlWindow(1));
+    EXPECT_NE(w2_flags & SDL_WINDOW_SHOWN, 0u);
+
+    // Mouse click on the active window must be ignored (read-only).
+    SDL_Event click{};
+    click.type = SDL_MOUSEBUTTONDOWN;
+    click.button.button = SDL_BUTTON_LEFT;
+    click.button.windowID = SDL_GetWindowID(mgr.GetSdlWindow(1));
+    click.button.x = 200;
+    click.button.y = 150;
+    EXPECT_FALSE(mgr.HandleEvent(click, /*is_editor_mode=*/true, &editor));
+    EXPECT_FLOAT_EQ(ui.windows[1].elements[0].rect[0], 0.1f);
+    EXPECT_FLOAT_EQ(ui.windows[1].elements[0].rect[1], 0.1f);
+
+    // Resizing the read-only window must not mutate its saved config dimensions.
+    SDL_Event resize{};
+    resize.type = SDL_WINDOWEVENT;
+    resize.window.event = SDL_WINDOWEVENT_SIZE_CHANGED;
+    resize.window.windowID = SDL_GetWindowID(mgr.GetSdlWindow(1));
+    resize.window.data1 = 960;
+    resize.window.data2 = 540;
+    EXPECT_TRUE(mgr.HandleEvent(resize, /*is_editor_mode=*/true, &editor));
+    EXPECT_EQ(ui.windows[1].rect[2], 800);
+    EXPECT_EQ(ui.windows[1].rect[3], 450);
+}

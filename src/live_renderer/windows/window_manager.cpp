@@ -766,7 +766,8 @@ bool WindowManager::HandleEvent(
                 ApplyWindowDimensions(
                     inst, idx, target_w, target_h, needs_sdl_resize);
 
-                if (is_editor_mode && editor_window) {
+                if (is_editor_mode && editor_window &&
+                    !editor_window->IsEditingTemplate()) {
                     editor_window->UpdateWindowDimensions(
                         inst.id, target_w, target_h);
                 }
@@ -907,12 +908,6 @@ void WindowManager::RenderAllWindows(
             now_steady).count();
 
     if (is_editor_mode && active_editor_template_id >= 0) {
-        for (auto& inst : instances_) {
-            if (inst.sdl_window) {
-                SDL_HideWindow(inst.sdl_window);
-            }
-        }
-
         const TemplateConfig* tmpl = nullptr;
         for (const auto& t : ui_config_.templates) {
             if (t.id == active_editor_template_id) {
@@ -943,10 +938,7 @@ void WindowManager::RenderAllWindows(
                 }
             }
         }
-        return;
-    }
-
-    if (template_instance_ && template_instance_->sdl_window) {
+    } else if (template_instance_ && template_instance_->sdl_window) {
         SDL_HideWindow(template_instance_->sdl_window);
     }
 
@@ -995,6 +987,7 @@ void WindowManager::RenderAllWindows(
             SDL_GL_MakeCurrent(inst.sdl_window, ctx);
             const int highlight_elem =
                 (is_editor_mode &&
+                 active_editor_template_id < 0 &&
                  static_cast<int>(i) == active_editor_window_index)
                     ? selected_element_index
                     : -1;

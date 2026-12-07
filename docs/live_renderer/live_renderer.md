@@ -74,10 +74,12 @@ and scheduled matches:
 
 ## UI Editor Mode
 
-In UI Editor Mode, only the currently selected visualization window (or active
-template) is displayed at a time, and an orange selection box with a
-bottom-right resize handle lets you drag to move or resize elements directly in
-the window.
+In UI Editor Mode, only the currently selected visualization window is displayed
+at a time (with an orange selection box and bottom-right resize handle so you
+can drag to move or resize elements directly in the window). When editing a
+template, the template preview window is shown alongside the most recently
+edited visualization window, which stays open in read-only mode so live
+template changes can be previewed in context without modifying the window.
 
 ### Top Controls
 
