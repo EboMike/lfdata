@@ -123,6 +123,9 @@ CounterLabelMode CounterComponent::ParseLabelMode(std::string_view label) {
     if (lower == "center_logo") {
         return CounterLabelMode::CenterLogo;
     }
+    if (lower == "left_logo") {
+        return CounterLabelMode::LeftLogo;
+    }
     if (lower == "right_short") {
         return CounterLabelMode::RightShort;
     }
@@ -279,7 +282,8 @@ void CounterComponent::GenerateCommands(
     const CounterLabelMode label_mode = ParseLabelMode(element.label);
     const bool is_center = (label_mode == CounterLabelMode::Center);
     const bool is_center_logo = (label_mode == CounterLabelMode::CenterLogo);
-    const bool no_side_label = is_center || is_center_logo;
+    const bool is_left_logo = (label_mode == CounterLabelMode::LeftLogo);
+    const bool value_in_circle = is_center || is_left_logo;
 
     std::string text_str;
     if (label_mode == CounterLabelMode::RightFull) {
@@ -289,7 +293,7 @@ void CounterComponent::GenerateCommands(
     }
 
     float font_size_px = 0.0f;
-    if (is_center) {
+    if (value_in_circle) {
         const float inner_r = std::max(0.0f, diameter * 0.5f - thickness);
         const float safe_r = std::max(
             1.0f, inner_r * kCenterInnerRadiusRatio - kCenterOutlineMarginPx);
@@ -304,12 +308,17 @@ void CounterComponent::GenerateCommands(
     }
 
     const float spacing = diameter * kSpacingScale;
+    const float icon_size = diameter * kIconScale;
+    const bool has_left_icon = is_left_logo && !spec.icon_asset.empty();
     const float text_w = is_center_logo
         ? 0.0f
         : FontRenderer::MeasureText(text_str, element.font, font_size_px);
-    const float total_w = no_side_label
-        ? diameter
-        : (diameter + spacing + text_w);
+    float total_w = diameter;
+    if (has_left_icon) {
+        total_w = icon_size + spacing + diameter;
+    } else if (!value_in_circle && !is_center_logo) {
+        total_w = diameter + spacing + text_w;
+    }
 
     float start_x = pixel_rect[0];
     if (element.alignment == "center") {
@@ -317,6 +326,10 @@ void CounterComponent::GenerateCommands(
     } else if (element.alignment == "right") {
         start_x += std::max(0.0f, pixel_rect[2] - total_w);
     }
+
+    const float circle_x = has_left_icon
+        ? (start_x + icon_size + spacing)
+        : start_x;
 
     float circle_y = pixel_rect[1];
     if (element.vertical_alignment == "bottom") {
@@ -326,7 +339,7 @@ void CounterComponent::GenerateCommands(
     }
 
     const std::array<float, 4> circle_rect{
-        start_x, circle_y, diameter, diameter};
+        circle_x, circle_y, diameter, diameter};
 
     for (const auto& seg :
          ComputeArcSegments(pct, spec.max, spec.indicator_interval)) {
@@ -341,11 +354,13 @@ void CounterComponent::GenerateCommands(
     }
 
     if (!is_center && !spec.icon_asset.empty()) {
-        const float icon_size = diameter * kIconScale;
+        const float icon_x = is_left_logo
+            ? start_x
+            : (circle_x + (diameter - icon_size) * 0.5f);
         RenderCommand icon_cmd;
         icon_cmd.type = RenderCommand::Type::TexturedQuad;
         icon_cmd.pixel_rect = {
-            start_x + (diameter - icon_size) * 0.5f,
+            icon_x,
             circle_y + (diameter - icon_size) * 0.5f,
             icon_size,
             icon_size
@@ -362,12 +377,12 @@ void CounterComponent::GenerateCommands(
 
     RenderCommand text_cmd;
     text_cmd.type = RenderCommand::Type::Text;
-    if (is_center) {
+    if (value_in_circle) {
         text_cmd.pixel_rect = circle_rect;
         text_cmd.alignment = "center";
     } else {
         text_cmd.pixel_rect = {
-            start_x + diameter + spacing,
+            circle_x + diameter + spacing,
             circle_y,
             text_w,
             diameter

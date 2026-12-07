@@ -355,4 +355,48 @@ TEST(CounterComponentTest, GeneratesRightShortAndCenterLabelModes) {
     EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[1], expected_icon_y);
     EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[2], expected_icon_size);
     EXPECT_FLOAT_EQ(logo_batch.commands[1].pixel_rect[3], expected_icon_size);
+
+    // left_logo: icon to the left of circle, current value centered inside circle
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("left_logo"),
+        CounterLabelMode::LeftLogo);
+    EXPECT_EQ(
+        CounterComponent::ParseLabelMode("LEFT_LOGO"),
+        CounterLabelMode::LeftLogo);
+
+    ElementConfig left_logo_el;
+    left_logo_el.type = "player_ammo";
+    left_logo_el.render_mode = "circle";
+    left_logo_el.label = "left_logo";
+    left_logo_el.alignment = "left";
+    p.shots = 30;
+
+    RenderBatch left_batch;
+    CounterComponent::GenerateCommands(
+        left_logo_el, p, {10.0f, 20.0f, 200.0f, 80.0f}, 800.0f, left_batch);
+    // 1 arc segment + 1 icon TexturedQuad + 1 centered Text command
+    ASSERT_EQ(left_batch.commands.size(), 3u);
+    EXPECT_EQ(left_batch.commands[0].type, RenderCommand::Type::Arc);
+    EXPECT_EQ(left_batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(left_batch.commands[1].texture_asset, "assets/shots.png");
+    EXPECT_EQ(left_batch.commands[2].type, RenderCommand::Type::Text);
+    EXPECT_EQ(left_batch.commands[2].text, "30");
+    EXPECT_EQ(left_batch.commands[2].alignment, "center");
+
+    const float spacing = 80.0f * 0.2f;
+    // Icon is at start_x (10.0), vertically centered
+    EXPECT_FLOAT_EQ(left_batch.commands[1].pixel_rect[0], 10.0f);
+    EXPECT_FLOAT_EQ(
+        left_batch.commands[1].pixel_rect[1],
+        20.0f + (80.0f - expected_icon_size) * 0.5f);
+    EXPECT_FLOAT_EQ(left_batch.commands[1].pixel_rect[2], expected_icon_size);
+    EXPECT_FLOAT_EQ(left_batch.commands[1].pixel_rect[3], expected_icon_size);
+
+    // Circle and text are to the right of the icon + spacing
+    const float expected_circle_x = 10.0f + expected_icon_size + spacing;
+    EXPECT_FLOAT_EQ(left_batch.commands[0].pixel_rect[0], expected_circle_x);
+    EXPECT_FLOAT_EQ(left_batch.commands[0].pixel_rect[1], 20.0f);
+    EXPECT_FLOAT_EQ(left_batch.commands[0].pixel_rect[2], 80.0f);
+    EXPECT_FLOAT_EQ(left_batch.commands[0].pixel_rect[3], 80.0f);
+    EXPECT_EQ(left_batch.commands[2].pixel_rect, left_batch.commands[0].pixel_rect);
 }

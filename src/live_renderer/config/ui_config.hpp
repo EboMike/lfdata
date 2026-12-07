@@ -91,7 +91,7 @@ struct ElementConfig {
     std::string vertical_alignment = "middle";    // "top", "middle", "bottom"
     std::string timer_mode = "remaining";         // For game_timer: "remaining" or "elapsed"
     std::string render_mode = "number";           // For bounded numeric elements: "number" or "circle"
-    std::string label = "right_full";             // For circle render_mode: "center", "center_logo", "right_full", "right_short"
+    std::string label = "right_full";             // For circle render_mode: "center", "center_logo", "left_logo", "right_full", "right_short"
     std::string image_file;                       // Path to image asset
     std::string movie_file;                       // Path to movie asset
     std::string feed_name;                        // Feed name from GlobalConfig::feeds

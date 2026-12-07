@@ -122,8 +122,9 @@ template changes can be previewed in context without modifying the window.
   `player_special_points`; when `Circle` is selected, a `Label` dropdown chooses
   `center` [current value centered inside the circle instead of the icon],
   `center_logo` [icon centered inside the circle with no numeric text],
-  `right_full` [`current/max` to the right of the circle], or `right_short`
-  [current value only to the right of the circle]),
+  `left_logo` [behaves like `center` with the icon placed to the left of the
+  circle], `right_full` [`current/max` to the right of the circle], or
+  `right_short` [current value only to the right of the circle]),
   typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], **Tint Team Color** for player-context text
   elements and `user_text`, **Override Text Border Alpha** / **Override Text

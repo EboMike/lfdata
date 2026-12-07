@@ -440,6 +440,8 @@ property controls how the number is rendered in `circle` mode:
   the icon, automatically sized to fit inside the circle without touching it.
 - `center_logo`: Renders only the centered icon inside the circle without any
   numeric text.
+- `left_logo`: Behaves like `center` (current value centered inside the
+  circle), but places the icon to the left of the circle.
 - `right_full` (default): Renders the centered icon inside the circle and
   `current/max` text to the right of the circle.
 - `right_short`: Renders the centered icon inside the circle and only the

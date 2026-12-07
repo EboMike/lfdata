@@ -34,6 +34,7 @@ enum class CounterRenderMode {
 enum class CounterLabelMode {
     Center,
     CenterLogo,
+    LeftLogo,
     RightFull,
     RightShort
 };
