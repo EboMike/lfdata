@@ -101,6 +101,9 @@ TEST_F(
     EXPECT_TRUE(has_placeholder("{nukes_detonated}"));
     EXPECT_TRUE(has_placeholder("{missiles_fired}"));
     EXPECT_TRUE(has_placeholder("{missiles_landed}"));
+    EXPECT_TRUE(has_placeholder("{player_top_center_1}"));
+    EXPECT_TRUE(has_placeholder("{player_top_center_2}"));
+    EXPECT_TRUE(has_placeholder("{player_top_center_3}"));
 }
 
 TEST_F(

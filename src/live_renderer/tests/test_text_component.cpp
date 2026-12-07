@@ -864,4 +864,61 @@ TEST(TextComponentTest, UserTextInPlayerContextTintTeamColor) {
     EXPECT_EQ(b_half.commands[0].hex_color, "#ff8080");
 }
 
+TEST(TextComponentTest, ResolvesPlayerTopCentersSortedByMissions) {
+    PlayerSnapshot p;
+    p.name = "EboMike";
+
+    // Without member_details, all top center placeholders resolve to empty
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_center_1", p), "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_center_1}|{player_top_center_2}|{player_top_center_3}"),
+        "||");
+
+    MemberDetails details;
+    details.request_id = 1;
+    details.centres = {
+        {.name = "Syracuse", .missions = 182},
+        {.name = "San Marcos", .missions = 1610},
+        {.name = "Darmstadt", .missions = 5},
+        {.name = "Loveland", .missions = 108},
+    };
+    p.member_details = details;
+
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_center_1", p),
+        "San Marcos (1610)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_center_2", p),
+        "Syracuse (182)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_center_3", p),
+        "Loveland (108)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_center_1} / {player_top_center_2} / "
+            "{player_top_center_3}"),
+        "San Marcos (1610) / Syracuse (182) / Loveland (108)");
+
+    // With only 2 centers, #3 is empty
+    p.member_details->centres = {
+        {.name = "Center A", .missions = 10},
+        {.name = "Center B", .missions = 25},
+    };
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_center_1}|{player_top_center_2}|{player_top_center_3}"),
+        "Center B (25)|Center A (10)|");
+
+    // Dummy players always resolve to empty
+    p.is_dummy = true;
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_center_1", p), "");
+}
+
 

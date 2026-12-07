@@ -1405,6 +1405,12 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Total missiles fired by the player."},
         {"{missiles_landed}", "Player",
          "Total missiles landed by the player."},
+        {"{player_top_center_1}", "Player",
+         "Player's #1 most played center and mission count, or empty."},
+        {"{player_top_center_2}", "Player",
+         "Player's #2 most played center and mission count, or empty."},
+        {"{player_top_center_3}", "Player",
+         "Player's #3 most played center and mission count, or empty."},
     };
     return kTemplateArgs;
 }

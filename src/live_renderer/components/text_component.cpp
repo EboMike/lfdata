@@ -1,5 +1,6 @@
 #include "live_renderer/components/text_component.hpp"
 #include <algorithm>
+#include <vector>
 #include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
 #include "live_renderer/render/font_renderer.hpp"
@@ -15,6 +16,31 @@ void ReplaceAll(std::string& str, const std::string& from, const std::string& to
         str.replace(start_pos, from.length(), to);
         start_pos += to.length();
     }
+}
+
+std::string FormatPlayerTopCenter(
+    const PlayerSnapshot& player,
+    size_t rank_index) {
+    if (player.is_dummy || !player.member_details.has_value()) {
+        return "";
+    }
+    const auto& centres = player.member_details->centres;
+    if (rank_index >= centres.size()) {
+        return "";
+    }
+    std::vector<const MemberCentreDetails*> sorted;
+    sorted.reserve(centres.size());
+    for (const auto& c : centres) {
+        sorted.push_back(&c);
+    }
+    std::stable_sort(
+        sorted.begin(),
+        sorted.end(),
+        [](const MemberCentreDetails* a, const MemberCentreDetails* b) {
+            return a->missions > b->missions;
+        });
+    const MemberCentreDetails* target = sorted[rank_index];
+    return target->name + " (" + std::to_string(target->missions) + ")";
 }
 
 std::vector<std::vector<TextRun>> SplitRunsByNewline(
@@ -275,6 +301,15 @@ std::string TextComponent::ResolvePlayerText(
         return std::to_string(player.missiles_landed) + "/" +
                std::to_string(player.missiles_fired);
     }
+    if (element_type == "player_top_center_1") {
+        return FormatPlayerTopCenter(player, 0);
+    }
+    if (element_type == "player_top_center_2") {
+        return FormatPlayerTopCenter(player, 1);
+    }
+    if (element_type == "player_top_center_3") {
+        return FormatPlayerTopCenter(player, 2);
+    }
 
     if (!default_text.empty()) {
         std::string res(default_text);
@@ -308,6 +343,12 @@ std::string TextComponent::ResolvePlayerText(
             res, "{missiles_fired}", std::to_string(player.missiles_fired));
         ReplaceAll(
             res, "{missiles_landed}", std::to_string(player.missiles_landed));
+        ReplaceAll(
+            res, "{player_top_center_1}", FormatPlayerTopCenter(player, 0));
+        ReplaceAll(
+            res, "{player_top_center_2}", FormatPlayerTopCenter(player, 1));
+        ReplaceAll(
+            res, "{player_top_center_3}", FormatPlayerTopCenter(player, 2));
         return res;
     }
 

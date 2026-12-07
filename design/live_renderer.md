@@ -130,6 +130,12 @@ Some placeholders exist in the context of a template that involves one player
 - **{player_total_games_this_format_center}**: The player's total number of
   games played in this format (SM5/Laserball/etc) at this center, empty string
   if unknown
+- **{player_top_center_1}**: Name and mission count of the center where the
+  player has played the most games, or empty string if unknown
+- **{player_top_center_2}**: Name and mission count of the player's second
+  most played center, or empty string if fewer than 2 centers
+- **{player_top_center_3}**: Name and mission count of the player's third
+  most played center, or empty string if fewer than 3 centers
 
 Text elements by default have a black outline around them.
 
