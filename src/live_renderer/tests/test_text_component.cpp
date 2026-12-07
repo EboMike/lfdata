@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "live_renderer/components/text_component.hpp"
+#include "live_renderer/iplaylaserforce/center_short_names.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
 
@@ -919,6 +920,66 @@ TEST(TextComponentTest, ResolvesPlayerTopCentersSortedByMissions) {
     // Dummy players always resolve to empty
     p.is_dummy = true;
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_center_1", p), "");
+}
+
+TEST(TextComponentTest, ResolvesPlayerTopCentersUsingShortNamesDatabase) {
+    const struct {
+        const char* full_name;
+        const char* expected_short;
+    } kCases[] = {
+        {"The Fun Warehouse, Syracuse", "Syracuse"},
+        {"Invasion Laser Tag, San Marcos, CA, US", "San Marcos"},
+        {"Loveland Laser Tag Fun Center", "Loveland"},
+        {"Lost Worlds Entertainment, City of Industry, CA", "Lost Worlds LA"},
+        {"Lasertag Deutschland 1, Darmstadt, Germany", "Darmstadt"},
+        {"Lasertag Deutschland 2, Darmstadt, Germany", "Darmstadt"},
+        {"Lazertag Extreme, CA, USA", "Simi Valley"},
+        {"Ricany Lasergame, Ricany, CZ", "Ricany"},
+        {"Laserforce Brisbane, QLD, AU", "Brisbane"},
+        {"Laserforce Wellington, NZ", "Wellington"},
+        {"Laserforce Auckland", "Auckland"},
+        {"Lasertag Of Carmichael", "Sacramento"},
+        {"Revolution Laser Tag & Arcade, MI, USA", "Detroit"},
+        {"Atlantis Laser Tag, San Diego", "Atlantis"},
+        {"Laser Mania, St George, UT, USA", "St. George"},
+    };
+    EXPECT_EQ(CenterShortNames::GetMap().size(), 15u);
+    for (const auto& c : kCases) {
+        EXPECT_EQ(CenterShortNames::GetShortName(c.full_name), c.expected_short);
+    }
+    EXPECT_EQ(
+        CenterShortNames::GetShortName("Unknown Arena, Mars"),
+        "Unknown Arena, Mars");
+
+    PlayerSnapshot p;
+    p.name = "EboMike";
+    MemberDetails details;
+    details.request_id = 1;
+    details.centres = {
+        {.name = "The Fun Warehouse, Syracuse", .missions = 182},
+        {.name = "Invasion Laser Tag, San Marcos, CA, US", .missions = 1610},
+        {.name = "Lost Worlds Entertainment, City of Industry, CA",
+         .missions = 300},
+        {.name = "Unmapped Center", .missions = 50},
+    };
+    p.member_details = details;
+
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_center_1", p),
+        "San Marcos (1610)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_center_2", p),
+        "Lost Worlds LA (300)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_top_center_3", p),
+        "Syracuse (182)");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_top_center_1} / {player_top_center_2} / "
+            "{player_top_center_3}"),
+        "San Marcos (1610) / Lost Worlds LA (300) / Syracuse (182)");
 }
 
 TEST(TextComponentTest, ResolvesPlayerTopSm5RolesSortedByGames) {

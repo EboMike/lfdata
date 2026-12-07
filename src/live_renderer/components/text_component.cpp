@@ -4,6 +4,7 @@
 #include <vector>
 #include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
+#include "live_renderer/iplaylaserforce/center_short_names.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 
 namespace live_renderer {
@@ -41,7 +42,8 @@ std::string FormatPlayerTopCenter(
             return a->missions > b->missions;
         });
     const MemberCentreDetails* target = sorted[rank_index];
-    return target->name + " (" + std::to_string(target->missions) + ")";
+    return CenterShortNames::GetShortName(target->name) + " (" +
+           std::to_string(target->missions) + ")";
 }
 
 std::string FormatSm5RoleDisplayName(std::string_view role) {

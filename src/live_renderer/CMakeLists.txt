@@ -137,6 +137,7 @@ set(CORE_SOURCES
     model/competition.cpp
     lfstats/competition_info.cpp
     lfstats/lfstats_fetcher.cpp
+    iplaylaserforce/center_short_names.cpp
     iplaylaserforce/iplaylaserforce_fetcher.cpp
 )
 

@@ -108,3 +108,11 @@ containing one entry per center the member has played at.
   ]
 }
 ```
+
+## Center Short Names
+
+`CenterShortNames` (`src/live_renderer/iplaylaserforce/center_short_names.hpp`)
+maintains a lookup dictionary mapping verbose `memberDetails.php` center names
+to concise short display names used by `{player_top_center_1}` through
+`{player_top_center_3}` (falling back to the original center name when no
+mapping exists).
