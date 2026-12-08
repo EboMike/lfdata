@@ -262,7 +262,9 @@ Parameters:
 
 A team scorecard is a List subclass. Its template is a "scorecard row". Its
 header template is a "scorecard header row". Each list element is the score for
-one player. The sort order is either player ID or player ranking.
+one player. The sort order is `ranking`, `index`, or `role` ("By Role"). For
+SM5, "By Role" sorts players as Commander, Heavy, Scout, Ammo, Medic, breaking
+ties by the player's index within the team roster.
 
 Parameters:
 
@@ -283,7 +285,9 @@ scorecard.
 
 - **Add totals**: Boolean. If enabled, will add a final row, always at the end,
   with the stats of the dummy player for each team.
-- **Sort order**: "Team index" or "Team ranking".
+- **Sort order**: `ranking` (Team ranking / Player ranking), `index` (Team
+  index / Player index), or `role` ("By Role", which keeps teams sorted by
+  ranking and sorts each team's players by role).
 - **Scorecard row template**
 - **Scorecard header row template**
 - **Background**: Background for the overall game scorecard.
@@ -294,7 +298,9 @@ scorecard.
 A list subclass. Its template is a "player profile". Each list element is the
 player on one team.
 
-- **Sort order**: "Player index" or "Player ranking".
+- **Sort order**: `ranking` ("Player ranking"), `index` ("Player index"), or
+  `role` ("By Role", sorting SM5 players as Commander, Heavy, Scout, Ammo,
+  Medic, breaking ties by team roster index).
 - **Player profile Template**
 
 ### Event scroller

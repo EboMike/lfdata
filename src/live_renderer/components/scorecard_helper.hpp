@@ -9,7 +9,8 @@ namespace live_renderer {
 
 enum class PlayerSortOrder {
     Index,
-    Ranking
+    Ranking,
+    Role
 };
 
 enum class TeamSortOrder {
@@ -22,6 +23,16 @@ enum class TeamSortOrder {
  */
 class ScorecardHelper {
 public:
+    /**
+     * @brief Parses a serialized sort_order string into PlayerSortOrder.
+     */
+    static PlayerSortOrder ParsePlayerSortOrder(const std::string& sort_order);
+
+    /**
+     * @brief Parses a serialized sort_order string into TeamSortOrder.
+     */
+    static TeamSortOrder ParseTeamSortOrder(const std::string& sort_order);
+
     static std::vector<int> GetSortedTeamIds(
         const GameStateSnapshot& state,
         TeamSortOrder sort_order);

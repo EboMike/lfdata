@@ -1,9 +1,70 @@
 #include "live_renderer/components/scorecard_helper.hpp"
 #include <algorithm>
-#include <sstream>
+#include <cctype>
 #include <iomanip>
+#include <sstream>
 
 namespace live_renderer {
+
+namespace {
+
+std::string ToLowerTrimmed(std::string_view input) {
+    size_t start = 0;
+    while (start < input.size() &&
+           std::isspace(static_cast<unsigned char>(input[start]))) {
+        ++start;
+    }
+    size_t end = input.size();
+    while (end > start &&
+           std::isspace(static_cast<unsigned char>(input[end - 1]))) {
+        --end;
+    }
+    std::string out;
+    out.reserve(end - start);
+    for (size_t i = start; i < end; ++i) {
+        out.push_back(
+            static_cast<char>(std::tolower(static_cast<unsigned char>(input[i]))));
+    }
+    return out;
+}
+
+bool IsSm5GameType(const std::string& game_type) {
+    const std::string lower = ToLowerTrimmed(game_type);
+    return lower == "sm5" || lower == "space marines 5";
+}
+
+int GetSm5RoleSortPriority(const std::string& role) {
+    const std::string lower = ToLowerTrimmed(role);
+    if (lower == "commander") return 0;
+    if (lower == "heavy") return 1;
+    if (lower == "scout") return 2;
+    if (lower == "ammo") return 3;
+    if (lower == "medic") return 4;
+    return 5;
+}
+
+}  // namespace
+
+PlayerSortOrder ScorecardHelper::ParsePlayerSortOrder(
+    const std::string& sort_order) {
+    const std::string lower = ToLowerTrimmed(sort_order);
+    if (lower == "index") {
+        return PlayerSortOrder::Index;
+    }
+    if (lower == "role" || lower == "by_role" || lower == "by role") {
+        return PlayerSortOrder::Role;
+    }
+    return PlayerSortOrder::Ranking;
+}
+
+TeamSortOrder ScorecardHelper::ParseTeamSortOrder(
+    const std::string& sort_order) {
+    const std::string lower = ToLowerTrimmed(sort_order);
+    if (lower == "index") {
+        return TeamSortOrder::Index;
+    }
+    return TeamSortOrder::Ranking;
+}
 
 static std::string DarkenHexColor(const std::string& hex) {
     if (hex.size() < 7 || hex[0] != '#') return hex;
@@ -114,6 +175,23 @@ std::vector<int> ScorecardHelper::GetSortedPlayerIds(
                 }
             }
             players = ranked;
+        }
+    } else if (sort_order == PlayerSortOrder::Role) {
+        if (IsSm5GameType(state.game_type)) {
+            std::stable_sort(
+                players.begin(),
+                players.end(),
+                [&](int lhs_id, int rhs_id) {
+                    const auto lhs_it = state.players.find(lhs_id);
+                    const auto rhs_it = state.players.find(rhs_id);
+                    const int lhs_prio = (lhs_it != state.players.end())
+                        ? GetSm5RoleSortPriority(lhs_it->second.role)
+                        : 5;
+                    const int rhs_prio = (rhs_it != state.players.end())
+                        ? GetSm5RoleSortPriority(rhs_it->second.role)
+                        : 5;
+                    return lhs_prio < rhs_prio;
+                });
         }
     } else {
         std::sort(players.begin(), players.end());

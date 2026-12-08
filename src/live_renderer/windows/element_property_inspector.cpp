@@ -8,6 +8,7 @@
 #include <imgui.h>
 #include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/game_momentum_component.hpp"
+#include "live_renderer/components/scorecard_helper.hpp"
 #include "live_renderer/widgets/file_dialog.hpp"
 #include "live_renderer/widgets/font_dialog.hpp"
 #include "live_renderer/widgets/slider_float_with_input.hpp"
@@ -19,7 +20,8 @@ namespace {
 const char* const kAlignments[] = {"left", "center", "right"};
 const char* const kVerticalAlignments[] = {"top", "middle", "bottom"};
 const char* const kOrientations[] = {"vertical", "horizontal"};
-const char* const kSortOrders[] = {"ranking", "index"};
+const char* const kSortOrderValues[] = {"ranking", "index", "role"};
+const char* const kSortOrderLabels[] = {"Ranking", "Index", "By Role"};
 const char* const kFitModes[] = {"stretch", "scale", "crop"};
 const char* const kAliasingModes[] = {"trilinear", "bilinear", "nearest"};
 const char* const kAliasingLabels[] = {
@@ -929,13 +931,20 @@ void ElementPropertyInspector::RenderScorecardControls(
             element.orientation = kOrientations[orient_idx];
         }
 
-        int sort_idx = (element.sort_order == "index") ? 1 : 0;
+        int sort_idx = 0;
+        const PlayerSortOrder parsed_sort =
+            ScorecardHelper::ParsePlayerSortOrder(element.sort_order);
+        if (parsed_sort == PlayerSortOrder::Index) {
+            sort_idx = 1;
+        } else if (parsed_sort == PlayerSortOrder::Role) {
+            sort_idx = 2;
+        }
         if (ImGui::Combo(
                 "Sort Order",
                 &sort_idx,
-                kSortOrders,
-                IM_ARRAYSIZE(kSortOrders))) {
-            element.sort_order = kSortOrders[sort_idx];
+                kSortOrderLabels,
+                IM_ARRAYSIZE(kSortOrderLabels))) {
+            element.sort_order = kSortOrderValues[sort_idx];
         }
 
         ImGui::InputInt("Team Index (0-based, -1 for all)", &element.team_index);

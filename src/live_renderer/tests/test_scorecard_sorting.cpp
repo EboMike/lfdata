@@ -211,3 +211,102 @@ TEST(ScorecardHelperTest, ResolveTeamIdZeroIndexed) {
     EXPECT_EQ(ScorecardHelper::ResolveTeamId(state, 2), -1);
 }
 
+TEST(ScorecardHelperTest, ParsesSortOrderStrings) {
+    EXPECT_EQ(
+        ScorecardHelper::ParsePlayerSortOrder("ranking"),
+        PlayerSortOrder::Ranking);
+    EXPECT_EQ(
+        ScorecardHelper::ParsePlayerSortOrder("index"),
+        PlayerSortOrder::Index);
+    EXPECT_EQ(
+        ScorecardHelper::ParsePlayerSortOrder("role"),
+        PlayerSortOrder::Role);
+    EXPECT_EQ(
+        ScorecardHelper::ParsePlayerSortOrder("by_role"),
+        PlayerSortOrder::Role);
+    EXPECT_EQ(
+        ScorecardHelper::ParsePlayerSortOrder(" By Role "),
+        PlayerSortOrder::Role);
+    EXPECT_EQ(
+        ScorecardHelper::ParsePlayerSortOrder(""),
+        PlayerSortOrder::Ranking);
+
+    EXPECT_EQ(
+        ScorecardHelper::ParseTeamSortOrder("ranking"),
+        TeamSortOrder::Ranking);
+    EXPECT_EQ(
+        ScorecardHelper::ParseTeamSortOrder("index"),
+        TeamSortOrder::Index);
+    EXPECT_EQ(
+        ScorecardHelper::ParseTeamSortOrder("role"),
+        TeamSortOrder::Ranking);
+}
+
+TEST(ScorecardHelperTest, SortsSm5PlayersByRoleAndRosterIndex) {
+    GameStateSnapshot state;
+    state.game_type = "SM5";
+
+    TeamSnapshot team;
+    team.id = 1;
+    team.name = "Fire";
+    team.rgb = "#FF5000";
+    team.dummy_player_id = 101;
+    // Deliberately non-role, non-ID-sorted roster order:
+    // 0: Medic (id 15)
+    // 1: Scout #1 (id 19)
+    // 2: Ammo (id 12)
+    // 3: Heavy (id 18)
+    // 4: Scout #2 (id 11)
+    // 5: Commander (id 14)
+    // 6: Unknown role (id 13)
+    team.player_ids = {15, 19, 12, 18, 11, 14, 13};
+    state.teams[1] = team;
+
+    auto make_player = [](int id, const std::string& role) {
+        PlayerSnapshot p;
+        p.id = id;
+        p.team_id = 1;
+        p.role = role;
+        p.lives = 10;
+        return p;
+    };
+
+    state.players[15] = make_player(15, "medic");
+    state.players[19] = make_player(19, "Scout");
+    state.players[12] = make_player(12, "AMMO");
+    state.players[18] = make_player(18, "Heavy");
+    state.players[11] = make_player(11, "scout");
+    state.players[14] = make_player(14, "commander");
+    state.players[13] = make_player(13, "");
+
+    PlayerSnapshot dummy;
+    dummy.id = 101;
+    dummy.team_id = 1;
+    dummy.is_dummy = true;
+    state.players[101] = dummy;
+
+    // Expected order:
+    // Commander (14), Heavy (18), Scout #1 (19, roster idx 1),
+    // Scout #2 (11, roster idx 4), Ammo (12), Medic (15), Unknown (13).
+    const auto sorted_no_totals = ScorecardHelper::GetSortedPlayerIds(
+        state, 1, PlayerSortOrder::Role, false);
+    EXPECT_EQ(
+        sorted_no_totals,
+        (std::vector<int>{14, 18, 19, 11, 12, 15, 13}));
+
+    // With totals, dummy player 101 is appended last.
+    const auto sorted_with_totals = ScorecardHelper::GetSortedPlayerIds(
+        state, 1, PlayerSortOrder::Role, true);
+    EXPECT_EQ(
+        sorted_with_totals,
+        (std::vector<int>{14, 18, 19, 11, 12, 15, 13, 101}));
+
+    // Non-SM5 game types fall back to team roster index order.
+    state.game_type = "Laserball";
+    const auto laserball_role_sort = ScorecardHelper::GetSortedPlayerIds(
+        state, 1, PlayerSortOrder::Role, false);
+    EXPECT_EQ(
+        laserball_role_sort,
+        (std::vector<int>{15, 19, 12, 18, 11, 14, 13}));
+}
+

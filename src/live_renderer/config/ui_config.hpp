@@ -112,7 +112,7 @@ struct ElementConfig {
     float opacity = 1.0f;                         // 0.0 to 1.0
     float tilt = 10.0f;                           // Event scroller tilt degrees
     std::string orientation = "vertical";         // For lists: "horizontal" or "vertical"
-    std::string sort_order = "ranking";           // "ranking" or "index"
+    std::string sort_order = "ranking";           // "ranking", "index", or "role"
     bool add_totals = false;                      // Add dummy player totals row
     int team_index = -1;                          // Target 0-based team index (-1 for all/unbound)
     int row_template_id = -1;                     // Template ID for scorecard row

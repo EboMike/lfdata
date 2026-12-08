@@ -64,6 +64,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
 
     ElementConfig scorecard;
     scorecard.type = "team_scorecard";
+    scorecard.sort_order = "role";
     scorecard.player_change_animation = "linear";
     scorecard.player_animation_duration = 0.4f;
     scorecard.team_change_animation = "ease-in-and-ease-out";
@@ -140,6 +141,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     ASSERT_EQ(loaded.windows[0].elements.size(), 5);
     EXPECT_EQ(loaded.windows[0].elements[0].type, "game_timer");
     EXPECT_EQ(loaded.windows[0].elements[1].type, "team_scorecard");
+    EXPECT_EQ(loaded.windows[0].elements[1].sort_order, "role");
     EXPECT_EQ(
         loaded.windows[0].elements[1].player_change_animation,
         "linear");

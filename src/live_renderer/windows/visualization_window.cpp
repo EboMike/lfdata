@@ -961,9 +961,8 @@ float VisualizationWindow::ComputeTeamScorecardHeightPx(
         height += header_height_px + h_mar_v + 4.0f + scaled_spacing;
     }
 
-    const PlayerSortOrder sort_order = (element.sort_order == "index")
-        ? PlayerSortOrder::Index
-        : PlayerSortOrder::Ranking;
+    const PlayerSortOrder sort_order =
+        ScorecardHelper::ParsePlayerSortOrder(element.sort_order);
     const auto player_ids = ScorecardHelper::GetSortedPlayerIds(
         state, team_id, sort_order, element.add_totals);
 
@@ -1107,9 +1106,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
     const float start_players_y = current_y;
 
     // Sorted player rows
-    const PlayerSortOrder sort_order = (element.sort_order == "index")
-        ? PlayerSortOrder::Index
-        : PlayerSortOrder::Ranking;
+    const PlayerSortOrder sort_order =
+        ScorecardHelper::ParsePlayerSortOrder(element.sort_order);
     const auto player_ids = ScorecardHelper::GetSortedPlayerIds(
         state, team_id, sort_order, element.add_totals);
 
@@ -1365,9 +1363,8 @@ void VisualizationWindow::GenerateGameScorecardCommands(
     const GameStateSnapshot& state,
     int64_t current_time_ms,
     RenderBatch& batch) const {
-    const TeamSortOrder t_sort = (element.sort_order == "index")
-        ? TeamSortOrder::Index
-        : TeamSortOrder::Ranking;
+    const TeamSortOrder t_sort =
+        ScorecardHelper::ParseTeamSortOrder(element.sort_order);
     const auto team_ids = ScorecardHelper::GetSortedTeamIds(state, t_sort);
     if (team_ids.empty()) return;
 
@@ -1774,9 +1771,8 @@ void VisualizationWindow::GenerateTeamRosterCommands(
     GenerateBackgroundCommands(
         element.background, pad_px_rect, team_id, state, batch);
 
-    const PlayerSortOrder sort_order = (element.sort_order == "index")
-        ? PlayerSortOrder::Index
-        : PlayerSortOrder::Ranking;
+    const PlayerSortOrder sort_order =
+        ScorecardHelper::ParsePlayerSortOrder(element.sort_order);
     const auto player_ids = ScorecardHelper::GetSortedPlayerIds(
         state, team_id, sort_order, false);
     if (player_ids.empty()) return;

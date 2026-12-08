@@ -2951,6 +2951,103 @@ TEST(VisualizationWindowTest, PlayerProfileSupportsUserTextAndUserImage) {
     EXPECT_TRUE(found_img);
 }
 
+TEST(VisualizationWindowTest, TeamScorecardAndRosterSortByRoleInSm5) {
+    UIConfig ui_cfg;
+
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 60;
+    row_tmpl.name = "RoleRow";
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.aspect_ratio = {8.0f, 1.0f};
+    ElementConfig row_name;
+    row_name.type = "player_name";
+    row_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_tmpl.elements.push_back(row_name);
+    ui_cfg.templates.push_back(row_tmpl);
+
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 61;
+    prof_tmpl.name = "RoleProfile";
+    prof_tmpl.type = "player_profile";
+    prof_tmpl.aspect_ratio = {4.0f, 1.0f};
+    ElementConfig prof_name;
+    prof_name.type = "player_name";
+    prof_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    prof_tmpl.elements.push_back(prof_name);
+    ui_cfg.templates.push_back(prof_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1920, 1080};
+
+    ElementConfig sc_el;
+    sc_el.type = "team_scorecard";
+    sc_el.team_index = 0;
+    sc_el.sort_order = "role";
+    sc_el.row_template_id = 60;
+    sc_el.rect = {0.0f, 0.0f, 0.4f, 0.8f};
+    wcfg.elements.push_back(sc_el);
+
+    ElementConfig roster_el;
+    roster_el.type = "team_roster";
+    roster_el.team_index = 0;
+    roster_el.sort_order = "role";
+    roster_el.player_profile_template_id = 61;
+    roster_el.rect = {0.5f, 0.0f, 0.4f, 0.8f};
+    wcfg.elements.push_back(roster_el);
+
+    VisualizationWindow win(wcfg, ui_cfg);
+
+    GameStateSnapshot state;
+    state.game_type = "SM5";
+    TeamSnapshot team;
+    team.id = 1;
+    team.name = "Fire";
+    team.rgb = "#FF5000";
+    // Roster order: Medic, ScoutA, Ammo, Heavy, ScoutB, Commander
+    team.player_ids = {15, 19, 12, 18, 11, 14};
+    state.teams[1] = team;
+
+    auto make_player = [](
+                           int id,
+                           const std::string& name,
+                           const std::string& role,
+                           int score) {
+        PlayerSnapshot p;
+        p.id = id;
+        p.name = name;
+        p.team_id = 1;
+        p.role = role;
+        p.score = score;
+        p.lives = 10;
+        p.hitpoints = 1;
+        return p;
+    };
+    state.players[15] = make_player(15, "Med", "medic", 9000);
+    state.players[19] = make_player(19, "ScoutA", "scout", 1000);
+    state.players[12] = make_player(12, "Am", "ammo", 8000);
+    state.players[18] = make_player(18, "Hvy", "heavy", 2000);
+    state.players[11] = make_player(11, "ScoutB", "scout", 7000);
+    state.players[14] = make_player(14, "Cmd", "commander", 3000);
+
+    const auto batch = win.GenerateBatch(state, 1000);
+    std::vector<std::string> scorecard_names;
+    std::vector<std::string> roster_names;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type != RenderCommand::Type::Text) continue;
+        if (cmd.pixel_rect[0] < 960.0f) {
+            scorecard_names.push_back(cmd.text);
+        } else {
+            roster_names.push_back(cmd.text);
+        }
+    }
+
+    const std::vector<std::string> expected{
+        "Cmd", "Hvy", "ScoutA", "ScoutB", "Am", "Med"};
+    EXPECT_EQ(scorecard_names, expected);
+    EXPECT_EQ(roster_names, expected);
+}
+
 
 
 

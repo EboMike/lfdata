@@ -145,7 +145,9 @@ template changes can be previewed in context without modifying the window.
   for image assets and backgrounds], `Opacity`, `Playback Speed`,
   `Tint Team Color`), feed settings (`Feed` dropdown, `Feed container name`,
   `Opacity`, `Fit Mode`, and `Zoom` / `Zoom Anchor X` / `Zoom Anchor Y` when
-  `Fit Mode` is `crop`), scorecard/roster/`team_logo`
+  `Fit Mode` is `crop`), scorecard/roster `Sort Order` (`Ranking`, `Index`, or
+  `By Role`—in SM5, orders players as Commander, Heavy, Scout, Ammo, Medic,
+  with ties broken by team roster index), scorecard/roster/`team_logo`
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
   backgrounds, event scroller `Tilt`, message
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or

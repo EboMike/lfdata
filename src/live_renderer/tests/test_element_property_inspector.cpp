@@ -379,3 +379,23 @@ TEST_F(ElementPropertyInspectorTest, RenderPlayerNameAndCompetitionBorderControl
     ASSERT_TRUE(utext.text_tint_team_color.has_value());
     EXPECT_FLOAT_EQ(*utext.text_tint_team_color, 0.75f);
 }
+
+TEST_F(ElementPropertyInspectorTest, RenderSortOrderByRoleWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+
+    for (const char* t : {"team_scorecard", "game_scorecard", "team_roster"}) {
+        ElementConfig el;
+        el.type = t;
+        el.sort_order = "role";
+
+        ImGui::NewFrame();
+        if (ImGui::Begin("InspectorHost")) {
+            inspector.Render(el, ui_config);
+        }
+        ImGui::End();
+        ImGui::Render();
+
+        EXPECT_EQ(el.sort_order, "role");
+    }
+}
