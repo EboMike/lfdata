@@ -601,6 +601,33 @@ void WindowManager::SyncTemplateWindow(
     }
 }
 
+namespace {
+
+bool DispatchEditorInteraction(
+    UIEditorInteraction& interaction,
+    UIEditorWindow& editor_window,
+    const SDL_Event& event,
+    int win_w,
+    int win_h,
+    std::vector<ElementConfig>& elements,
+    int& selected_index,
+    float ref_w,
+    float ref_h) {
+    const bool was_dragging = (interaction.GetDragMode() != DragMode::None);
+    if (!was_dragging && event.type == SDL_MOUSEBUTTONDOWN) {
+        editor_window.BeginInteractionEdit();
+    }
+    const bool handled = interaction.HandleSdlEvent(
+        event, win_w, win_h, elements, selected_index, ref_w, ref_h);
+    const bool is_dragging = (interaction.GetDragMode() != DragMode::None);
+    if (!is_dragging && editor_window.IsInteractionEditActive()) {
+        editor_window.EndInteractionEdit();
+    }
+    return handled;
+}
+
+}  // namespace
+
 bool WindowManager::HandleEvent(
     const SDL_Event& event,
     bool is_editor_mode,
@@ -632,8 +659,16 @@ bool WindowManager::HandleEvent(
                 const float ref_w = static_cast<float>(win_w);
                 const float ref_h = static_cast<float>(win_h);
 
-                bool handled = editor_interaction_.HandleSdlEvent(
-                    event, win_w, win_h, elements, sel_idx, ref_w, ref_h);
+                bool handled = DispatchEditorInteraction(
+                    editor_interaction_,
+                    *editor_window,
+                    event,
+                    win_w,
+                    win_h,
+                    elements,
+                    sel_idx,
+                    ref_w,
+                    ref_h);
                 if (handled) {
                     editor_window->SetSelectedElementIndex(sel_idx);
                     WindowConfig cfg =
@@ -670,8 +705,16 @@ bool WindowManager::HandleEvent(
                         }
                         auto& elements = editor_window->GetActiveElements();
 
-                        bool handled = editor_interaction_.HandleSdlEvent(
-                            event, win_w, win_h, elements, sel_idx);
+                        bool handled = DispatchEditorInteraction(
+                            editor_interaction_,
+                            *editor_window,
+                            event,
+                            win_w,
+                            win_h,
+                            elements,
+                            sel_idx,
+                            0.0f,
+                            0.0f);
                         if (handled) {
                             editor_window->SetSelectedElementIndex(sel_idx);
                             active_inst.vis_window->SetConfig(

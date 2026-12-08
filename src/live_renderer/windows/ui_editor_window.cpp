@@ -20,6 +20,7 @@ UIEditorWindow::UIEditorWindow(UIConfig& ui_config, std::string ui_config_file)
         default_win.rect = {100, 100, 1280, 720};
         ui_config_.windows.push_back(default_win);
     }
+    ResetUndoHistory();
 }
 
 void UIEditorWindow::SetCallbacks(Callbacks callbacks) {
@@ -111,6 +112,7 @@ bool UIEditorWindow::ConfirmNewWindow(
         editor_error_message_ = "Aspect ratio values must be positive.";
         return false;
     }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
     WindowConfig win;
     win.id = GenerateNextWindowId();
     win.title = title;
@@ -124,6 +126,7 @@ bool UIEditorWindow::ConfirmNewWindow(
     }
     ui_config_.windows.push_back(win);
     SetActiveWindowIndex(static_cast<int>(ui_config_.windows.size()) - 1);
+    PushUndoSnapshot(std::move(pre_snapshot));
 
     show_new_window_modal_ = false;
     pending_open_new_window_ = false;
@@ -163,18 +166,22 @@ bool UIEditorWindow::SetActiveWindowAspectRatio(
     if (!win) {
         return false;
     }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
     win->aspect_ratio = {width_ratio, height_ratio};
     const auto enforced = WindowConfig::ComputeAspectRatioSize(
         win->rect[2], win->rect[3], win->aspect_ratio, win->rect[2], win->rect[3]);
     win->rect[2] = enforced[0];
     win->rect[3] = enforced[1];
+    PushUndoSnapshot(std::move(pre_snapshot));
     return true;
 }
 
 void UIEditorWindow::ClearActiveWindowAspectRatio() {
     WindowConfig* win = GetActiveWindow();
     if (win) {
+        UndoEntry pre_snapshot = CaptureUndoSnapshot();
         win->aspect_ratio = {0.0f, 0.0f};
+        PushUndoSnapshot(std::move(pre_snapshot));
     }
 }
 
@@ -202,6 +209,9 @@ void UIEditorWindow::UpdateWindowDimensions(
             break;
         }
     }
+    if (!imgui_edit_active_) {
+        SyncPendingUndoBaseline();
+    }
 }
 
 void UIEditorWindow::ClickNextWindow() {
@@ -223,6 +233,7 @@ void UIEditorWindow::ClickAddElement() {
 bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
     if (type_name.empty()) return false;
 
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
     ElementConfig el;
     el.type = type_name;
     el.rect = {0.05f, 0.05f, 0.40f, 0.10f};
@@ -242,6 +253,7 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
             selected_element_index_ = static_cast<int>(it->elements.size()) - 1;
         }
     }
+    PushUndoSnapshot(std::move(pre_snapshot));
 
     show_add_element_modal_ = false;
     pending_open_add_element_ = false;
@@ -268,6 +280,7 @@ bool UIEditorWindow::ConfirmNewTemplate(const std::string& name, const std::stri
         editor_error_message_ = "Template name cannot be empty.";
         return false;
     }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
     TemplateConfig tmpl;
     tmpl.id = GenerateNextTemplateId();
     tmpl.name = name;
@@ -278,6 +291,7 @@ bool UIEditorWindow::ConfirmNewTemplate(const std::string& name, const std::stri
     ui_config_.templates.push_back(tmpl);
 
     SelectTemplateForEditing(tmpl.id);
+    PushUndoSnapshot(std::move(pre_snapshot));
 
     show_new_template_modal_ = false;
     pending_open_new_template_ = false;
@@ -335,7 +349,9 @@ bool UIEditorWindow::SetActiveTemplateAspectRatio(
     if (!tmpl) {
         return false;
     }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
     tmpl->aspect_ratio = {width_ratio, height_ratio};
+    PushUndoSnapshot(std::move(pre_snapshot));
     return true;
 }
 
@@ -364,10 +380,119 @@ bool UIEditorWindow::SaveAndExit() {
         ConfigSerializer::SaveUIConfig(ui_config_file_, ui_config_);
     }
 
+    ResetUndoHistory();
+
     if (callbacks_.on_save_and_back) {
         callbacks_.on_save_and_back();
     }
     return true;
+}
+
+UIEditorWindow::UndoEntry UIEditorWindow::CaptureUndoSnapshot() const {
+    UndoEntry entry;
+    entry.ui_config = ui_config_;
+    entry.active_window_index = active_window_index_;
+    entry.selected_template_id = selected_template_id_;
+    entry.selected_element_index = selected_element_index_;
+    return entry;
+}
+
+void UIEditorWindow::SyncPendingUndoBaseline() {
+    pending_imgui_snapshot_ = CaptureUndoSnapshot();
+    imgui_edit_active_ = false;
+}
+
+void UIEditorWindow::PushUndoSnapshot(UndoEntry entry) {
+    if (entry.ui_config == ui_config_) {
+        SyncPendingUndoBaseline();
+        return;
+    }
+    if (undo_stack_.size() >= kMaxUndoHistory) {
+        undo_stack_.erase(undo_stack_.begin());
+    }
+    undo_stack_.push_back(std::move(entry));
+    SyncPendingUndoBaseline();
+}
+
+void UIEditorWindow::ResetUndoHistory() {
+    undo_stack_.clear();
+    interaction_edit_active_ = false;
+    SyncPendingUndoBaseline();
+}
+
+bool UIEditorWindow::Undo() {
+    if (undo_stack_.empty()) {
+        return false;
+    }
+
+    const int prev_window_index = active_window_index_;
+    const int prev_template_id = selected_template_id_;
+
+    UndoEntry entry = std::move(undo_stack_.back());
+    undo_stack_.pop_back();
+
+    ui_config_ = std::move(entry.ui_config);
+    active_window_index_ = entry.active_window_index;
+    if (ui_config_.windows.empty()) {
+        active_window_index_ = 0;
+    } else if (active_window_index_ < 0 ||
+               active_window_index_ >= static_cast<int>(ui_config_.windows.size())) {
+        active_window_index_ = 0;
+    }
+
+    selected_template_id_ = entry.selected_template_id;
+    if (selected_template_id_ >= 0 && GetActiveTemplate() == nullptr) {
+        selected_template_id_ = -1;
+    }
+
+    SetSelectedElementIndex(entry.selected_element_index);
+
+    interaction_edit_active_ = false;
+    SyncPendingUndoBaseline();
+
+    if (active_window_index_ != prev_window_index &&
+        callbacks_.on_active_window_changed) {
+        callbacks_.on_active_window_changed(active_window_index_);
+    }
+    if (selected_template_id_ != prev_template_id &&
+        callbacks_.on_active_template_changed) {
+        callbacks_.on_active_template_changed(selected_template_id_);
+    }
+    return true;
+}
+
+bool UIEditorWindow::HandleSdlEvent(
+    const SDL_Event& event,
+    bool want_text_input) {
+    if (event.type != SDL_KEYDOWN || event.key.repeat != 0) {
+        return false;
+    }
+    if (want_text_input || IsAnyModalOpen()) {
+        return false;
+    }
+    const SDL_Keysym& ks = event.key.keysym;
+    const bool ctrl_held = (ks.mod & KMOD_CTRL) != 0;
+    const bool alt_or_shift_held =
+        (ks.mod & (KMOD_ALT | KMOD_SHIFT)) != 0;
+    if (ctrl_held && !alt_or_shift_held && ks.sym == SDLK_z) {
+        return Undo();
+    }
+    return false;
+}
+
+void UIEditorWindow::BeginInteractionEdit() {
+    interaction_snapshot_ = CaptureUndoSnapshot();
+    interaction_edit_active_ = true;
+}
+
+void UIEditorWindow::EndInteractionEdit() {
+    if (!interaction_edit_active_) {
+        return;
+    }
+    interaction_edit_active_ = false;
+    if (interaction_snapshot_.ui_config != ui_config_) {
+        PushUndoSnapshot(std::move(interaction_snapshot_));
+    }
 }
 
 bool UIEditorWindow::ClickSaveAndExit() {
@@ -383,6 +508,12 @@ bool UIEditorWindow::ClickSaveAndBack() {
 }
 
 void UIEditorWindow::RenderImGui() {
+    if (!imgui_edit_active_) {
+        pending_imgui_snapshot_.active_window_index = active_window_index_;
+        pending_imgui_snapshot_.selected_template_id = selected_template_id_;
+        pending_imgui_snapshot_.selected_element_index = selected_element_index_;
+    }
+
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowSize(viewport->WorkSize);
@@ -412,6 +543,15 @@ void UIEditorWindow::RenderImGui() {
     }
     ImGui::End();
     property_inspector_.RenderTemplateArgumentsWindow(GetSelectedElement());
+
+    if (ImGui::IsAnyItemActive()) {
+        imgui_edit_active_ = true;
+    } else if (ui_config_ != pending_imgui_snapshot_.ui_config) {
+        PushUndoSnapshot(std::move(pending_imgui_snapshot_));
+    } else {
+        imgui_edit_active_ = false;
+        pending_imgui_snapshot_ = CaptureUndoSnapshot();
+    }
 }
 
 void UIEditorWindow::RenderGlobalProperties() {

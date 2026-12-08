@@ -74,27 +74,33 @@ void UIEditorWindow::DeleteSelectedElement() {
     if (selected_element_index_ < 0 || selected_element_index_ >= static_cast<int>(elements.size())) {
         return;
     }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
     elements.erase(elements.begin() + selected_element_index_);
     if (elements.empty()) {
         selected_element_index_ = -1;
     } else if (selected_element_index_ >= static_cast<int>(elements.size())) {
         selected_element_index_ = static_cast<int>(elements.size()) - 1;
     }
+    PushUndoSnapshot(std::move(pre_snapshot));
 }
 
 void UIEditorWindow::MoveSelectedElementUp() {
     auto& elements = GetActiveElements();
     if (selected_element_index_ > 0 && selected_element_index_ < static_cast<int>(elements.size())) {
+        UndoEntry pre_snapshot = CaptureUndoSnapshot();
         std::swap(elements[selected_element_index_], elements[selected_element_index_ - 1]);
         selected_element_index_--;
+        PushUndoSnapshot(std::move(pre_snapshot));
     }
 }
 
 void UIEditorWindow::MoveSelectedElementDown() {
     auto& elements = GetActiveElements();
     if (selected_element_index_ >= 0 && selected_element_index_ + 1 < static_cast<int>(elements.size())) {
+        UndoEntry pre_snapshot = CaptureUndoSnapshot();
         std::swap(elements[selected_element_index_], elements[selected_element_index_ + 1]);
         selected_element_index_++;
+        PushUndoSnapshot(std::move(pre_snapshot));
     }
 }
 

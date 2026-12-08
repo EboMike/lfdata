@@ -875,6 +875,15 @@ also provides an **Enforce Aspect Ratio** option with common presets (such as
 When specified, the window's dimensions are enforced to maintain that aspect
 ratio both during editing and in normal rendering mode.
 
+UI Editor Mode also maintains an undo stack (up to 100 actions) covering
+window creation, template creation, aspect ratio updates, global/window/
+template/element property edits, adding/deleting/reordering elements, and canvas
+drag/resize operations (coalesced per drag). Pressing `Ctrl+Z` (when no modal
+dialog is open and text input is not active in the Control window) undoes the
+most recent action and restores the prior configuration and active window/
+template/element selection. Undo history resets when entering UI Editor Mode,
+opening a new configuration, or saving and exiting.
+
 ## General code requirements
 
 The renderer updates multiple windows with many graphical elements in realtime,

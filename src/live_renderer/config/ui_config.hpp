@@ -27,6 +27,8 @@ struct BackgroundConfig {
     float tint_team_color = 0.0f;     // Tint team color (0 to 1)
     float opacity = 1.0f;             // 0.0 to 1.0
     float corner_radius = 0.0f;       // Corner radius (scaled by win height)
+
+    bool operator==(const BackgroundConfig&) const = default;
 };
 
 /**
@@ -41,6 +43,8 @@ struct InsetsConfig {
     bool IsZero() const {
         return left == 0.0f && right == 0.0f && up == 0.0f && down == 0.0f;
     }
+
+    bool operator==(const InsetsConfig&) const = default;
 };
 
 /**
@@ -53,6 +57,8 @@ struct ShakeConfig {
     bool IsEnabled() const {
         return duration > 0.0f && strength > 0.0f;
     }
+
+    bool operator==(const ShakeConfig&) const = default;
 };
 
 /**
@@ -68,6 +74,8 @@ struct BorderConfig {
     bool IsEnabled() const {
         return thickness > 0.0f;
     }
+
+    bool operator==(const BorderConfig&) const = default;
 };
 
 /**
@@ -137,6 +145,8 @@ struct ElementConfig {
     float dim_while_down = 0.0f;                  // Darkening (0.0 to 1.0)
     int momentum_max_diff = 30000;                // Point diff reaching top/bottom
     std::string momentum_scale = "linear";        // "linear" or "logarithmic"
+
+    bool operator==(const ElementConfig&) const = default;
 };
 
 /**
@@ -163,6 +173,8 @@ struct TemplateConfig {
     float GetAspectRatioValue() const {
         return HasAspectRatio() ? (aspect_ratio[0] / aspect_ratio[1]) : 1.0f;
     }
+
+    bool operator==(const TemplateConfig&) const = default;
 };
 
 /**
@@ -184,6 +196,8 @@ struct WindowConfig {
     float GetAspectRatioValue() const {
         return HasAspectRatio() ? (aspect_ratio[0] / aspect_ratio[1]) : 0.0f;
     }
+
+    bool operator==(const WindowConfig&) const = default;
 
     /**
      * @brief Computes window dimensions constrained to the given aspect ratio.
@@ -267,6 +281,8 @@ struct UIConfig {
     float text_border_size = -1.0f;               // Global default text border size (<0 = auto, 0 = none, >0 = px)
     std::vector<TemplateConfig> templates;
     std::vector<WindowConfig> windows;
+
+    bool operator==(const UIConfig&) const = default;
 };
 
 }  // namespace live_renderer

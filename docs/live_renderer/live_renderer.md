@@ -83,6 +83,12 @@ template, the template preview window is shown alongside the most recently
 edited visualization window, which stays open in read-only mode so live
 template changes can be previewed in context without modifying the window.
 
+Pressing `Ctrl+Z` in UI Editor Mode undoes the most recent action (such as
+adding, deleting, reordering, dragging/resizing, or editing elements,
+properties, windows, or templates). Canvas drags and slider adjustments undo in
+a single step, and `Ctrl+Z` continues to edit text while typing inside a text
+field or while a dialog modal is open. Saving and exiting resets undo history.
+
 ### Top Controls
 
 * **New window**: Opens a modal to create a new visualization window with a

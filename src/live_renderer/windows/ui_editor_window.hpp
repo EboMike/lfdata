@@ -1,9 +1,11 @@
 #ifndef LIVE_RENDERER_WINDOWS_UI_EDITOR_WINDOW_HPP_
 #define LIVE_RENDERER_WINDOWS_UI_EDITOR_WINDOW_HPP_
 
+#include <cstddef>
 #include <functional>
 #include <string>
 #include <vector>
+#include <SDL.h>
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/windows/element_property_inspector.hpp"
@@ -69,6 +71,18 @@ public:
     bool ClickSaveAndExit();
     bool SaveAndExit();
 
+    // Undo stack & keyboard shortcut handling
+    bool CanUndo() const { return !undo_stack_.empty(); }
+    size_t GetUndoStackSize() const { return undo_stack_.size(); }
+    bool Undo();
+    void ResetUndoHistory();
+    bool HandleSdlEvent(const SDL_Event& event, bool want_text_input = false);
+
+    // Coalesced canvas drag/resize edit tracking
+    void BeginInteractionEdit();
+    void EndInteractionEdit();
+    bool IsInteractionEditActive() const { return interaction_edit_active_; }
+
     // Element selection and manipulation
     int GetSelectedElementIndex() const { return selected_element_index_; }
     void SetSelectedElementIndex(int index);
@@ -105,11 +119,29 @@ public:
     bool IsNewWindowModalOpen() const { return show_new_window_modal_; }
     bool IsNewTemplateModalOpen() const { return show_new_template_modal_; }
     bool IsAddElementModalOpen() const { return show_add_element_modal_; }
+    bool IsAnyModalOpen() const {
+        return show_new_window_modal_ ||
+               show_new_template_modal_ ||
+               show_add_element_modal_;
+    }
 
     // Helpers for element types allowed in current context
     std::vector<std::string> GetAvailableElementTypes() const;
 
 private:
+    struct UndoEntry {
+        UIConfig ui_config;
+        int active_window_index = 0;
+        int selected_template_id = -1;
+        int selected_element_index = -1;
+    };
+
+    static constexpr size_t kMaxUndoHistory = 100;
+
+    UndoEntry CaptureUndoSnapshot() const;
+    void PushUndoSnapshot(UndoEntry entry);
+    void SyncPendingUndoBaseline();
+
     void RenderTopControls();
     void RenderGlobalProperties();
     void RenderTemplatesListBox();
@@ -151,6 +183,12 @@ private:
     int add_element_type_index_ = 0;
 
     std::string editor_error_message_;
+
+    std::vector<UndoEntry> undo_stack_;
+    UndoEntry pending_imgui_snapshot_;
+    bool imgui_edit_active_ = false;
+    UndoEntry interaction_snapshot_;
+    bool interaction_edit_active_ = false;
 };
 
 }  // namespace live_renderer

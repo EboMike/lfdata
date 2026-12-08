@@ -502,3 +502,220 @@ TEST(UIEditorWindowTest, PlayerProfileTemplateSupportsUserTextAndUserImage) {
     EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
     EXPECT_EQ(editor.GetActiveElements()[1].type, "user_image");
 }
+
+TEST(UIEditorWindowTest, UndoElementAddMoveAndDelete) {
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    ui.windows = {w1};
+
+    UIEditorWindow editor(ui);
+    EXPECT_FALSE(editor.CanUndo());
+    EXPECT_EQ(editor.GetUndoStackSize(), 0u);
+    EXPECT_FALSE(editor.Undo());
+
+    ASSERT_TRUE(editor.ConfirmAddElement("user_text"));
+    ASSERT_TRUE(editor.ConfirmAddElement("game_timer"));
+    ASSERT_EQ(editor.GetActiveElements().size(), 2u);
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+    EXPECT_EQ(editor.GetUndoStackSize(), 2u);
+
+    editor.MoveSelectedElementUp();
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 0);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "game_timer");
+    EXPECT_EQ(editor.GetActiveElements()[1].type, "user_text");
+    EXPECT_EQ(editor.GetUndoStackSize(), 3u);
+
+    editor.DeleteSelectedElement();
+    ASSERT_EQ(editor.GetActiveElements().size(), 1u);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
+    EXPECT_EQ(editor.GetUndoStackSize(), 4u);
+
+    // Undo delete -> restores game_timer at index 0
+    EXPECT_TRUE(editor.Undo());
+    ASSERT_EQ(editor.GetActiveElements().size(), 2u);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "game_timer");
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 0);
+
+    // Undo move up -> game_timer back at index 1
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
+    EXPECT_EQ(editor.GetActiveElements()[1].type, "game_timer");
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+
+    // Undo second add -> only user_text remains
+    EXPECT_TRUE(editor.Undo());
+    ASSERT_EQ(editor.GetActiveElements().size(), 1u);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 0);
+
+    // Undo first add -> empty
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_TRUE(editor.GetActiveElements().empty());
+    EXPECT_EQ(editor.GetSelectedElementIndex(), -1);
+    EXPECT_FALSE(editor.CanUndo());
+}
+
+TEST(UIEditorWindowTest, UndoRestoresWindowAndTemplateContextAndCallbacks) {
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    ui.windows = {w1};
+
+    int last_win_cb = -99;
+    int last_tmpl_cb = -99;
+    UIEditorWindow editor(ui);
+    editor.SetCallbacks({
+        .on_save_and_back = nullptr,
+        .on_active_window_changed = [&](int idx) { last_win_cb = idx; },
+        .on_active_template_changed = [&](int id) { last_tmpl_cb = id; }
+    });
+
+    // New window + aspect ratio
+    ASSERT_TRUE(editor.ConfirmNewWindow("Window 2"));
+    EXPECT_EQ(editor.GetActiveWindowIndex(), 1);
+    ASSERT_TRUE(editor.SetActiveWindowAspectRatio(4.0f, 3.0f));
+    EXPECT_TRUE(ui.windows[1].HasAspectRatio());
+
+    // Create template, add element, then exit template editing
+    ASSERT_TRUE(editor.ConfirmNewTemplate("Row Tmpl", "scorecard_row"));
+    const int tmpl_id = editor.GetSelectedTemplateId();
+    ASSERT_GE(tmpl_id, 1);
+    ASSERT_TRUE(editor.ConfirmAddElement("player_name"));
+    editor.DoneWithTemplate();
+    EXPECT_FALSE(editor.IsEditingTemplate());
+
+    // Undo 1: restores editing template and removes added element
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_TRUE(editor.IsEditingTemplate());
+    EXPECT_EQ(editor.GetSelectedTemplateId(), tmpl_id);
+    EXPECT_EQ(last_tmpl_cb, tmpl_id);
+    ASSERT_EQ(ui.templates.size(), 1u);
+    EXPECT_TRUE(ui.templates[0].elements.empty());
+
+    // Undo 2: removes template and leaves template mode
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_FALSE(editor.IsEditingTemplate());
+    EXPECT_EQ(last_tmpl_cb, -1);
+    EXPECT_TRUE(ui.templates.empty());
+
+    // Undo 3: clears window aspect ratio on Window 2
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_FALSE(ui.windows[1].HasAspectRatio());
+    EXPECT_EQ(ui.windows[1].rect[2], 1280);
+    EXPECT_EQ(ui.windows[1].rect[3], 720);
+
+    // Undo 4: removes Window 2 and switches back to Window 1
+    EXPECT_TRUE(editor.Undo());
+    ASSERT_EQ(ui.windows.size(), 1u);
+    EXPECT_EQ(editor.GetActiveWindowIndex(), 0);
+    EXPECT_EQ(last_win_cb, 0);
+}
+
+TEST(UIEditorWindowTest, CoalescesInteractionEditsIntoSingleUndoStep) {
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    ElementConfig el;
+    el.type = "user_text";
+    el.rect = {0.10f, 0.10f, 0.20f, 0.10f};
+    w1.elements.push_back(el);
+    ui.windows = {w1};
+
+    UIEditorWindow editor(ui);
+    editor.SetSelectedElementIndex(0);
+
+    // Click without mutation does not push undo entry
+    editor.BeginInteractionEdit();
+    EXPECT_TRUE(editor.IsInteractionEditActive());
+    editor.EndInteractionEdit();
+    EXPECT_FALSE(editor.IsInteractionEditActive());
+    EXPECT_FALSE(editor.CanUndo());
+
+    // Multi-step drag ends as a single undo entry
+    editor.BeginInteractionEdit();
+    ui.windows[0].elements[0].rect[0] = 0.25f;
+    ui.windows[0].elements[0].rect[1] = 0.30f;
+    ui.windows[0].elements[0].rect[0] = 0.45f;
+    editor.EndInteractionEdit();
+
+    EXPECT_EQ(editor.GetUndoStackSize(), 1u);
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_FLOAT_EQ(ui.windows[0].elements[0].rect[0], 0.10f);
+    EXPECT_FLOAT_EQ(ui.windows[0].elements[0].rect[1], 0.10f);
+    EXPECT_FALSE(editor.CanUndo());
+}
+
+TEST(UIEditorWindowTest, HandlesCtrlZShortcutWithGuardsAndResetsOnExit) {
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    ui.windows = {w1};
+
+    UIEditorWindow editor(ui);
+    ASSERT_TRUE(editor.ConfirmAddElement("game_timer"));
+    ASSERT_EQ(editor.GetActiveElements().size(), 1u);
+
+    SDL_Event ctrl_z{};
+    ctrl_z.type = SDL_KEYDOWN;
+    ctrl_z.key.keysym.sym = SDLK_z;
+    ctrl_z.key.keysym.mod = KMOD_LCTRL;
+    ctrl_z.key.repeat = 0;
+
+    // Ignored when text input is active or a modal is open
+    EXPECT_FALSE(editor.HandleSdlEvent(ctrl_z, true));
+    EXPECT_EQ(editor.GetActiveElements().size(), 1u);
+
+    editor.ClickNewWindow();
+    EXPECT_TRUE(editor.IsAnyModalOpen());
+    EXPECT_FALSE(editor.HandleSdlEvent(ctrl_z, false));
+    editor.CancelNewWindow();
+
+    // Ignored for Ctrl+Shift+Z and key repeat
+    SDL_Event ctrl_shift_z = ctrl_z;
+    ctrl_shift_z.key.keysym.mod = KMOD_LCTRL | KMOD_LSHIFT;
+    EXPECT_FALSE(editor.HandleSdlEvent(ctrl_shift_z, false));
+
+    SDL_Event repeated = ctrl_z;
+    repeated.key.repeat = 1;
+    EXPECT_FALSE(editor.HandleSdlEvent(repeated, false));
+
+    // Valid Ctrl+Z undoes element addition
+    EXPECT_TRUE(editor.HandleSdlEvent(ctrl_z, false));
+    EXPECT_TRUE(editor.GetActiveElements().empty());
+    EXPECT_FALSE(editor.CanUndo());
+
+    // Saving clears undo history
+    ASSERT_TRUE(editor.ConfirmAddElement("user_text"));
+    EXPECT_TRUE(editor.CanUndo());
+    EXPECT_TRUE(editor.SaveAndExit());
+    EXPECT_FALSE(editor.CanUndo());
+}
+
+TEST(UIEditorWindowTest, RenderImGuiDetectsGlobalPropertyEditForUndo) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+
+    unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    UIConfig ui;
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    ui.windows = {w1};
+
+    UIEditorWindow editor(ui);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    EXPECT_FALSE(editor.CanUndo());
+
+    ImGui::NewFrame();
+    ui.text_border_alpha = 0.25f;
+    editor.RenderImGui();
+    ImGui::Render();
+    EXPECT_EQ(editor.GetUndoStackSize(), 1u);
+
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_FLOAT_EQ(ui.text_border_alpha, 1.0f);
+
+    ImGui::DestroyContext(ctx);
+}

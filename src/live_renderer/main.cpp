@@ -275,6 +275,7 @@ int main(int argc, char* argv[]) {
     control_window.SetCallbacks({
         .on_reconnect = []() {},
         .on_enter_ui_editor = [&]() {
+            editor_window.ResetUndoHistory();
             SDL_SetWindowTitle(main_window, "LF Live Renderer - UI Editor");
         },
         .on_open_feeds = [&]() {
@@ -282,6 +283,7 @@ int main(int argc, char* argv[]) {
         },
         .on_open_configuration = [&](const std::string&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
+            editor_window.ResetUndoHistory();
             editor_window.SetAvailableFeeds(global_cfg.feeds);
             feed_stream_manager.SetFeeds(global_cfg.feeds);
             feed_stream_manager.SetStreamDelay(
@@ -355,6 +357,15 @@ int main(int argc, char* argv[]) {
                 continue;
             }
             ImGui_ImplSDL2_ProcessEvent(&event);
+            if (control_window.IsInUIEditorMode()) {
+                const bool want_text_input =
+                    (event.type == SDL_KEYDOWN &&
+                     event.key.windowID == SDL_GetWindowID(main_window) &&
+                     ImGui::GetIO().WantTextInput);
+                if (editor_window.HandleSdlEvent(event, want_text_input)) {
+                    continue;
+                }
+            }
             window_manager.HandleEvent(
                 event,
                 control_window.IsInUIEditorMode(),
