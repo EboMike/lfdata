@@ -281,6 +281,7 @@ static void ParseBorderConfigNode(
 static ElementConfig ParseElementNode(const YAML::Node& node) {
     ElementConfig el;
     if (node["type"]) el.type = node["type"].as<std::string>();
+    if (node["name"]) el.name = node["name"].as<std::string>();
     if (node["rect"] && node["rect"].IsSequence() &&
         node["rect"].size() == 4) {
         el.rect = {
@@ -423,6 +424,12 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["momentum_scale"]) {
         el.momentum_scale = node["momentum_scale"].as<std::string>();
     }
+    if (node["map_definition_file"]) {
+        el.map_definition_file = node["map_definition_file"].as<std::string>();
+    }
+    if (node["map_image_name"]) {
+        el.map_image_name = node["map_image_name"].as<std::string>();
+    }
     return el;
 }
 
@@ -533,6 +540,9 @@ static void EmitBorderConfigNode(
 static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     out << YAML::BeginMap;
     out << YAML::Key << "type" << YAML::Value << el.type;
+    if (!el.name.empty()) {
+        out << YAML::Key << "name" << YAML::Value << el.name;
+    }
     out << YAML::Key << "rect" << YAML::Value << YAML::Flow << YAML::BeginSeq
         << el.rect[0] << el.rect[1] << el.rect[2] << el.rect[3] << YAML::EndSeq;
     EmitInsetsNode(out, "padding", el.padding);
@@ -678,6 +688,14 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     if (!el.momentum_scale.empty() && el.momentum_scale != "linear") {
         out << YAML::Key << "momentum_scale" << YAML::Value
             << el.momentum_scale;
+    }
+    if (!el.map_definition_file.empty()) {
+        out << YAML::Key << "map_definition_file" << YAML::Value
+            << el.map_definition_file;
+    }
+    if (!el.map_image_name.empty()) {
+        out << YAML::Key << "map_image_name" << YAML::Value
+            << el.map_image_name;
     }
     EmitShakeConfigNode(out, "shake_on_down", el.shake_on_down);
     if (el.dim_while_down > 0.0f) {

@@ -49,7 +49,8 @@ public:
         ElementConfig& element,
         const UIConfig& ui_config,
         const Callbacks& callbacks = {},
-        const std::vector<FeedConfig>& feeds = {});
+        const std::vector<FeedConfig>& feeds = {},
+        int active_window_index = -1);
 
     /**
      * @brief Renders margin, padding, border, and background controls for a
@@ -122,6 +123,10 @@ private:
     void RenderMovieControls(ElementConfig& element);
     void RenderFeedControls(
         ElementConfig& element, const std::vector<FeedConfig>& feeds);
+    void RenderMapControls(
+        ElementConfig& element,
+        const UIConfig& ui_config,
+        int active_window_index);
     void RenderScorecardControls(
         ElementConfig& element, const UIConfig& ui_config);
     void RenderBackgroundControls(ElementConfig& element);
@@ -138,17 +143,28 @@ private:
     void RenderMessagesDisplayControls(ElementConfig& element);
     void RenderPlayerProfileEffectsControls(ElementConfig& element);
 
+    enum class PathPickerKind {
+        Image,
+        Movie,
+        Yaml,
+    };
+
     void RenderPathInputWithPicker(
         const char* label,
         const char* input_id,
         const char* browse_id,
         std::string& path_value,
-        bool is_movie);
+        PathPickerKind kind);
 
     std::string config_dir_;
     bool show_template_args_window_ = false;
     const ElementConfig* last_text_element_ = nullptr;
     size_t text_cursor_pos_ = 0;
+    std::string cached_map_path_;
+    std::string cached_map_base_dir_;
+    bool cached_map_valid_ = false;
+    size_t cached_map_location_count_ = 0;
+    std::string cached_map_error_;
 };
 
 }  // namespace live_renderer

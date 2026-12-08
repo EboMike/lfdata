@@ -380,6 +380,16 @@ Parameters:
 
 An image component with a user-defined image.
 
+### Map
+
+A top-level element (`map`) that references a map definition YAML file
+(`map_definition_file`) and a named `user_image` element (`map_image_name`).
+The map definition YAML file contains a `locations` list, where each location
+has a `name` and normalized `x`/`y` coordinates in `[0.0, 1.0]` relative to
+the referenced `user_image` element (`(0.0, 0.0)` at top-left, `(1.0, 1.0)`
+at bottom-right). An example map definition file is provided at
+`configs/maps/example_map.example.yaml`.
+
 ### Team Logo
 
 An image component displaying a team's logo (loaded from the team's `lfstats`

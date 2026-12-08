@@ -125,12 +125,17 @@ void UIEditorWindow::RenderElementsListBox() {
             const bool is_selected = (selected_element_index_ == i);
             char label[256];
             std::string extra_info;
+            if (!el.name.empty()) {
+                extra_info += " <" + el.name + ">";
+            }
             if (!el.text.empty()) {
-                extra_info = " \"" + el.text.substr(0, 18) + (el.text.size() > 18 ? "..." : "") + "\"";
+                extra_info += " \"" + el.text.substr(0, 18) + (el.text.size() > 18 ? "..." : "") + "\"";
             } else if (!el.image_file.empty()) {
-                extra_info = " [" + el.image_file + "]";
+                extra_info += " [" + el.image_file + "]";
             } else if (!el.movie_file.empty()) {
-                extra_info = " [" + el.movie_file + "]";
+                extra_info += " [" + el.movie_file + "]";
+            } else if (!el.map_definition_file.empty()) {
+                extra_info += " [" + el.map_definition_file + "]";
             }
             std::snprintf(label, sizeof(label), "#%d: %s (%.2f, %.2f, %.2f, %.2f)%s",
                           i + 1, el.type.c_str(), el.rect[0], el.rect[1], el.rect[2], el.rect[3], extra_info.c_str());
@@ -160,7 +165,8 @@ void UIEditorWindow::RenderSelectedElementInspector() {
             [this]() { MoveSelectedElementUp(); },
             [this]() { MoveSelectedElementDown(); }
         },
-        available_feeds_);
+        available_feeds_,
+        IsEditingTemplate() ? -1 : active_window_index_);
 }
 
 }  // namespace live_renderer

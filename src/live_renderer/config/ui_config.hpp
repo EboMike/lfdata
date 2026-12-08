@@ -83,6 +83,7 @@ struct BorderConfig {
  */
 struct ElementConfig {
     std::string type;                             // "user_text", "game_timer", "player_name", etc.
+    std::string name;                             // Optional element name (e.g. for map image lookup)
     std::array<float, 4> rect{0.0f, 0.0f, 1.0f, 1.0f}; // [x, y, width, height] relative (0.0 to 1.0)
     InsetsConfig padding;                         // Padding: left/right/up/down
     InsetsConfig margin;                          // Margin: left/right/up/down
@@ -145,6 +146,8 @@ struct ElementConfig {
     float dim_while_down = 0.0f;                  // Darkening (0.0 to 1.0)
     int momentum_max_diff = 30000;                // Point diff reaching top/bottom
     std::string momentum_scale = "linear";        // "linear" or "logarithmic"
+    std::string map_definition_file;              // For map: path to map definition YAML file
+    std::string map_image_name;                   // For map: name of referenced user_image element
 
     bool operator==(const ElementConfig&) const = default;
 };

@@ -9,6 +9,7 @@
 #include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/game_momentum_component.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
+#include "live_renderer/config/map_definition.hpp"
 #include "live_renderer/widgets/file_dialog.hpp"
 #include "live_renderer/widgets/font_dialog.hpp"
 #include "live_renderer/widgets/slider_float_with_input.hpp"
@@ -151,7 +152,8 @@ void ElementPropertyInspector::Render(
     ElementConfig& element,
     const UIConfig& ui_config,
     const Callbacks& callbacks,
-    const std::vector<FeedConfig>& feeds) {
+    const std::vector<FeedConfig>& feeds,
+    int active_window_index) {
     RenderHeaderAndActions(element, callbacks);
     ImGui::Spacing();
     RenderGeometryControls(element);
@@ -169,6 +171,8 @@ void ElementPropertyInspector::Render(
     RenderMovieControls(element);
     ImGui::Spacing();
     RenderFeedControls(element, feeds);
+    ImGui::Spacing();
+    RenderMapControls(element, ui_config, active_window_index);
     ImGui::Spacing();
     RenderScorecardControls(element, ui_config);
     ImGui::Spacing();
@@ -210,6 +214,13 @@ void ElementPropertyInspector::RenderGeometryControls(
     if (ImGui::CollapsingHeader(
             "Geometry / Bounds (0.0 to 1.0)",
             ImGuiTreeNodeFlags_DefaultOpen)) {
+        char name_buf[256]{};
+        std::snprintf(name_buf, sizeof(name_buf), "%s", element.name.c_str());
+        if (ImGui::InputText(
+                "Element Name##elem_name", name_buf, sizeof(name_buf))) {
+            element.name = name_buf;
+        }
+
         float x = element.rect[0];
         float y = element.rect[1];
         float w = element.rect[2];
@@ -442,13 +453,13 @@ void ElementPropertyInspector::RenderCounterControls(ElementConfig& element) {
                 "##tick_full_img",
                 "Browse...##tick_full_btn",
                 element.tick_full_image,
-                false);
+                PathPickerKind::Image);
             RenderPathInputWithPicker(
                 "Empty Image",
                 "##tick_empty_img",
                 "Browse...##tick_empty_btn",
                 element.tick_empty_image,
-                false);
+                PathPickerKind::Image);
 
             int orient_idx = (element.orientation == "horizontal") ? 1 : 0;
             if (ImGui::Combo(
@@ -729,7 +740,7 @@ void ElementPropertyInspector::RenderPathInputWithPicker(
     const char* input_id,
     const char* browse_id,
     std::string& path_value,
-    bool is_movie) {
+    PathPickerKind kind) {
     char buf[512]{};
     std::snprintf(buf, sizeof(buf), "%s", path_value.c_str());
 
@@ -761,9 +772,14 @@ void ElementPropertyInspector::RenderPathInputWithPicker(
     if (FileDialog::IsSupported()) {
         ImGui::SameLine();
         if (ImGui::Button(browse_id, ImVec2(75.0f, 0.0f))) {
-            std::string picked = is_movie
-                ? FileDialog::ShowOpenMovieDialog(path_value)
-                : FileDialog::ShowOpenImageDialog(path_value);
+            std::string picked;
+            if (kind == PathPickerKind::Movie) {
+                picked = FileDialog::ShowOpenMovieDialog(path_value);
+            } else if (kind == PathPickerKind::Yaml) {
+                picked = FileDialog::ShowOpenYamlDialog(path_value);
+            } else {
+                picked = FileDialog::ShowOpenImageDialog(path_value);
+            }
             if (!picked.empty()) {
                 path_value = FileDialog::NormalizePath(picked, config_dir_);
             }
@@ -793,7 +809,7 @@ void ElementPropertyInspector::RenderImageControls(ElementConfig& element) {
             "##image_path",
             "Browse...##img_btn",
             element.image_file,
-            false);
+            PathPickerKind::Image);
 
         ImGui::SliderFloat("Opacity", &element.opacity, 0.0f, 1.0f, "%.2f");
 
@@ -833,7 +849,7 @@ void ElementPropertyInspector::RenderMovieControls(ElementConfig& element) {
             "##movie_path",
             "Browse...##movie_btn",
             element.movie_file,
-            true);
+            PathPickerKind::Movie);
 
         ImGui::SliderFloat(
             "Opacity##movie", &element.opacity, 0.0f, 1.0f, "%.2f");
@@ -912,6 +928,121 @@ void ElementPropertyInspector::RenderFeedControls(
             "Opacity##feed", &element.opacity, 0.0f, 1.0f, "%.2f");
 
         RenderFitAndZoomControls(element, "Fit Mode##feed", "##feed");
+    }
+}
+
+void ElementPropertyInspector::RenderMapControls(
+    ElementConfig& element,
+    const UIConfig& ui_config,
+    int active_window_index) {
+    if (element.type != "map") {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader(
+            "Map Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+        RenderPathInputWithPicker(
+            "Map Definition YAML",
+            "##map_def_path",
+            "Browse...##map_def_btn",
+            element.map_definition_file,
+            PathPickerKind::Yaml);
+
+        if (element.map_definition_file.empty()) {
+            cached_map_path_.clear();
+            cached_map_error_.clear();
+            cached_map_valid_ = false;
+            cached_map_location_count_ = 0;
+        } else {
+            if (element.map_definition_file != cached_map_path_ ||
+                config_dir_ != cached_map_base_dir_) {
+                cached_map_path_ = element.map_definition_file;
+                cached_map_base_dir_ = config_dir_;
+                MapDefinition def;
+                std::string err;
+                cached_map_valid_ = MapDefinitionLoader::LoadFromFile(
+                    cached_map_path_, def, &err, cached_map_base_dir_);
+                cached_map_location_count_ = def.locations.size();
+                cached_map_error_ = err;
+            }
+            if (cached_map_valid_) {
+                ImGui::TextColored(
+                    ImVec4(0.35f, 0.85f, 0.45f, 1.0f),
+                    "Loaded %zu map location(s).",
+                    cached_map_location_count_);
+            } else {
+                ImGui::TextColored(
+                    ImVec4(1.0f, 0.35f, 0.35f, 1.0f),
+                    "%s",
+                    cached_map_error_.c_str());
+            }
+        }
+
+        std::vector<std::pair<std::string, std::string>> image_options;
+        auto collect_images = [&image_options](const WindowConfig& win) {
+            for (size_t i = 0; i < win.elements.size(); ++i) {
+                const auto& cand = win.elements[i];
+                if (cand.type != "user_image" && cand.type != "image") {
+                    continue;
+                }
+                if (!cand.name.empty()) {
+                    std::string label = cand.name;
+                    if (!cand.image_file.empty()) {
+                        label += " [" + cand.image_file + "]";
+                    }
+                    image_options.emplace_back(cand.name, label);
+                } else {
+                    std::string label = "(unnamed user_image #" +
+                        std::to_string(i + 1) + " - set Element Name)";
+                    image_options.emplace_back("", label);
+                }
+            }
+        };
+
+        if (active_window_index >= 0 &&
+            active_window_index < static_cast<int>(ui_config.windows.size())) {
+            collect_images(ui_config.windows[active_window_index]);
+        } else {
+            for (const auto& win : ui_config.windows) {
+                collect_images(win);
+            }
+        }
+
+        const char* preview = element.map_image_name.empty()
+            ? "(None)"
+            : element.map_image_name.c_str();
+        if (ImGui::BeginCombo("Map Image Element", preview)) {
+            const bool none_selected = element.map_image_name.empty();
+            if (ImGui::Selectable("(None)", none_selected)) {
+                element.map_image_name.clear();
+            }
+            if (none_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+            for (size_t i = 0; i < image_options.size(); ++i) {
+                const auto& opt = image_options[i];
+                if (opt.first.empty()) {
+                    ImGui::BeginDisabled();
+                    ImGui::Selectable(
+                        (opt.second + "##unnamed_img_" +
+                         std::to_string(i)).c_str(),
+                        false);
+                    ImGui::EndDisabled();
+                    continue;
+                }
+                const bool is_selected =
+                    (element.map_image_name == opt.first);
+                const std::string item_id = opt.second + "##map_img_" +
+                    std::to_string(i);
+                if (ImGui::Selectable(item_id.c_str(), is_selected)) {
+                    element.map_image_name = opt.first;
+                }
+                if (is_selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
     }
 }
 
@@ -1171,7 +1302,7 @@ void ElementPropertyInspector::RenderBackgroundSection(
                 img_in.c_str(),
                 img_btn.c_str(),
                 bg.image_file,
-                false);
+                PathPickerKind::Image);
 
             std::string mov_in = std::string("##mov") + id_suffix;
             std::string mov_btn = std::string("Browse...##mov_btn") + id_suffix;
@@ -1180,7 +1311,7 @@ void ElementPropertyInspector::RenderBackgroundSection(
                 mov_in.c_str(),
                 mov_btn.c_str(),
                 bg.movie_file,
-                true);
+                PathPickerKind::Movie);
 
             std::string fit_label = std::string("Fit") + id_suffix;
             RenderFitAndZoomControls(bg, fit_label.c_str(), id_suffix);

@@ -1,0 +1,23 @@
+# Example map definition file for the live_renderer `map` UI element.
+#
+# Each entry in `locations` defines a named point on the referenced
+# `user_image` element using normalized coordinates:
+#   - x: 0.0 (left edge) to 1.0 (right edge)
+#   - y: 0.0 (top edge) to 1.0 (bottom edge)
+
+locations:
+  - name: "Red Base"
+    x: 0.12
+    y: 0.25
+  - name: "Green Base"
+    x: 0.88
+    y: 0.75
+  - name: "Center Beacon"
+    x: 0.50
+    y: 0.50
+  - name: "Upper Bridge"
+    x: 0.50
+    y: 0.22
+  - name: "Lower Tunnel"
+    x: 0.50
+    y: 0.80

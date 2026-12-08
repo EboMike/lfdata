@@ -93,6 +93,7 @@ set(CORE_SOURCES
     config/config_serializer.cpp
     config/env_loader.cpp
     config/local_preferences.cpp
+    config/map_definition.cpp
     config/preferences_manager.cpp
     state/live_state_store.cpp
     state/mock_game_state.cpp
@@ -197,6 +198,7 @@ add_executable(live_renderer_tests
     tests/test_element_property_inspector.cpp
     tests/test_game_momentum_component.cpp
     tests/test_stream_event_delayer.cpp
+    tests/test_map_definition.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

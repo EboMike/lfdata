@@ -125,7 +125,9 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
 * **Elements List & Property Inspector**: Lists all elements in the active
   window or template. Selecting an element highlights it in the preview and
   opens controls to **Move Up**, **Move Down**, **Delete Element**, and edit
-  geometry (`X`, `Y`, `Width`, `Height`, `Z Position`, `Padding`, `Margin`),
+  an optional **Element Name** (used, for example, to reference a `user_image`
+  from a `map` element), geometry (`X`, `Y`, `Width`, `Height`, `Z Position`,
+  `Padding`, `Margin`),
   border settings (`Color`, `Thickness`, `Hardness`, `Roundness` drawn between
   margin and padding), **Counter Display** (`Render Mode` dropdown with
   `Number`, `Circle`, or `Ticks` for bounded numeric elements: `player_lives`,
@@ -160,7 +162,9 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   `Team Index (0-based, -1 for all)`, templates and animations, backgrounds/team
   backgrounds, event scroller `Tilt`, message
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or
-  `Logarithmic`], and `Opacity`), and player down effects (**Shake on Down** for
+  `Logarithmic`], and `Opacity`), `map` (`Map Definition YAML` file path and
+  `Map Image Element` dropdown selecting a named `user_image` in the window),
+  and player down effects (**Shake on Down** for
   all elements with a player context—including `team_scorecard` /
   `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`
   and `player_profile` templates, and standalone player elements—and **Dim

@@ -3,11 +3,14 @@
 
 #include <optional>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include "live_renderer/components/event_scroller_tracker.hpp"
 #include "live_renderer/components/list_animation_tracker.hpp"
 #include "live_renderer/components/messages_display_tracker.hpp"
 #include "live_renderer/components/shake_tracker.hpp"
+#include "live_renderer/config/map_definition.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/render/render_batch.hpp"
 #include "live_renderer/state/game_state_snapshot.hpp"
@@ -174,6 +177,8 @@ private:
         const ElementConfig& element,
         int team_id,
         const GameStateSnapshot& state) const;
+    const MapDefinition* GetOrLoadMapDefinition(
+        const std::string& path) const;
 
     WindowConfig config_;
     const UIConfig& ui_config_;
@@ -182,6 +187,9 @@ private:
     mutable MessagesDisplayTracker messages_display_tracker_;
     mutable EventScrollerTracker event_scroller_tracker_;
     mutable ShakeTracker shake_tracker_;
+    mutable std::unordered_map<std::string, MapDefinition>
+        cached_map_definitions_;
+    mutable std::unordered_set<std::string> failed_map_definitions_;
 };
 
 }  // namespace live_renderer

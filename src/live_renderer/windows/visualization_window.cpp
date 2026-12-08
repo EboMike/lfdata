@@ -86,7 +86,8 @@ bool IsTopLevelPlayerElementType(const std::string& type) {
         type != "event_scroller" &&
         type != "important_game_messages" &&
         type != "messages_display" &&
-        type != "team_logo";
+        type != "team_logo" &&
+        type != "map";
 }
 
 std::vector<size_t> GetZSortedElementIndices(
@@ -519,6 +520,16 @@ void VisualizationWindow::GenerateElementCommands(
                 }
             }
             batch.commands.push_back(cmd);
+        }
+    } else if (resolved_el.type == "map") {
+        // Pre-load and cache map definition and resolve target user_image.
+        // Map overlay rendering will be added in future updates.
+        if (!resolved_el.map_definition_file.empty()) {
+            (void)GetOrLoadMapDefinition(resolved_el.map_definition_file);
+        }
+        if (!resolved_el.map_image_name.empty()) {
+            (void)MapDefinition::FindTargetUserImage(
+                config_.elements, resolved_el.map_image_name);
         }
     } else if (resolved_el.type == "movie" ||
                resolved_el.type == "user_movie") {
@@ -2040,6 +2051,27 @@ void VisualizationWindow::GenerateImportantMessagesCommands(
             base_px_rect,
             true);
     }
+}
+
+const MapDefinition* VisualizationWindow::GetOrLoadMapDefinition(
+    const std::string& path) const {
+    if (path.empty()) {
+        return nullptr;
+    }
+    auto it = cached_map_definitions_.find(path);
+    if (it != cached_map_definitions_.end()) {
+        return &it->second;
+    }
+    if (failed_map_definitions_.count(path) > 0) {
+        return nullptr;
+    }
+    MapDefinition def;
+    if (!MapDefinitionLoader::LoadFromFile(path, def)) {
+        failed_map_definitions_.insert(path);
+        return nullptr;
+    }
+    auto [inserted, _] = cached_map_definitions_.emplace(path, std::move(def));
+    return &inserted->second;
 }
 
 }  // namespace live_renderer
