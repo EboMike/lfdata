@@ -221,7 +221,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.135");
+        MainControlWindow::GetApplicationVersion(), "0.1.136");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -859,4 +859,129 @@ TEST(MainControlWindowTest, PollSm5RoleStatsFetchesOnceAndAttachesToStore) {
     // Polling again must not re-fetch the same players
     win.PollSm5RoleStatsFetches();
     EXPECT_EQ(post_count, 1);
+}
+
+TEST(MainControlWindowTest, StreamControlDialogAndFocusPlayers) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    MainControlWindow win(
+        "test_stream_control_cfg.yaml", global_cfg, ui_cfg, store, client);
+
+    size_t last_cb_slot = 99;
+    int last_cb_player = -1;
+    MainControlWindow::Callbacks cbs;
+    cbs.on_focus_player_changed = [&](size_t slot_index, int player_id) {
+        last_cb_slot = slot_index;
+        last_cb_player = player_id;
+    };
+    win.SetCallbacks(cbs);
+
+    // Dialog opens and closes cleanly
+    EXPECT_FALSE(win.IsStreamControlDialogOpen());
+    win.ClickStreamControl();
+    EXPECT_TRUE(win.IsStreamControlDialogOpen());
+    win.CloseStreamControlDialog();
+    EXPECT_FALSE(win.IsStreamControlDialogOpen());
+
+    // Add real players and dummy team totals players
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 101);
+    store.UpdateTeamDescription(2, "Earth", "#A0FF00", 102);
+    store.UpdatePlayerDescription(11, "Zed", "#101", 1, "commander");
+    store.UpdatePlayerDescription(12, "alpha", "#102", 1, "scout");
+    store.UpdatePlayerDescription(21, "Beta", "#201", 2, "heavy");
+
+    // Available focus players exclude dummies and are sorted by name
+    const auto available = win.GetAvailableFocusPlayers();
+    ASSERT_EQ(available.size(), 3u);
+    EXPECT_EQ(available[0].first, 12);
+    EXPECT_EQ(available[0].second, "alpha");
+    EXPECT_EQ(available[1].first, 21);
+    EXPECT_EQ(available[1].second, "Beta");
+    EXPECT_EQ(available[2].first, 11);
+    EXPECT_EQ(available[2].second, "Zed");
+
+    EXPECT_EQ(win.GetFocusPlayerId(0), 0);
+    EXPECT_EQ(win.GetFocusPlayerId(1), 0);
+    EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "(None)");
+    EXPECT_EQ(win.GetFocusPlayerDropdownText(1), "(None)");
+
+    // Assign Focus Player 2 before Focus Player 1 (slot 1 without slot 0)
+    win.SelectFocusPlayer(1, 21);
+    EXPECT_EQ(last_cb_slot, 1u);
+    EXPECT_EQ(last_cb_player, 21);
+    EXPECT_EQ(win.GetFocusPlayerId(0), 0);
+    EXPECT_EQ(win.GetFocusPlayerId(1), 21);
+    EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "(None)");
+    EXPECT_EQ(win.GetFocusPlayerDropdownText(1), "Beta");
+    EXPECT_EQ(store.GetSnapshot().focus_player_ids, (std::vector<int>{0, 21}));
+
+    // Assign Focus Player 1
+    win.SelectFocusPlayer(0, 12);
+    EXPECT_EQ(last_cb_slot, 0u);
+    EXPECT_EQ(last_cb_player, 12);
+    EXPECT_EQ(win.GetFocusPlayerId(0), 12);
+    EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "alpha");
+    EXPECT_EQ(
+        store.GetSnapshot().focus_player_ids, (std::vector<int>{12, 21}));
+
+    // Supports any number of focus players beyond slot 0 and 1
+    store.SetFocusPlayer(3, 11);
+    EXPECT_EQ(
+        store.GetSnapshot().focus_player_ids,
+        (std::vector<int>{12, 21, 0, 11}));
+    EXPECT_EQ(store.GetFocusPlayerId(3), 11);
+
+    // Dummy or non-existent player cannot be set as focus player
+    store.SetFocusPlayer(0, 101);
+    store.SetFocusPlayer(0, 999);
+    EXPECT_EQ(store.GetFocusPlayerId(0), 12);
+
+    // Clearing trailing slots trims focus_player_ids cleanly
+    store.SetFocusPlayer(3, 0);
+    EXPECT_EQ(
+        store.GetSnapshot().focus_player_ids, (std::vector<int>{12, 21}));
+    win.SelectFocusPlayer(1, 0);
+    EXPECT_EQ(store.GetSnapshot().focus_player_ids, (std::vector<int>{12}));
+
+    // Session reset clears focus players
+    store.ResetSession();
+    EXPECT_TRUE(store.GetSnapshot().focus_player_ids.empty());
+    EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "(None)");
+}
+
+TEST(MainControlWindowTest, RenderImGuiWithStreamControlDialogOpen) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    store.UpdatePlayerDescription(11, "Alpha", "#101", 1, "commander");
+    store.UpdatePlayerDescription(12, "Bravo", "#102", 1, "scout");
+    store.SetFocusPlayer(0, 11);
+
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow win(
+        "test_stream_control_render.yaml", global_cfg, ui_cfg, store, client);
+    win.ClickStreamControl();
+
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+
+    EXPECT_TRUE(win.IsStreamControlDialogOpen());
+    EXPECT_EQ(win.GetFocusPlayerId(0), 11);
+
+    ImGui::DestroyContext(ctx);
 }

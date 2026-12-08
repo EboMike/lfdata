@@ -104,6 +104,66 @@ void LiveStateStore::SetBallCarrier(int player_id) {
     BumpVersionLocked();
 }
 
+static void TrimTrailingZeroFocusPlayers(std::vector<int>& focus_ids) {
+    while (!focus_ids.empty() && focus_ids.back() <= 0) {
+        focus_ids.pop_back();
+    }
+}
+
+void LiveStateStore::SetFocusPlayer(size_t slot_index, int player_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (player_id > 0) {
+        auto pit = state_.players.find(player_id);
+        if (pit == state_.players.end() || pit->second.is_dummy) {
+            return;
+        }
+        if (state_.focus_player_ids.size() <= slot_index) {
+            state_.focus_player_ids.resize(slot_index + 1, 0);
+        }
+        state_.focus_player_ids[slot_index] = player_id;
+        BumpVersionLocked();
+        return;
+    }
+
+    if (slot_index < state_.focus_player_ids.size()) {
+        state_.focus_player_ids[slot_index] = 0;
+        TrimTrailingZeroFocusPlayers(state_.focus_player_ids);
+        BumpVersionLocked();
+    }
+}
+
+void LiveStateStore::SetFocusPlayers(const std::vector<int>& player_ids) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<int> validated;
+    validated.reserve(player_ids.size());
+    for (int pid : player_ids) {
+        if (pid > 0) {
+            auto pit = state_.players.find(pid);
+            if (pit != state_.players.end() && !pit->second.is_dummy) {
+                validated.push_back(pid);
+                continue;
+            }
+        }
+        validated.push_back(0);
+    }
+    TrimTrailingZeroFocusPlayers(validated);
+    state_.focus_player_ids = std::move(validated);
+    BumpVersionLocked();
+}
+
+int LiveStateStore::GetFocusPlayerId(size_t slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (slot_index >= state_.focus_player_ids.size()) {
+        return 0;
+    }
+    return state_.focus_player_ids[slot_index];
+}
+
+std::vector<int> LiveStateStore::GetFocusPlayerIds() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return state_.focus_player_ids;
+}
+
 void LiveStateStore::UpdateTeamDescription(
     int team_id,
     const std::string& name,
@@ -123,6 +183,12 @@ void LiveStateStore::UpdateTeamDescription(
         p_ids.erase(
             std::remove(p_ids.begin(), p_ids.end(), dummy_player_id),
             p_ids.end());
+        for (int& fid : state_.focus_player_ids) {
+            if (fid == dummy_player_id) {
+                fid = 0;
+            }
+        }
+        TrimTrailingZeroFocusPlayers(state_.focus_player_ids);
     }
     BumpVersionLocked();
 }

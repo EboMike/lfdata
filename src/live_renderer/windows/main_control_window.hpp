@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "live_renderer/config/global_config.hpp"
@@ -44,6 +45,7 @@ public:
         std::function<void(const std::string& config_path)> on_open_configuration;
         std::function<void(const GlobalConfig& new_config)> on_save_settings;
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
+        std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
         std::function<void(const CompetitionInfo& competition)> on_competition_selected;
         std::function<void(const std::vector<ScheduledGame>& schedule)> on_schedule_loaded;
     };
@@ -160,6 +162,17 @@ public:
         return static_cast<int64_t>(stream_latency_ms_buf_);
     }
 
+    void ClickStreamControl();
+    void OpenStreamControlDialog();
+    void CloseStreamControlDialog();
+    bool IsStreamControlDialogOpen() const {
+        return show_stream_control_modal_;
+    }
+    std::vector<std::pair<int, std::string>> GetAvailableFocusPlayers() const;
+    std::string GetFocusPlayerDropdownText(size_t slot_index) const;
+    void SelectFocusPlayer(size_t slot_index, int player_id);
+    int GetFocusPlayerId(size_t slot_index) const;
+
     void OpenAboutDialog();
     void CloseAboutDialog();
 
@@ -195,6 +208,12 @@ private:
     void RenderModals();
     void RenderTournamentModal();
     void RenderStreamSettingsModal();
+    void RenderStreamControlModal();
+    void RenderFocusPlayerSelector(
+        const char* label,
+        const char* combo_id,
+        size_t slot_index,
+        const std::vector<std::pair<int, std::string>>& available_players);
     void RenderTournamentMatchSelector(
         const char* label,
         const char* combo_id,
@@ -264,6 +283,9 @@ private:
     bool pending_open_stream_settings_modal_ = false;
     bool stream_delay_enabled_buf_ = false;
     int stream_latency_ms_buf_ = 0;
+
+    bool show_stream_control_modal_ = false;
+    bool pending_open_stream_control_modal_ = false;
 
     bool show_about_modal_ = false;
     bool pending_open_about_modal_ = false;

@@ -52,6 +52,8 @@ local preferences file.
 * **Feeds**: Opens the **Feed Manager** window.
 * **Stream Settings**: Opens the **Stream Settings** dialog to configure
   realtime event delay.
+* **Stream Control**: Opens the **Stream Control** dialog to select live
+  focus players.
 * **Quit**: Opens a confirmation dialog to exit the application.
 
 ## Tournament Settings
@@ -190,3 +192,12 @@ the overlay stays synchronized with a delayed video stream:
   `2000`, an event at offset `5000 ms` is held until `4:23:17 PM`. Live video
   feeds are also buffered in memory and delayed by
   `max(0, Stream Latency - feed Latency)`.
+
+## Stream Control
+
+Click **Stream Control** in the Control window to manage live stream control
+settings for the active game:
+
+* **Focus Player 1** / **Focus Player 2**: Dropdowns listing all players
+  currently playing in the active game (plus `(None)` to clear a slot),
+  assigning the first two focus player slots.

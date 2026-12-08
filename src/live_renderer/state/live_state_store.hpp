@@ -46,6 +46,12 @@ public:
     void SetCenterInfo(const std::string& center_id, const std::string& center_name);
     void SetBallCarrier(int player_id);
 
+    // Focus players (0-based slot index; <= 0 clears the slot)
+    void SetFocusPlayer(size_t slot_index, int player_id);
+    void SetFocusPlayers(const std::vector<int>& player_ids);
+    int GetFocusPlayerId(size_t slot_index) const;
+    std::vector<int> GetFocusPlayerIds() const;
+
     void UpdateTeamDescription(int team_id, const std::string& name, const std::string& rgb, int dummy_player_id);
     void UpdateTeamScore(int team_id, int score);
     void UpdateTeamRankings(const std::vector<int>& team_ids);

@@ -702,6 +702,12 @@ Underneath, it has buttons with the following options:
   until `game_start_wall_time_ms + event_offset_ms + stream_latency_ms`, and
   live feeds are buffered in memory and delayed by
   `max(0, stream_latency_ms - feed_latency_ms)`.
+- **Stream Control**: Opens a dialog with live stream control settings.
+  Currently exposes **Focus Player 1** and **Focus Player 2** dropdowns
+  populated with the names of all non-dummy players currently in the game,
+  assigning the first two slots of the global focus player list in
+  `GameStateSnapshot` (`focus_player_ids`, which supports any number of focus
+  players and resets when a session is cleared or reset).
 - **Quit**: Terminate the program, with a confirmation dialog.
 
 The main window also has a menu:

@@ -148,6 +148,7 @@ struct GameStateSnapshot {
     std::vector<EventItem> event_scroller;
     std::vector<ImportantEventItem> important_events;
     std::vector<MomentumPoint> momentum_history;
+    std::vector<int> focus_player_ids;
 };
 
 }  // namespace live_renderer

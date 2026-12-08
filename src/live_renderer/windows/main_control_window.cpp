@@ -1,4 +1,6 @@
 #include "live_renderer/windows/main_control_window.hpp"
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -974,6 +976,11 @@ void MainControlWindow::RenderMainButtons() {
     }
     ImGui::Spacing();
 
+    if (ImGui::Button("Stream Control", button_size)) {
+        ClickStreamControl();
+    }
+    ImGui::Spacing();
+
     if (ImGui::Button("Quit", button_size)) {
         ClickQuit();
     }
@@ -1174,6 +1181,7 @@ void MainControlWindow::RenderModals() {
 
     RenderTournamentModal();
     RenderStreamSettingsModal();
+    RenderStreamControlModal();
 }
 
 void MainControlWindow::ClickStreamSettings() {
@@ -1278,6 +1286,170 @@ void MainControlWindow::RenderStreamSettingsModal() {
     }
     if (!modal_open && show_stream_settings_modal_) {
         CancelStreamSettingsDialog();
+    }
+}
+
+void MainControlWindow::ClickStreamControl() {
+    OpenStreamControlDialog();
+}
+
+void MainControlWindow::OpenStreamControlDialog() {
+    show_stream_control_modal_ = true;
+    pending_open_stream_control_modal_ = true;
+}
+
+void MainControlWindow::CloseStreamControlDialog() {
+    show_stream_control_modal_ = false;
+    pending_open_stream_control_modal_ = false;
+}
+
+std::vector<std::pair<int, std::string>>
+MainControlWindow::GetAvailableFocusPlayers() const {
+    const GameStateSnapshot snap = state_store_.GetSnapshot();
+    std::vector<std::pair<int, std::string>> players;
+    players.reserve(snap.players.size());
+    for (const auto& [pid, player] : snap.players) {
+        if (player.is_dummy) continue;
+        bool is_team_dummy = false;
+        for (const auto& [tid, team] : snap.teams) {
+            if (team.dummy_player_id == pid) {
+                is_team_dummy = true;
+                break;
+            }
+        }
+        if (is_team_dummy) continue;
+        const std::string display_name = player.name.empty()
+            ? ("Player " + std::to_string(pid))
+            : player.name;
+        players.emplace_back(pid, display_name);
+    }
+
+    auto to_lower = [](const std::string& s) {
+        std::string out;
+        out.reserve(s.size());
+        for (char c : s) {
+            out.push_back(
+                static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+        }
+        return out;
+    };
+    std::sort(
+        players.begin(),
+        players.end(),
+        [&](const auto& lhs, const auto& rhs) {
+            const std::string l_low = to_lower(lhs.second);
+            const std::string r_low = to_lower(rhs.second);
+            if (l_low != r_low) {
+                return l_low < r_low;
+            }
+            return lhs.first < rhs.first;
+        });
+    return players;
+}
+
+std::string MainControlWindow::GetFocusPlayerDropdownText(
+    size_t slot_index) const {
+    const GameStateSnapshot snap = state_store_.GetSnapshot();
+    if (slot_index >= snap.focus_player_ids.size()) {
+        return "(None)";
+    }
+    const int pid = snap.focus_player_ids[slot_index];
+    if (pid <= 0) {
+        return "(None)";
+    }
+    auto it = snap.players.find(pid);
+    if (it == snap.players.end() || it->second.is_dummy) {
+        return "(None)";
+    }
+    return it->second.name.empty()
+        ? ("Player " + std::to_string(pid))
+        : it->second.name;
+}
+
+void MainControlWindow::SelectFocusPlayer(size_t slot_index, int player_id) {
+    state_store_.SetFocusPlayer(slot_index, player_id);
+    if (callbacks_.on_focus_player_changed) {
+        callbacks_.on_focus_player_changed(
+            slot_index, state_store_.GetFocusPlayerId(slot_index));
+    }
+}
+
+int MainControlWindow::GetFocusPlayerId(size_t slot_index) const {
+    return state_store_.GetFocusPlayerId(slot_index);
+}
+
+void MainControlWindow::RenderFocusPlayerSelector(
+    const char* label,
+    const char* combo_id,
+    size_t slot_index,
+    const std::vector<std::pair<int, std::string>>& available_players) {
+    ImGui::TextUnformatted(label);
+    const int selected_id = state_store_.GetFocusPlayerId(slot_index);
+    const std::string preview = GetFocusPlayerDropdownText(slot_index);
+
+    ImGui::SetNextItemWidth(260.0f);
+    if (ImGui::BeginCombo(combo_id, preview.c_str())) {
+        const bool none_selected = (selected_id <= 0);
+        if (ImGui::Selectable("(None)", none_selected)) {
+            SelectFocusPlayer(slot_index, 0);
+        }
+        if (none_selected) {
+            ImGui::SetItemDefaultFocus();
+        }
+        for (const auto& [pid, pname] : available_players) {
+            const bool is_selected = (pid == selected_id);
+            ImGui::PushID(pid);
+            if (ImGui::Selectable(pname.c_str(), is_selected)) {
+                SelectFocusPlayer(slot_index, pid);
+            }
+            if (is_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+}
+
+void MainControlWindow::RenderStreamControlModal() {
+    if (pending_open_stream_control_modal_) {
+        ImGui::OpenPopup("Stream Control");
+        pending_open_stream_control_modal_ = false;
+    }
+
+    bool modal_open = show_stream_control_modal_;
+    if (ImGui::BeginPopupModal(
+            "Stream Control",
+            &modal_open,
+            ImGuiWindowFlags_AlwaysAutoResize)) {
+        const auto available_players = GetAvailableFocusPlayers();
+
+        RenderFocusPlayerSelector(
+            "Focus Player 1:",
+            "##FocusPlayer1Dropdown",
+            0,
+            available_players);
+
+        ImGui::Spacing();
+
+        RenderFocusPlayerSelector(
+            "Focus Player 2:",
+            "##FocusPlayer2Dropdown",
+            1,
+            available_players);
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f))) {
+            CloseStreamControlDialog();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!modal_open && show_stream_control_modal_) {
+        CloseStreamControlDialog();
     }
 }
 
