@@ -369,6 +369,7 @@ void LiveStateStore::UpdatePlayerDescription(
             }
         }
     }
+    AttachCachedCompetitionRoleStatsLocked(player);
 
     if (team_id > 0 && state_.teams[team_id].dummy_player_id == player_id) {
         player.is_dummy = true;
@@ -661,6 +662,7 @@ void LiveStateStore::UpdateCompetitionPlayerDetails(
                 }
             }
         }
+        AttachCachedCompetitionRoleStatsLocked(player);
     }
     BumpVersionLocked();
 }
@@ -718,6 +720,122 @@ void LiveStateStore::UpdatePlayerSm5RoleStatsBatch(
     BumpVersionLocked();
 }
 
+void LiveStateStore::AttachCachedCompetitionRoleStatsLocked(
+    PlayerSnapshot& player) const {
+    if (player.is_dummy) {
+        player.competition_role_stats.reset();
+        return;
+    }
+    const std::string comp_key = ToLowerTrim(competition_slug_);
+    const std::string role_key = ToLowerTrim(player.role);
+    if (role_key.empty()) {
+        player.competition_role_stats.reset();
+        return;
+    }
+    if (player.competition_role_stats.has_value()) {
+        if (ToLowerTrim(player.competition_role_stats->competition_slug) ==
+                comp_key &&
+            ToLowerTrim(player.competition_role_stats->role) == role_key) {
+            return;
+        }
+        player.competition_role_stats.reset();
+    }
+
+    const std::string id_keys[] = {
+        ToLowerTrim(player.ipl_id),
+        ToLowerTrim(NormalizeEntityId(player.ipl_id)),
+        ToLowerTrim(player.member_id),
+        ToLowerTrim(player.entity_id),
+        ToLowerTrim(NormalizeEntityId(player.entity_id))
+    };
+    const std::string prefix = comp_key + "|" + role_key + "|";
+    for (const auto& k : id_keys) {
+        if (k.empty()) continue;
+        auto it = competition_role_stats_cache_.find(prefix + k);
+        if (it != competition_role_stats_cache_.end()) {
+            player.competition_role_stats = it->second;
+            return;
+        }
+    }
+}
+
+void LiveStateStore::RefreshAllPlayersCompetitionRoleStatsLocked() {
+    for (auto& [pid, player] : state_.players) {
+        AttachCachedCompetitionRoleStatsLocked(player);
+    }
+}
+
+void LiveStateStore::UpdatePlayerCompetitionRoleStatsBatch(
+    const std::vector<PlayerCompetitionRoleStats>& stats_list) {
+    if (stats_list.empty()) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string active_comp = ToLowerTrim(competition_slug_);
+    for (const auto& stats : stats_list) {
+        const std::string comp_key = ToLowerTrim(stats.competition_slug);
+        const std::string role_key = ToLowerTrim(stats.role);
+        if (role_key.empty()) continue;
+
+        const std::string prefix = comp_key + "|" + role_key + "|";
+        const std::string ipl_key = ToLowerTrim(stats.ipl_id);
+        const std::string ipl_norm = ToLowerTrim(
+            NormalizeEntityId(stats.ipl_id));
+        const std::string mem_key = ToLowerTrim(stats.member_id);
+        const std::string req_key = ToLowerTrim(stats.requested_id);
+        const std::string req_norm = ToLowerTrim(
+            NormalizeEntityId(stats.requested_id));
+
+        if (!ipl_key.empty()) {
+            competition_role_stats_cache_[prefix + ipl_key] = stats;
+        }
+        if (!ipl_norm.empty()) {
+            competition_role_stats_cache_[prefix + ipl_norm] = stats;
+        }
+        if (!mem_key.empty()) {
+            competition_role_stats_cache_[prefix + mem_key] = stats;
+        }
+        if (!req_key.empty()) {
+            competition_role_stats_cache_[prefix + req_key] = stats;
+        }
+        if (!req_norm.empty()) {
+            competition_role_stats_cache_[prefix + req_norm] = stats;
+        }
+
+        if (comp_key != active_comp) {
+            continue;
+        }
+
+        for (auto& [pid, player] : state_.players) {
+            if (player.is_dummy) continue;
+            if (ToLowerTrim(player.role) != role_key) continue;
+
+            const std::string p_ipl = ToLowerTrim(player.ipl_id);
+            const std::string p_mem = ToLowerTrim(player.member_id);
+            const std::string p_ent = ToLowerTrim(player.entity_id);
+            const std::string p_ent_norm = ToLowerTrim(
+                NormalizeEntityId(player.entity_id));
+
+            const bool match_ipl = !ipl_key.empty() && (
+                p_ipl == ipl_key || p_ent == ipl_key ||
+                (!ipl_norm.empty() && p_ent_norm == ipl_norm));
+            const bool match_mem = !mem_key.empty() && p_mem == mem_key;
+            const bool match_req = !req_key.empty() && (
+                p_ipl == req_key || p_mem == req_key || p_ent == req_key ||
+                (!req_norm.empty() && p_ent_norm == req_norm));
+
+            if (match_ipl || match_mem || match_req) {
+                player.competition_role_stats = stats;
+                if (player.ipl_id.empty() && !stats.ipl_id.empty()) {
+                    player.ipl_id = stats.ipl_id;
+                }
+                if (player.member_id.empty() && !stats.member_id.empty()) {
+                    player.member_id = stats.member_id;
+                }
+            }
+        }
+    }
+    BumpVersionLocked();
+}
+
 void LiveStateStore::UpdatePlayerPicture(
     int player_id, const std::string& picture_url) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -729,13 +847,24 @@ void LiveStateStore::UpdatePlayerPicture(
 
 void LiveStateStore::SetCompetition(
     const std::string& name,
-    const std::vector<ScheduledGame>& schedule) {
+    const std::vector<ScheduledGame>& schedule,
+    const std::string& slug) {
     std::lock_guard<std::mutex> lock(mutex_);
+    competition_slug_ = slug;
     competition_name_ = name;
     competition_schedule_ = schedule;
     competition_teams_.clear();
     current_match_override_.reset();
     next_match_override_.reset();
+    RefreshAllPlayersCompetitionRoleStatsLocked();
+    RecomputeCompetitionValuesLocked();
+    BumpVersionLocked();
+}
+
+void LiveStateStore::SetCompetitionSlug(const std::string& slug) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    competition_slug_ = slug;
+    RefreshAllPlayersCompetitionRoleStatsLocked();
     RecomputeCompetitionValuesLocked();
     BumpVersionLocked();
 }
@@ -765,11 +894,13 @@ void LiveStateStore::SetCompetitionTeams(
 
 void LiveStateStore::ClearCompetition() {
     std::lock_guard<std::mutex> lock(mutex_);
+    competition_slug_.clear();
     competition_name_.clear();
     competition_schedule_.clear();
     competition_teams_.clear();
     current_match_override_.reset();
     next_match_override_.reset();
+    RefreshAllPlayersCompetitionRoleStatsLocked();
     RecomputeCompetitionValuesLocked();
     BumpVersionLocked();
 }
@@ -846,6 +977,7 @@ std::string LiveStateStore::ResolveTeamShortNameLocked(
 }
 
 void LiveStateStore::RecomputeCompetitionValuesLocked() {
+    state_.competition_slug = competition_slug_;
     state_.competition_name = competition_name_;
     state_.competition_schedule = competition_schedule_;
 

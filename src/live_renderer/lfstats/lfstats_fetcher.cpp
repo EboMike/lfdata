@@ -578,29 +578,61 @@ std::string StripLeadingHash(const std::string& input) {
     return input;
 }
 
-bool MatchesRequestedPlayerId(
-    const PlayerSm5RoleStats& stats,
+bool MatchesPlayerIdentity(
+    const std::string& ipl_id,
+    const std::string& member_id,
+    const std::string& callsign,
     const std::string& requested_id) {
     const std::string req_lower = ToLowerStr(TrimWhitespace(requested_id));
     if (req_lower.empty()) return false;
     const std::string req_no_hash = StripLeadingHash(req_lower);
 
-    if (!stats.ipl_id.empty()) {
-        const std::string ipl_lower = ToLowerStr(stats.ipl_id);
+    if (!ipl_id.empty()) {
+        const std::string ipl_lower = ToLowerStr(ipl_id);
         if (ipl_lower == req_lower ||
             StripLeadingHash(ipl_lower) == req_no_hash) {
             return true;
         }
     }
-    if (!stats.member_id.empty() &&
-        ToLowerStr(stats.member_id) == req_lower) {
+    if (!member_id.empty() && ToLowerStr(member_id) == req_lower) {
         return true;
     }
-    if (!stats.callsign.empty() &&
-        ToLowerStr(stats.callsign) == req_lower) {
+    if (!callsign.empty() && ToLowerStr(callsign) == req_lower) {
         return true;
     }
     return false;
+}
+
+bool MatchesRequestedPlayerId(
+    const PlayerSm5RoleStats& stats,
+    const std::string& requested_id) {
+    return MatchesPlayerIdentity(
+        stats.ipl_id, stats.member_id, stats.callsign, requested_id);
+}
+
+constexpr size_t kMaxSearchGamesPages = 20;
+
+void AppendScopeJson(
+    std::ostringstream& oss,
+    const std::string& competition_slug,
+    const std::string& role_lower) {
+    oss << "{\"game_type\":\"sm5\"";
+    const std::string trimmed_slug = TrimWhitespace(competition_slug);
+    if (!trimmed_slug.empty()) {
+        oss << ",\"competitions\":[\"" << JsonEscape(trimmed_slug) << "\"]";
+    } else {
+        oss << ",\"game_kind\":\"social\"";
+    }
+    if (!role_lower.empty()) {
+        oss << ",\"positions\":[\"" << JsonEscape(role_lower) << "\"]";
+    }
+    oss << "}";
+}
+
+bool IsValidSm5Position(const std::string& role_lower) {
+    return role_lower == "commander" || role_lower == "heavy" ||
+           role_lower == "scout" || role_lower == "ammo" ||
+           role_lower == "medic";
 }
 
 bool IsNotFoundOrBadRequestError(const std::string& msg) {
@@ -1518,6 +1550,517 @@ void LFStatsFetcher::FetchPlayerSm5RoleStatsAsync(
                 "Unknown error occurred while fetching player SM5 role stats.");
         }
     });
+}
+
+std::string LFStatsFetcher::BuildPlayerCompetitionRoleStatsRequestBody(
+    const std::vector<std::string>& player_ids,
+    const std::string& competition_slug) {
+    std::ostringstream oss;
+    oss << "{\"players\":[";
+    bool first = true;
+    for (const auto& id : player_ids) {
+        const std::string trimmed = TrimWhitespace(id);
+        if (trimmed.empty()) continue;
+        if (!first) oss << ",";
+        first = false;
+        oss << "\"" << JsonEscape(trimmed) << "\"";
+    }
+    oss << "],\"scope\":";
+    AppendScopeJson(oss, competition_slug, "");
+    oss << ",\"metrics\":[\"games\",\"avg_hit_diff\"],"
+        << "\"breakdown\":[\"position\"],"
+        << "\"include_rating\":false,"
+        << "\"include_baseline\":false}";
+    return oss.str();
+}
+
+std::string LFStatsFetcher::BuildSearchGamesByPlayerRoleRequestBody(
+    const std::string& player_id,
+    const std::string& role,
+    const std::string& competition_slug,
+    const std::string& cursor) {
+    const std::string trimmed_id = TrimWhitespace(player_id);
+    const std::string role_lower = ToLowerStr(TrimWhitespace(role));
+    const std::string trimmed_cursor = TrimWhitespace(cursor);
+
+    std::ostringstream oss;
+    oss << "{\"scope\":";
+    AppendScopeJson(oss, competition_slug, role_lower);
+    oss << ",\"players\":{\"include\":[\"" << JsonEscape(trimmed_id)
+        << "\"],\"match\":\"all\"},"
+        << "\"fields\":[\"teams\"],"
+        << "\"include_rosters\":true,"
+        << "\"legacy\":\"exclude\","
+        << "\"limit\":100";
+    if (!trimmed_cursor.empty()) {
+        oss << ",\"cursor\":\"" << JsonEscape(trimmed_cursor) << "\"";
+    }
+    oss << "}";
+    return oss.str();
+}
+
+std::vector<PlayerCompetitionRoleStats>
+LFStatsFetcher::ParsePlayerCompetitionRoleStatsJson(
+    const std::string& raw_json,
+    const std::string& competition_slug) {
+    YAML::Node doc = YAML::Load(raw_json);
+    if (!doc.IsMap()) {
+        throw std::runtime_error("Expected JSON object for player_stats.");
+    }
+
+    YAML::Node players_node;
+    if (doc["data"] && doc["data"].IsMap() && doc["data"]["players"]) {
+        players_node = doc["data"]["players"];
+    } else if (doc["players"]) {
+        players_node = doc["players"];
+    } else {
+        throw std::runtime_error(
+            "Expected data.players array in player_stats response.");
+    }
+
+    if (!players_node.IsSequence()) {
+        throw std::runtime_error("Expected players to be a list.");
+    }
+
+    const std::string norm_slug = TrimWhitespace(competition_slug);
+    std::vector<PlayerCompetitionRoleStats> results;
+    for (size_t i = 0; i < players_node.size(); ++i) {
+        const auto& item = players_node[i];
+        if (!item.IsMap()) continue;
+
+        std::string ipl_id;
+        std::string member_id;
+        std::string callsign;
+        if (item["ipl_id"] && !item["ipl_id"].IsNull()) {
+            ipl_id = TrimWhitespace(item["ipl_id"].as<std::string>());
+        }
+        if (item["member_id"] && !item["member_id"].IsNull()) {
+            member_id = TrimWhitespace(item["member_id"].as<std::string>());
+        }
+        if (item["callsign"] && !item["callsign"].IsNull()) {
+            callsign = TrimWhitespace(item["callsign"].as<std::string>());
+        }
+
+        if (!item["breakdown"] || !item["breakdown"].IsSequence()) {
+            continue;
+        }
+        const auto& breakdown = item["breakdown"];
+        for (size_t j = 0; j < breakdown.size(); ++j) {
+            const auto& cell = breakdown[j];
+            if (!cell.IsMap()) continue;
+
+            std::string pos;
+            if (cell["position"] && !cell["position"].IsNull()) {
+                pos = ToLowerStr(
+                    TrimWhitespace(cell["position"].as<std::string>()));
+            }
+            if (pos.empty()) continue;
+
+            int games = 0;
+            if (cell["games"] && !cell["games"].IsNull()) {
+                games = cell["games"].as<int>();
+            }
+
+            PlayerCompetitionRoleStats entry;
+            entry.competition_slug = norm_slug;
+            entry.role = pos;
+            entry.ipl_id = ipl_id;
+            entry.member_id = member_id;
+            entry.callsign = callsign;
+            entry.games = games;
+            if (games > 0 && cell["avg_hit_diff"] &&
+                !cell["avg_hit_diff"].IsNull()) {
+                entry.avg_hit_diff = cell["avg_hit_diff"].as<double>();
+            }
+            results.push_back(std::move(entry));
+        }
+    }
+    return results;
+}
+
+LFStatsFetcher::SearchGamesMaxScorePage
+LFStatsFetcher::ParseSearchGamesMaxScoreJson(
+    const std::string& raw_json,
+    const std::string& requested_id,
+    const std::string& ipl_id,
+    const std::string& callsign,
+    const std::string& role,
+    bool exclude_mercenaries) {
+    YAML::Node doc = YAML::Load(raw_json);
+    if (!doc.IsMap()) {
+        throw std::runtime_error("Expected JSON object for search_games.");
+    }
+
+    SearchGamesMaxScorePage page;
+    std::string resolved_ipl = ipl_id;
+    const std::string role_lower = ToLowerStr(TrimWhitespace(role));
+
+    if (doc["meta"] && doc["meta"].IsMap()) {
+        const auto& meta = doc["meta"];
+        if (meta["truncated"] && !meta["truncated"].IsNull()) {
+            page.truncated = meta["truncated"].as<bool>();
+        }
+        if (meta["next_cursor"] && !meta["next_cursor"].IsNull()) {
+            page.next_cursor =
+                TrimWhitespace(meta["next_cursor"].as<std::string>());
+        }
+        if (meta["resolved_players"] && meta["resolved_players"].IsMap()) {
+            for (auto it = meta["resolved_players"].begin();
+                 it != meta["resolved_players"].end();
+                 ++it) {
+                if (!it->second.IsMap()) continue;
+                const std::string key =
+                    ToLowerStr(TrimWhitespace(it->first.as<std::string>()));
+                const std::string req_low =
+                    ToLowerStr(TrimWhitespace(requested_id));
+                if (key == req_low && it->second["ipl_id"] &&
+                    !it->second["ipl_id"].IsNull()) {
+                    resolved_ipl = TrimWhitespace(
+                        it->second["ipl_id"].as<std::string>());
+                    break;
+                }
+            }
+        }
+    }
+    page.resolved_ipl_id = resolved_ipl;
+
+    YAML::Node games_node;
+    if (doc["data"] && doc["data"].IsSequence()) {
+        games_node = doc["data"];
+    } else {
+        throw std::runtime_error(
+            "Expected data array in search_games response.");
+    }
+
+    for (size_t gi = 0; gi < games_node.size(); ++gi) {
+        const auto& game = games_node[gi];
+        if (!game.IsMap() || !game["teams"] || !game["teams"].IsSequence()) {
+            continue;
+        }
+        const auto& teams = game["teams"];
+        for (size_t ti = 0; ti < teams.size(); ++ti) {
+            const auto& team = teams[ti];
+            if (!team.IsMap() || !team["players"] ||
+                !team["players"].IsSequence()) {
+                continue;
+            }
+            const auto& players = team["players"];
+            for (size_t pi = 0; pi < players.size(); ++pi) {
+                const auto& p = players[pi];
+                if (!p.IsMap()) continue;
+
+                std::string pos;
+                if (p["position"] && !p["position"].IsNull()) {
+                    pos = ToLowerStr(
+                        TrimWhitespace(p["position"].as<std::string>()));
+                }
+                if (pos != role_lower) continue;
+
+                if (exclude_mercenaries && p["is_mercenary"] &&
+                    !p["is_mercenary"].IsNull() &&
+                    p["is_mercenary"].as<bool>()) {
+                    continue;
+                }
+
+                std::string p_ipl;
+                std::string p_callsign;
+                if (p["ipl_id"] && !p["ipl_id"].IsNull()) {
+                    p_ipl = TrimWhitespace(p["ipl_id"].as<std::string>());
+                }
+                if (p["callsign"] && !p["callsign"].IsNull()) {
+                    p_callsign =
+                        TrimWhitespace(p["callsign"].as<std::string>());
+                }
+
+                bool matches = false;
+                if (!p_ipl.empty()) {
+                    matches =
+                        MatchesPlayerIdentity(
+                            p_ipl, "", "", requested_id) ||
+                        (!resolved_ipl.empty() &&
+                         MatchesPlayerIdentity(
+                             p_ipl, "", "", resolved_ipl));
+                } else if (!p_callsign.empty() && !callsign.empty()) {
+                    matches =
+                        ToLowerStr(p_callsign) == ToLowerStr(callsign);
+                }
+                if (!matches) continue;
+
+                if (p["score"] && !p["score"].IsNull()) {
+                    const int score = p["score"].as<int>();
+                    if (!page.max_score.has_value() ||
+                        score > *page.max_score) {
+                        page.max_score = score;
+                    }
+                }
+            }
+        }
+    }
+
+    return page;
+}
+
+std::vector<PlayerCompetitionRoleStats>
+LFStatsFetcher::FetchPlayerCompetitionRoleStats(
+    const std::vector<PlayerCompetitionRoleQuery>& queries,
+    const std::string& competition_slug) {
+    const std::string norm_slug = TrimWhitespace(competition_slug);
+    std::vector<PlayerCompetitionRoleQuery> unique_queries;
+    std::vector<std::string> unique_ids;
+    for (const auto& q : queries) {
+        const std::string pid = TrimWhitespace(q.player_id);
+        const std::string role_low = ToLowerStr(TrimWhitespace(q.role));
+        if (pid.empty() || !IsValidSm5Position(role_low)) continue;
+
+        bool dup = false;
+        for (const auto& ex : unique_queries) {
+            if (ToLowerStr(ex.player_id) == ToLowerStr(pid) &&
+                ex.role == role_low) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup) {
+            unique_queries.push_back({pid, role_low});
+        }
+        if (std::find(unique_ids.begin(), unique_ids.end(), pid) ==
+            unique_ids.end()) {
+            unique_ids.push_back(pid);
+        }
+    }
+    if (unique_queries.empty()) {
+        return {};
+    }
+
+    bool test_mode = false;
+    std::string test_dir;
+    {
+        std::lock_guard<std::mutex> lock(options_mutex_);
+        test_mode = options_.test_mode;
+        test_dir = options_.test_data_dir;
+    }
+
+    std::vector<PlayerCompetitionRoleStats> breakdown_cells;
+    if (test_mode) {
+        std::filesystem::path base(test_dir);
+        std::vector<std::string> candidates;
+        if (unique_ids.size() == 1) {
+            const std::string& id = unique_ids[0];
+            const std::string clean_id = StripLeadingHash(id);
+            candidates.push_back(
+                (base / "query" / "player_stats" / (id + ".json")).string());
+            if (clean_id != id) {
+                candidates.push_back(
+                    (base / "query" / "player_stats" /
+                     (clean_id + ".json")).string());
+            }
+            candidates.push_back(
+                (base / ("player_stats_" + id + ".json")).string());
+            if (clean_id != id) {
+                candidates.push_back(
+                    (base / ("player_stats_" + clean_id + ".json")).string());
+            }
+        }
+        candidates.push_back((base / "query" / "player_stats.json").string());
+        candidates.push_back((base / "player_stats.json").string());
+
+        const std::string raw_json = LoadLocalFixture(
+            candidates, "competition role stats");
+        breakdown_cells = ParsePlayerCompetitionRoleStatsJson(
+            raw_json, norm_slug);
+    } else {
+        for (size_t offset = 0;
+             offset < unique_ids.size();
+             offset += kMaxQueryPlayersPerRequest) {
+            const size_t end = (std::min)(
+                unique_ids.size(), offset + kMaxQueryPlayersPerRequest);
+            std::vector<std::string> batch(
+                unique_ids.begin() + offset, unique_ids.begin() + end);
+            try {
+                const std::string raw_json = PostRemoteJson(
+                    "/query/v1/player_stats",
+                    BuildPlayerCompetitionRoleStatsRequestBody(
+                        batch, norm_slug));
+                auto parsed = ParsePlayerCompetitionRoleStatsJson(
+                    raw_json, norm_slug);
+                breakdown_cells.insert(
+                    breakdown_cells.end(),
+                    std::make_move_iterator(parsed.begin()),
+                    std::make_move_iterator(parsed.end()));
+            } catch (const std::exception& e) {
+                if (!IsNotFoundOrBadRequestError(e.what())) {
+                    throw;
+                }
+                if (batch.size() > 1) {
+                    for (const auto& single_id : batch) {
+                        try {
+                            const std::string raw_json = PostRemoteJson(
+                                "/query/v1/player_stats",
+                                BuildPlayerCompetitionRoleStatsRequestBody(
+                                    {single_id}, norm_slug));
+                            auto parsed = ParsePlayerCompetitionRoleStatsJson(
+                                raw_json, norm_slug);
+                            breakdown_cells.insert(
+                                breakdown_cells.end(),
+                                std::make_move_iterator(parsed.begin()),
+                                std::make_move_iterator(parsed.end()));
+                        } catch (const std::exception& single_err) {
+                            if (!IsNotFoundOrBadRequestError(
+                                    single_err.what())) {
+                                throw;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    std::vector<PlayerCompetitionRoleStats> results;
+    results.reserve(unique_queries.size());
+    const bool exclude_mercenaries = !norm_slug.empty();
+
+    for (const auto& q : unique_queries) {
+        PlayerCompetitionRoleStats out;
+        out.competition_slug = norm_slug;
+        out.role = q.role;
+        out.requested_id = q.player_id;
+        if (!q.player_id.empty() && q.player_id[0] == '#') {
+            out.ipl_id = q.player_id;
+        } else if (q.player_id.find('-') != std::string::npos) {
+            out.member_id = q.player_id;
+        }
+
+        for (const auto& cell : breakdown_cells) {
+            if (!MatchesPlayerIdentity(
+                    cell.ipl_id, cell.member_id, cell.callsign, q.player_id)) {
+                continue;
+            }
+            if (!cell.ipl_id.empty()) out.ipl_id = cell.ipl_id;
+            if (!cell.member_id.empty()) out.member_id = cell.member_id;
+            if (!cell.callsign.empty()) out.callsign = cell.callsign;
+            if (cell.role == q.role) {
+                out.games = cell.games;
+                out.avg_hit_diff = cell.avg_hit_diff;
+                break;
+            }
+        }
+
+        if (out.games > 0) {
+            if (test_mode) {
+                std::filesystem::path base(test_dir);
+                const std::string clean_id = StripLeadingHash(q.player_id);
+                std::vector<std::string> candidates = {
+                    (base / "query" / "search_games" /
+                     (q.player_id + "_" + q.role + ".json")).string(),
+                    (base / "query" / "search_games" /
+                     (clean_id + "_" + q.role + ".json")).string(),
+                    (base / "query" / "search_games" /
+                     (q.player_id + ".json")).string(),
+                    (base / "query" / "search_games" /
+                     (clean_id + ".json")).string(),
+                    (base / ("search_games_" + q.player_id + ".json"))
+                        .string(),
+                    (base / ("search_games_" + clean_id + ".json")).string(),
+                    (base / "query" / "search_games.json").string(),
+                    (base / "search_games.json").string(),
+                };
+                try {
+                    const std::string raw_games = LoadLocalFixture(
+                        candidates, "search_games");
+                    const auto page = ParseSearchGamesMaxScoreJson(
+                        raw_games,
+                        q.player_id,
+                        out.ipl_id,
+                        out.callsign,
+                        q.role,
+                        exclude_mercenaries);
+                    if (out.ipl_id.empty() && !page.resolved_ipl_id.empty()) {
+                        out.ipl_id = page.resolved_ipl_id;
+                    }
+                    out.highest_score = page.max_score;
+                } catch (const std::runtime_error&) {
+                    // Leave highest_score empty if no search_games fixture
+                }
+            } else {
+                std::string cursor;
+                std::optional<int> best_score;
+                for (size_t page_idx = 0;
+                     page_idx < kMaxSearchGamesPages;
+                     ++page_idx) {
+                    try {
+                        const std::string raw_games = PostRemoteJson(
+                            "/query/v1/search_games",
+                            BuildSearchGamesByPlayerRoleRequestBody(
+                                q.player_id, q.role, norm_slug, cursor));
+                        const auto page = ParseSearchGamesMaxScoreJson(
+                            raw_games,
+                            q.player_id,
+                            out.ipl_id,
+                            out.callsign,
+                            q.role,
+                            exclude_mercenaries);
+                        if (out.ipl_id.empty() &&
+                            !page.resolved_ipl_id.empty()) {
+                            out.ipl_id = page.resolved_ipl_id;
+                        }
+                        if (page.max_score.has_value() &&
+                            (!best_score.has_value() ||
+                             *page.max_score > *best_score)) {
+                            best_score = page.max_score;
+                        }
+                        if (!page.truncated || page.next_cursor.empty()) {
+                            break;
+                        }
+                        cursor = page.next_cursor;
+                    } catch (const std::exception& e) {
+                        if (!IsNotFoundOrBadRequestError(e.what())) {
+                            throw;
+                        }
+                        break;
+                    }
+                }
+                out.highest_score = best_score;
+            }
+        }
+
+        results.push_back(std::move(out));
+    }
+
+    return results;
+}
+
+std::future<std::vector<PlayerCompetitionRoleStats>>
+LFStatsFetcher::FetchPlayerCompetitionRoleStatsAsync(
+    const std::vector<PlayerCompetitionRoleQuery>& queries,
+    const std::string& competition_slug) {
+    return EnqueueTask([this, queries, competition_slug]() {
+        return FetchPlayerCompetitionRoleStats(queries, competition_slug);
+    });
+}
+
+void LFStatsFetcher::FetchPlayerCompetitionRoleStatsAsync(
+    const std::vector<PlayerCompetitionRoleQuery>& queries,
+    const std::string& competition_slug,
+    PlayerCompetitionRoleStatsCallback callback) {
+    EnqueueTask(
+        [this,
+         queries,
+         competition_slug,
+         callback = std::move(callback)]() {
+            try {
+                auto result = FetchPlayerCompetitionRoleStats(
+                    queries, competition_slug);
+                callback(result, "");
+            } catch (const std::exception& e) {
+                callback({}, e.what());
+            } catch (...) {
+                callback(
+                    {},
+                    "Unknown error occurred while fetching player competition "
+                    "role stats.");
+            }
+        });
 }
 
 }  // namespace live_renderer

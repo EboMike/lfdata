@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "live_renderer/lfstats/competition_info.hpp"
+#include "live_renderer/lfstats/player_competition_role_stats.hpp"
 #include "live_renderer/lfstats/player_sm5_role_stats.hpp"
 #include "live_renderer/model/competition_team.hpp"
 #include "live_renderer/model/scheduled_game.hpp"
@@ -115,6 +116,21 @@ public:
     using PlayerSm5RoleStatsCallback = std::function<void(
         const std::vector<PlayerSm5RoleStats>&,
         const std::string& error)>;
+
+    using PlayerCompetitionRoleStatsCallback = std::function<void(
+        const std::vector<PlayerCompetitionRoleStats>&,
+        const std::string& error)>;
+
+    /**
+     * Parsed page from POST /api/query/v1/search_games for highest-score
+     * extraction.
+     */
+    struct SearchGamesMaxScorePage {
+        std::optional<int> max_score;
+        bool truncated = false;
+        std::string next_cursor;
+        std::string resolved_ipl_id;
+    };
 
     /**
      * Constructs an LFStatsFetcher with default options.
@@ -359,6 +375,77 @@ public:
     std::vector<PlayerSm5RoleStats> FetchPlayerSm5RoleStats(
         const std::vector<std::string>& player_ids);
 
+    /**
+     * Builds JSON body for POST /api/query/v1/player_stats querying games and
+     * avg_hit_diff broken down by position for a competition or social games.
+     * @param player_ids Up to 10 player identifiers.
+     * @param competition_slug Competition slug, or empty string for social games.
+     * @return Serialized JSON string.
+     */
+    static std::string BuildPlayerCompetitionRoleStatsRequestBody(
+        const std::vector<std::string>& player_ids,
+        const std::string& competition_slug);
+
+    /**
+     * Builds JSON body for POST /api/query/v1/search_games scoped to a player,
+     * SM5 role, and competition (or social games).
+     * @param player_id Player identifier.
+     * @param role SM5 role name (case-insensitive).
+     * @param competition_slug Competition slug, or empty string for social games.
+     * @param cursor Optional pagination cursor from meta.next_cursor.
+     * @return Serialized JSON string.
+     */
+    static std::string BuildSearchGamesByPlayerRoleRequestBody(
+        const std::string& player_id,
+        const std::string& role,
+        const std::string& competition_slug,
+        const std::string& cursor = "");
+
+    /**
+     * Parses a JSON response from POST /api/query/v1/player_stats with
+     * avg_hit_diff and games broken down by position.
+     * @param raw_json Raw JSON response text.
+     * @param competition_slug Competition slug (empty string for social).
+     * @return Per-player-per-role stats entries.
+     * @throws std::runtime_error On invalid JSON structure.
+     */
+    static std::vector<PlayerCompetitionRoleStats>
+    ParsePlayerCompetitionRoleStatsJson(
+        const std::string& raw_json,
+        const std::string& competition_slug);
+
+    /**
+     * Parses one page of POST /api/query/v1/search_games to find the player's
+     * highest score in the target role.
+     * @param raw_json Raw JSON response text.
+     * @param requested_id Player identifier sent in players.include.
+     * @param ipl_id Optional known IPL ID for matching.
+     * @param callsign Optional known callsign for matching.
+     * @param role Target SM5 role (case-insensitive).
+     * @param exclude_mercenaries True to ignore is_mercenary rows.
+     * @return Parsed max score and pagination metadata.
+     * @throws std::runtime_error On invalid JSON structure.
+     */
+    static SearchGamesMaxScorePage ParseSearchGamesMaxScoreJson(
+        const std::string& raw_json,
+        const std::string& requested_id,
+        const std::string& ipl_id,
+        const std::string& callsign,
+        const std::string& role,
+        bool exclude_mercenaries);
+
+    /**
+     * Fetches avg_hit_diff and highest_score for each (player_id, role) query
+     * within the given competition (or social games when competition_slug is
+     * empty) via the LFstats Query API.
+     * @param queries Player+role queries.
+     * @param competition_slug Competition slug, or empty string for social games.
+     * @return Vector of PlayerCompetitionRoleStats for all requested queries.
+     */
+    std::vector<PlayerCompetitionRoleStats> FetchPlayerCompetitionRoleStats(
+        const std::vector<PlayerCompetitionRoleQuery>& queries,
+        const std::string& competition_slug);
+
     // --- Asynchronous Future-based methods (Non-blocking) ---
 
     /**
@@ -430,6 +517,14 @@ public:
     std::future<std::vector<PlayerSm5RoleStats>>
     FetchPlayerSm5RoleStatsAsync(const std::vector<std::string>& player_ids);
 
+    /**
+     * Fetches per-competition/social SM5 role stats asynchronously.
+     */
+    std::future<std::vector<PlayerCompetitionRoleStats>>
+    FetchPlayerCompetitionRoleStatsAsync(
+        const std::vector<PlayerCompetitionRoleQuery>& queries,
+        const std::string& competition_slug);
+
     // --- Asynchronous Callback-based methods (Non-blocking) ---
 
     /**
@@ -483,6 +578,14 @@ public:
     void FetchPlayerSm5RoleStatsAsync(
         const std::vector<std::string>& player_ids,
         PlayerSm5RoleStatsCallback callback);
+
+    /**
+     * Fetches per-competition/social SM5 role stats asynchronously via callback.
+     */
+    void FetchPlayerCompetitionRoleStatsAsync(
+        const std::vector<PlayerCompetitionRoleQuery>& queries,
+        const std::string& competition_slug,
+        PlayerCompetitionRoleStatsCallback callback);
 
 private:
     std::string FetchRemoteJson(const std::string& endpoint_path);

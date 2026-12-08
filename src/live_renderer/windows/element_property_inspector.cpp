@@ -1428,6 +1428,12 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Player's #2 most played SM5 role and game count, or empty."},
         {"{player_top_sm5_role_3}", "Player",
          "Player's #3 most played SM5 role and game count, or empty."},
+        {"{player_competition_role_avg_hit_diff}", "Player",
+         "Player's average hit diff in current tournament (or social games) in "
+         "this role, or empty."},
+        {"{player_competition_role_highest_score}", "Player",
+         "Player's highest score in current tournament (or social games) in "
+         "this role, or empty."},
     };
     return kTemplateArgs;
 }

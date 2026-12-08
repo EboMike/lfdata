@@ -62,6 +62,8 @@ public:
         const MemberDetails& details);
     void UpdatePlayerSm5RoleStatsBatch(
         const std::vector<PlayerSm5RoleStats>& stats_list);
+    void UpdatePlayerCompetitionRoleStatsBatch(
+        const std::vector<PlayerCompetitionRoleStats>& stats_list);
     static std::string ExtractMemberId(const std::string& raw_id);
     void UpdatePlayerScore(int player_id, int score);
     void UpdatePlayerLives(int player_id, int lives);
@@ -117,7 +119,9 @@ public:
     // Competition & schedule
     void SetCompetition(
         const std::string& name,
-        const std::vector<ScheduledGame>& schedule);
+        const std::vector<ScheduledGame>& schedule,
+        const std::string& slug = "");
+    void SetCompetitionSlug(const std::string& slug);
     void SetCompetitionName(const std::string& name);
     void SetCompetitionSchedule(const std::vector<ScheduledGame>& schedule);
     void SetCompetitionTeams(const std::vector<CompetitionTeam>& teams);
@@ -133,6 +137,8 @@ public:
 
 private:
     void BumpVersionLocked();
+    void AttachCachedCompetitionRoleStatsLocked(PlayerSnapshot& player) const;
+    void RefreshAllPlayersCompetitionRoleStatsLocked();
     void RecomputeCompetitionValuesLocked();
     std::string ResolveTeamShortNameLocked(
         const ScheduledGame& game, size_t index) const;
@@ -143,6 +149,7 @@ private:
     mutable std::mutex mutex_;
     GameStateSnapshot state_;
     std::string default_profile_picture_url_;
+    std::string competition_slug_;
     std::string competition_name_;
     std::vector<ScheduledGame> competition_schedule_;
     std::vector<CompetitionTeam> competition_teams_;
@@ -158,6 +165,8 @@ private:
         member_details_cache_;
     std::unordered_map<std::string, PlayerSm5RoleStats>
         sm5_role_stats_cache_;
+    std::unordered_map<std::string, PlayerCompetitionRoleStats>
+        competition_role_stats_cache_;
 };
 
 }  // namespace live_renderer

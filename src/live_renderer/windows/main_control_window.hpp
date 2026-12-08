@@ -82,6 +82,7 @@ public:
         std::shared_ptr<IPlayLaserforceFetcher> fetcher);
     void PollMemberDetailsFetches();
     void PollSm5RoleStatsFetches();
+    void PollCompetitionRoleStatsFetches();
     void StartFetchCompetitions();
     bool WaitForCompetitionFetch(int timeout_ms = 2000);
 
@@ -244,6 +245,8 @@ private:
     std::unordered_set<std::string> fetched_member_ids_;
     uint64_t last_sm5_role_poll_version_{0};
     std::unordered_set<std::string> fetched_sm5_role_ids_;
+    uint64_t last_competition_role_poll_version_{0};
+    std::unordered_set<std::string> fetched_competition_role_keys_;
     std::shared_ptr<std::atomic<bool>> is_alive_;
     mutable std::mutex competitions_mutex_;
     CompetitionLoadingState competition_state_{CompetitionLoadingState::kLoading};

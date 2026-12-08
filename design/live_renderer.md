@@ -145,6 +145,13 @@ Some placeholders exist in the context of a template that involves one player
   empty string if fewer than 2 SM5 roles played
 - **{player_top_sm5_role_3}**: Third most played SM5 role and game count, or
   empty string if fewer than 3 SM5 roles played
+- **{player_competition_role_avg_hit_diff}**: Average hit diff across all games
+  played by this player in the active tournament in their current SM5 role (or
+  across social games when no tournament is set), formatted to two decimal
+  places, or empty string if no data
+- **{player_competition_role_highest_score}**: Highest score across all games
+  matching the same tournament/social and role criteria, or empty string if no
+  data
 
 Text elements by default have a black outline around them.
 

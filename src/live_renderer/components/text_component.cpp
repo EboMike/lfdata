@@ -1,6 +1,7 @@
 #include "live_renderer/components/text_component.hpp"
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <vector>
 #include "live_renderer/components/counter_component.hpp"
 #include "live_renderer/components/scorecard_helper.hpp"
@@ -104,6 +105,50 @@ std::string FormatPlayerTopSm5Role(
     const PlayerSm5RoleCount* target = sorted[rank_index];
     return FormatSm5RoleDisplayName(target->role) + " (" +
            std::to_string(target->games) + ")";
+}
+
+bool HasMatchingCompetitionRoleStats(const PlayerSnapshot& player) {
+    if (player.is_dummy || !player.competition_role_stats.has_value()) {
+        return false;
+    }
+    auto to_lower_trim = [](std::string_view s) {
+        std::string out;
+        out.reserve(s.size());
+        for (unsigned char ch : s) {
+            if (!std::isspace(ch)) {
+                out.push_back(static_cast<char>(std::tolower(ch)));
+            }
+        }
+        return out;
+    };
+    const std::string p_role = to_lower_trim(player.role);
+    const std::string s_role = to_lower_trim(
+        player.competition_role_stats->role);
+    return !p_role.empty() && p_role == s_role;
+}
+
+std::string FormatPlayerCompetitionRoleAvgHitDiff(
+    const PlayerSnapshot& player) {
+    if (!HasMatchingCompetitionRoleStats(player) ||
+        !player.competition_role_stats->avg_hit_diff.has_value()) {
+        return "";
+    }
+    char buf[32];
+    std::snprintf(
+        buf,
+        sizeof(buf),
+        "%.2f",
+        *player.competition_role_stats->avg_hit_diff);
+    return std::string(buf);
+}
+
+std::string FormatPlayerCompetitionRoleHighestScore(
+    const PlayerSnapshot& player) {
+    if (!HasMatchingCompetitionRoleStats(player) ||
+        !player.competition_role_stats->highest_score.has_value()) {
+        return "";
+    }
+    return std::to_string(*player.competition_role_stats->highest_score);
 }
 
 std::vector<std::vector<TextRun>> SplitRunsByNewline(
@@ -385,6 +430,12 @@ std::string TextComponent::ResolvePlayerText(
     if (element_type == "player_top_sm5_role_3") {
         return FormatPlayerTopSm5Role(player, 2);
     }
+    if (element_type == "player_competition_role_avg_hit_diff") {
+        return FormatPlayerCompetitionRoleAvgHitDiff(player);
+    }
+    if (element_type == "player_competition_role_highest_score") {
+        return FormatPlayerCompetitionRoleHighestScore(player);
+    }
 
     if (!default_text.empty()) {
         std::string res(default_text);
@@ -438,6 +489,14 @@ std::string TextComponent::ResolvePlayerText(
             res,
             "{player_top_sm5_role_3}",
             FormatPlayerTopSm5Role(player, 2));
+        ReplaceAll(
+            res,
+            "{player_competition_role_avg_hit_diff}",
+            FormatPlayerCompetitionRoleAvgHitDiff(player));
+        ReplaceAll(
+            res,
+            "{player_competition_role_highest_score}",
+            FormatPlayerCompetitionRoleHighestScore(player));
         return res;
     }
 

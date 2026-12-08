@@ -108,6 +108,8 @@ TEST_F(
     EXPECT_TRUE(has_placeholder("{player_top_sm5_role_1}"));
     EXPECT_TRUE(has_placeholder("{player_top_sm5_role_2}"));
     EXPECT_TRUE(has_placeholder("{player_top_sm5_role_3}"));
+    EXPECT_TRUE(has_placeholder("{player_competition_role_avg_hit_diff}"));
+    EXPECT_TRUE(has_placeholder("{player_competition_role_highest_score}"));
 }
 
 TEST_F(

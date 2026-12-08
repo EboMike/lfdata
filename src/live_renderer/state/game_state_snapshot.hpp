@@ -7,6 +7,7 @@
 #include <vector>
 #include <unordered_map>
 #include "live_renderer/iplaylaserforce/member_details.hpp"
+#include "live_renderer/lfstats/player_competition_role_stats.hpp"
 #include "live_renderer/lfstats/player_sm5_role_stats.hpp"
 #include "live_renderer/model/scheduled_game.hpp"
 
@@ -51,6 +52,7 @@ struct PlayerSnapshot {
     std::string ipl_id;
     std::optional<MemberDetails> member_details;
     std::optional<PlayerSm5RoleStats> sm5_role_stats;
+    std::optional<PlayerCompetitionRoleStats> competition_role_stats;
 };
 
 /**
@@ -119,6 +121,7 @@ struct GameStateSnapshot {
     std::string center_name;
 
     // Competition-related values
+    std::string competition_slug;
     std::string competition_name;
     std::string competition_team_1_name;
     std::string competition_team_2_name;

@@ -1095,4 +1095,88 @@ TEST(TextComponentTest, ResolvesPlayerTopSm5RolesSortedByGames) {
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_sm5_role_1", p), "");
 }
 
+TEST(TextComponentTest, ResolvesPlayerCompetitionRoleStatsPlaceholders) {
+    PlayerSnapshot p;
+    p.name = "Shrapnel";
+    p.role = "Commander";
+
+    // Without competition_role_stats, both placeholders resolve to empty
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_avg_hit_diff", p),
+        "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_highest_score", p),
+        "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "{player_competition_role_avg_hit_diff}|"
+            "{player_competition_role_highest_score}"),
+        "|");
+
+    PlayerCompetitionRoleStats stats;
+    stats.competition_slug = "internationals_2026";
+    stats.role = "commander";
+    stats.games = 5;
+    stats.avg_hit_diff = 1.674;
+    stats.highest_score = 13450;
+    p.competition_role_stats = stats;
+
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_avg_hit_diff", p),
+        "1.67");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_highest_score", p),
+        "13450");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text",
+            p,
+            "HD: {player_competition_role_avg_hit_diff} / "
+            "High: {player_competition_role_highest_score}"),
+        "HD: 1.67 / High: 13450");
+
+    // Partial/missing values resolve to empty
+    p.competition_role_stats->avg_hit_diff.reset();
+    p.competition_role_stats->highest_score.reset();
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_avg_hit_diff", p),
+        "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_highest_score", p),
+        "");
+
+    // Role mismatch resolves to empty
+    p.competition_role_stats->avg_hit_diff = 1.25;
+    p.competition_role_stats->highest_score = 9900;
+    p.role = "Scout";
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_avg_hit_diff", p),
+        "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_highest_score", p),
+        "");
+
+    // Dummy players always resolve to empty
+    p.role = "Commander";
+    p.is_dummy = true;
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_avg_hit_diff", p),
+        "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_competition_role_highest_score", p),
+        "");
+}
+
 

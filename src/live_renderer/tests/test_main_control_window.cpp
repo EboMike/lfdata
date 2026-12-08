@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <imgui.h>
+#include <yaml-cpp/yaml.h>
 #include "live_renderer/config/config_serializer.hpp"
 #include "live_renderer/lfstats/lfstats_fetcher.hpp"
 #include "live_renderer/network/protocol_parser.hpp"
@@ -221,7 +222,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.137");
+        MainControlWindow::GetApplicationVersion(), "0.1.138");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -984,4 +985,151 @@ TEST(MainControlWindowTest, RenderImGuiWithStreamControlDialogOpen) {
     EXPECT_EQ(win.GetFocusPlayerId(0), 11);
 
     ImGui::DestroyContext(ctx);
+}
+
+TEST(
+    MainControlWindowTest,
+    PollCompetitionRoleStatsFetchesSocialAndTournamentScopes) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    auto stats_fetcher = std::make_shared<LFStatsFetcher>(false);
+    stats_fetcher->SetApiKey("query_key_test");
+
+    std::vector<std::string> observed_scopes;
+    stats_fetcher->SetHttpPostTransport(
+        [&](const std::string& url,
+            const std::string& body,
+            const std::string&,
+            const std::string&,
+            int64_t) -> std::string {
+            YAML::Node req = YAML::Load(body);
+            if (url == "https://lfstats.com/api/query/v1/player_stats") {
+                const bool is_social = req["scope"]["game_kind"] &&
+                    req["scope"]["game_kind"].as<std::string>() == "social";
+                observed_scopes.push_back(
+                    is_social
+                        ? "social"
+                        : req["scope"]["competitions"][0].as<std::string>());
+                if (is_social) {
+                    return R"({
+                        "data": {
+                            "players": [{
+                                "ipl_id": "#3HcR6fG",
+                                "callsign": "Sabo",
+                                "breakdown": [{
+                                    "position": "commander",
+                                    "games": 10,
+                                    "avg_hit_diff": 1.45
+                                }]
+                            }]
+                        }
+                    })";
+                }
+                return R"({
+                    "data": {
+                        "players": [{
+                            "ipl_id": "#3HcR6fG",
+                            "callsign": "Sabo",
+                            "breakdown": [{
+                                "position": "commander",
+                                "games": 3,
+                                "avg_hit_diff": 2.15
+                            }]
+                        }]
+                    }
+                })";
+            }
+            if (url == "https://lfstats.com/api/query/v1/search_games") {
+                const bool is_social = req["scope"]["game_kind"] &&
+                    req["scope"]["game_kind"].as<std::string>() == "social";
+                const int score = is_social ? 11200 : 14900;
+                return "{\"data\":[{\"teams\":[{\"players\":[{"
+                       "\"ipl_id\":\"#3HcR6fG\",\"position\":\"commander\","
+                       "\"score\":" +
+                       std::to_string(score) +
+                       ",\"is_mercenary\":false}]}]}],"
+                       "\"meta\":{\"truncated\":false,\"next_cursor\":null}}";
+            }
+            return "{}";
+        });
+
+    MainControlWindow win(
+        "test_comp_role_poll_cfg.yaml",
+        global_cfg,
+        ui_cfg,
+        store,
+        client,
+        stats_fetcher);
+
+    store.UpdatePlayerDescription(1, "Sabo", "#3HcR6fG", 1, "commander");
+
+    // 1. No tournament set -> queries social games
+    win.PollCompetitionRoleStatsFetches();
+    for (int i = 0; i < 100; ++i) {
+        auto snap = store.GetSnapshot();
+        if (snap.players.count(1) &&
+            snap.players.at(1).competition_role_stats.has_value()) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    auto snap1 = store.GetSnapshot();
+    ASSERT_TRUE(snap1.players.at(1).competition_role_stats.has_value());
+    EXPECT_EQ(snap1.players.at(1).competition_role_stats->competition_slug, "");
+    ASSERT_TRUE(
+        snap1.players.at(1).competition_role_stats->avg_hit_diff.has_value());
+    EXPECT_DOUBLE_EQ(
+        *snap1.players.at(1).competition_role_stats->avg_hit_diff, 1.45);
+    ASSERT_TRUE(
+        snap1.players.at(1).competition_role_stats->highest_score.has_value());
+    EXPECT_EQ(
+        *snap1.players.at(1).competition_role_stats->highest_score, 11200);
+
+    // 2. Selecting a tournament clears stale social stats and fetches
+    //    tournament-scoped stats
+    CompetitionInfo comp;
+    comp.SetName("Cup 2026");
+    comp.SetSlug("cup_2026");
+    win.SetCompetitionsForTesting({comp});
+    win.SelectCompetition(0);
+    EXPECT_FALSE(
+        store.GetSnapshot().players.at(1).competition_role_stats.has_value());
+
+    win.PollCompetitionRoleStatsFetches();
+    for (int i = 0; i < 100; ++i) {
+        auto snap = store.GetSnapshot();
+        if (snap.players.count(1) &&
+            snap.players.at(1).competition_role_stats.has_value()) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+
+    auto snap2 = store.GetSnapshot();
+    ASSERT_TRUE(snap2.players.at(1).competition_role_stats.has_value());
+    EXPECT_EQ(
+        snap2.players.at(1).competition_role_stats->competition_slug,
+        "cup_2026");
+    ASSERT_TRUE(
+        snap2.players.at(1).competition_role_stats->avg_hit_diff.has_value());
+    EXPECT_DOUBLE_EQ(
+        *snap2.players.at(1).competition_role_stats->avg_hit_diff, 2.15);
+    ASSERT_TRUE(
+        snap2.players.at(1).competition_role_stats->highest_score.has_value());
+    EXPECT_EQ(
+        *snap2.players.at(1).competition_role_stats->highest_score, 14900);
+
+    // 3. Switching back to Social restores cached social stats immediately
+    win.SelectCompetition(-1);
+    auto snap3 = store.GetSnapshot();
+    ASSERT_TRUE(snap3.players.at(1).competition_role_stats.has_value());
+    EXPECT_EQ(snap3.players.at(1).competition_role_stats->competition_slug, "");
+    EXPECT_EQ(
+        *snap3.players.at(1).competition_role_stats->highest_score, 11200);
+    EXPECT_EQ(observed_scopes, (std::vector<std::string>{"social", "cup_2026"}));
 }

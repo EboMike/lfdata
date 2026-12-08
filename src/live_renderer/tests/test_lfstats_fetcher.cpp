@@ -609,6 +609,259 @@ TEST(LFStatsFetcherTest, FetchPlayerSm5RoleStatsTestModeAndAsync) {
     std::filesystem::remove_all(temp_dir);
 }
 
+TEST(LFStatsFetcherTest, BuildAndParseCompetitionRoleStatsAndSearchGames) {
+    // 1. Tournament scope request
+    const std::string comp_body =
+        LFStatsFetcher::BuildPlayerCompetitionRoleStatsRequestBody(
+            {"#1234567", "4-19-1137"}, "internationals_2026");
+    YAML::Node comp_req = YAML::Load(comp_body);
+    EXPECT_EQ(comp_req["scope"]["game_type"].as<std::string>(), "sm5");
+    ASSERT_TRUE(comp_req["scope"]["competitions"].IsSequence());
+    EXPECT_EQ(
+        comp_req["scope"]["competitions"][0].as<std::string>(),
+        "internationals_2026");
+    EXPECT_FALSE(comp_req["scope"]["game_kind"]);
+    ASSERT_EQ(comp_req["metrics"].size(), 2u);
+    EXPECT_EQ(comp_req["metrics"][0].as<std::string>(), "games");
+    EXPECT_EQ(comp_req["metrics"][1].as<std::string>(), "avg_hit_diff");
+    EXPECT_EQ(comp_req["breakdown"][0].as<std::string>(), "position");
+
+    // 2. Social scope request when competition_slug is empty
+    const std::string social_body =
+        LFStatsFetcher::BuildPlayerCompetitionRoleStatsRequestBody(
+            {"#1234567"}, "");
+    YAML::Node social_req = YAML::Load(social_body);
+    EXPECT_EQ(social_req["scope"]["game_type"].as<std::string>(), "sm5");
+    EXPECT_EQ(social_req["scope"]["game_kind"].as<std::string>(), "social");
+    EXPECT_FALSE(social_req["scope"]["competitions"]);
+
+    // 3. search_games request builder
+    const std::string sg_body =
+        LFStatsFetcher::BuildSearchGamesByPlayerRoleRequestBody(
+            "4-19-1137", "Commander", "internationals_2026", "cur_abc");
+    YAML::Node sg_req = YAML::Load(sg_body);
+    EXPECT_EQ(sg_req["scope"]["game_type"].as<std::string>(), "sm5");
+    EXPECT_EQ(
+        sg_req["scope"]["competitions"][0].as<std::string>(),
+        "internationals_2026");
+    EXPECT_EQ(sg_req["scope"]["positions"][0].as<std::string>(), "commander");
+    EXPECT_EQ(sg_req["players"]["include"][0].as<std::string>(), "4-19-1137");
+    EXPECT_EQ(sg_req["fields"][0].as<std::string>(), "teams");
+    EXPECT_TRUE(sg_req["include_rosters"].as<bool>());
+    EXPECT_EQ(sg_req["legacy"].as<std::string>(), "exclude");
+    EXPECT_EQ(sg_req["limit"].as<int>(), 100);
+    EXPECT_EQ(sg_req["cursor"].as<std::string>(), "cur_abc");
+
+    // 4. Parse search_games page (mercenary excluded for competitions)
+    const std::string sg_resp = R"({
+        "data": [
+            {
+                "game_slug": "4-19-20260718150000",
+                "teams": [
+                    {
+                        "name": "Fire",
+                        "players": [
+                            {
+                                "ipl_id": "#1234567",
+                                "callsign": "SHRAPNEL",
+                                "position": "commander",
+                                "score": 15200,
+                                "is_mercenary": true
+                            },
+                            {
+                                "ipl_id": "#9999999",
+                                "callsign": "OTHER",
+                                "position": "commander",
+                                "score": 18000,
+                                "is_mercenary": false
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Earth",
+                        "players": [
+                            {
+                                "ipl_id": "#1234567",
+                                "callsign": "SHRAPNEL",
+                                "position": "scout",
+                                "score": 14000,
+                                "is_mercenary": false
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "game_slug": "4-19-20260718160000",
+                "teams": [
+                    {
+                        "name": "Fire",
+                        "players": [
+                            {
+                                "ipl_id": "#1234567",
+                                "callsign": "SHRAPNEL",
+                                "position": "commander",
+                                "score": 12450,
+                                "is_mercenary": false
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "meta": {
+            "resolved_players": {
+                "4-19-1137": { "ipl_id": "#1234567", "matched_on": "member_id" }
+            },
+            "truncated": false,
+            "next_cursor": null
+        }
+    })";
+
+    const auto page_comp = LFStatsFetcher::ParseSearchGamesMaxScoreJson(
+        sg_resp, "4-19-1137", "", "", "commander", true);
+    EXPECT_EQ(page_comp.resolved_ipl_id, "#1234567");
+    ASSERT_TRUE(page_comp.max_score.has_value());
+    EXPECT_EQ(*page_comp.max_score, 12450);
+    EXPECT_FALSE(page_comp.truncated);
+
+    // Without mercenary exclusion (social games), 15200 counts
+    const auto page_social = LFStatsFetcher::ParseSearchGamesMaxScoreJson(
+        sg_resp, "4-19-1137", "", "", "commander", false);
+    ASSERT_TRUE(page_social.max_score.has_value());
+    EXPECT_EQ(*page_social.max_score, 15200);
+}
+
+TEST(LFStatsFetcherTest, FetchPlayerCompetitionRoleStatsPaginationAndEmpty) {
+    LFStatsFetcherOptions opts;
+    opts.test_mode = false;
+    opts.base_url = "https://lfstats.com/api";
+    opts.api_key = "query_key_123";
+    LFStatsFetcher fetcher(opts);
+
+    int player_stats_calls = 0;
+    int search_games_calls = 0;
+    fetcher.SetHttpPostTransport(
+        [&](const std::string& url,
+            const std::string& body,
+            const std::string&,
+            const std::string& api_key,
+            int64_t) -> std::string {
+            EXPECT_EQ(api_key, "query_key_123");
+            YAML::Node req = YAML::Load(body);
+            if (url == "https://lfstats.com/api/query/v1/player_stats") {
+                player_stats_calls++;
+                EXPECT_EQ(
+                    req["scope"]["competitions"][0].as<std::string>(),
+                    "cup_2026");
+                return R"({
+                    "data": {
+                        "players": [
+                            {
+                                "ipl_id": "#111",
+                                "member_id": "4-1-1",
+                                "callsign": "Ace",
+                                "breakdown": [
+                                    {
+                                        "position": "commander",
+                                        "games": 4,
+                                        "avg_hit_diff": 1.85
+                                    }
+                                ]
+                            },
+                            {
+                                "ipl_id": "#222",
+                                "member_id": "4-1-2",
+                                "callsign": "Bob",
+                                "breakdown": [
+                                    {
+                                        "position": "heavy",
+                                        "games": 3,
+                                        "avg_hit_diff": 1.20
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                })";
+            }
+            if (url == "https://lfstats.com/api/query/v1/search_games") {
+                search_games_calls++;
+                const std::string pid =
+                    req["players"]["include"][0].as<std::string>();
+                // Only #111 (commander) has games > 0; #222 queried scout (0 games)
+                EXPECT_EQ(pid, "#111");
+                if (!req["cursor"]) {
+                    return R"({
+                        "data": [
+                            {
+                                "teams": [{
+                                    "players": [{
+                                        "ipl_id": "#111",
+                                        "position": "commander",
+                                        "score": 9800,
+                                        "is_mercenary": false
+                                    }]
+                                }]
+                            }
+                        ],
+                        "meta": {
+                            "truncated": true,
+                            "next_cursor": "page2"
+                        }
+                    })";
+                }
+                EXPECT_EQ(req["cursor"].as<std::string>(), "page2");
+                return R"({
+                    "data": [
+                        {
+                            "teams": [{
+                                "players": [{
+                                    "ipl_id": "#111",
+                                    "position": "commander",
+                                    "score": 13100,
+                                    "is_mercenary": false
+                                }]
+                            }]
+                        }
+                    ],
+                    "meta": {
+                        "truncated": false,
+                        "next_cursor": null
+                    }
+                })";
+            }
+            ADD_FAILURE() << "Unexpected URL: " << url;
+            return "{}";
+        });
+
+    const auto results = fetcher.FetchPlayerCompetitionRoleStats(
+        {
+            {"#111", "Commander"},
+            {"#222", "Scout"}
+        },
+        "cup_2026");
+
+    ASSERT_EQ(results.size(), 2u);
+    EXPECT_EQ(player_stats_calls, 1);
+    EXPECT_EQ(search_games_calls, 2);
+
+    EXPECT_EQ(results[0].ipl_id, "#111");
+    EXPECT_EQ(results[0].role, "commander");
+    EXPECT_EQ(results[0].games, 4);
+    ASSERT_TRUE(results[0].avg_hit_diff.has_value());
+    EXPECT_DOUBLE_EQ(*results[0].avg_hit_diff, 1.85);
+    ASSERT_TRUE(results[0].highest_score.has_value());
+    EXPECT_EQ(*results[0].highest_score, 13100);
+
+    // #222 had 0 games as scout -> empty optional values and no search_games call
+    EXPECT_EQ(results[1].ipl_id, "#222");
+    EXPECT_EQ(results[1].role, "scout");
+    EXPECT_EQ(results[1].games, 0);
+    EXPECT_FALSE(results[1].avg_hit_diff.has_value());
+    EXPECT_FALSE(results[1].highest_score.has_value());
+}
+
 }  // namespace
 }  // namespace live_renderer
 

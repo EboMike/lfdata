@@ -111,3 +111,22 @@ under `tests/fixtures/lfstats/` (or custom `test_data_dir`).
 `MainControlWindow::PollSm5RoleStatsFetches()` automatically fetches and caches
 `PlayerSm5RoleStats` onto `PlayerSnapshot::sm5_role_stats` via `LiveStateStore`
 when Query API credentials (or test mode) are available.
+
+### Player competition/social role stats (Query API)
+
+API calls:
+
+- `POST /api/query/v1/player_stats` with `scope.game_type = "sm5"`, either
+  `scope.competitions = [slug]` (when a tournament is selected) or
+  `scope.game_kind = "social"` (when no tournament is set), `metrics =
+  ["games", "avg_hit_diff"]`, and `breakdown = ["position"]`.
+- `POST /api/query/v1/search_games` (only when `games > 0` for that role) with
+  `scope.positions = [role]`, `players.include = [player_id]`, `fields =
+  ["teams"]`, `include_rosters = true`, `legacy = "exclude"`, `limit = 100`
+  (paginated via `meta.next_cursor`) to determine the player's highest score
+  in that scope and role.
+
+Fetched in `live_renderer` by
+`LFStatsFetcher::FetchPlayerCompetitionRoleStats` and automatically polled and
+cached onto `PlayerSnapshot::competition_role_stats` by
+`MainControlWindow::PollCompetitionRoleStatsFetches()`.

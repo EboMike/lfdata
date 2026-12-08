@@ -78,6 +78,7 @@ void MainControlWindow::SetStatsFetcher(
     bool auto_fetch) {
     stats_fetcher_ = std::move(fetcher);
     last_sm5_role_poll_version_ = 0;
+    last_competition_role_poll_version_ = 0;
     if (auto_fetch && stats_fetcher_) {
         StartFetchCompetitions();
     }
@@ -162,6 +163,97 @@ void MainControlWindow::PollSm5RoleStatsFetches() {
             if (!alive || !*alive) return;
             if (error.empty() && !results.empty()) {
                 state_store_.UpdatePlayerSm5RoleStatsBatch(results);
+            }
+        });
+}
+
+void MainControlWindow::PollCompetitionRoleStatsFetches() {
+    if (!stats_fetcher_ || !stats_fetcher_->CanQueryPlayerStats()) return;
+    const GameStateSnapshot snap = state_store_.GetSnapshot();
+    if (snap.version == last_competition_role_poll_version_) {
+        return;
+    }
+    last_competition_role_poll_version_ = snap.version;
+
+    auto to_lower_trim = [](const std::string& s) {
+        size_t start = 0;
+        while (start < s.size() &&
+               std::isspace(static_cast<unsigned char>(s[start]))) {
+            ++start;
+        }
+        size_t end = s.size();
+        while (end > start &&
+               std::isspace(static_cast<unsigned char>(s[end - 1]))) {
+            --end;
+        }
+        std::string out;
+        out.reserve(end - start);
+        for (size_t i = start; i < end; ++i) {
+            out.push_back(static_cast<char>(
+                std::tolower(static_cast<unsigned char>(s[i]))));
+        }
+        return out;
+    };
+
+    const std::string game_type_low = to_lower_trim(snap.game_type);
+    if (game_type_low != "sm5" && game_type_low != "space marines 5") {
+        return;
+    }
+
+    const std::string comp_slug = snap.competition_slug;
+    const std::string comp_low = to_lower_trim(comp_slug);
+
+    std::vector<PlayerCompetitionRoleQuery> pending_queries;
+    for (const auto& [pid, player] : snap.players) {
+        if (player.is_dummy) {
+            continue;
+        }
+        const std::string role_low = to_lower_trim(player.role);
+        if (role_low != "commander" && role_low != "heavy" &&
+            role_low != "scout" && role_low != "ammo" &&
+            role_low != "medic") {
+            continue;
+        }
+        if (player.competition_role_stats.has_value() &&
+            to_lower_trim(player.competition_role_stats->competition_slug) ==
+                comp_low &&
+            to_lower_trim(player.competition_role_stats->role) == role_low) {
+            continue;
+        }
+
+        std::string query_id;
+        if (!player.ipl_id.empty()) {
+            query_id = player.ipl_id;
+        } else if (!player.member_id.empty()) {
+            query_id = player.member_id;
+        } else if (!player.entity_id.empty() && player.entity_id[0] == '#') {
+            query_id = player.entity_id;
+        } else {
+            continue;
+        }
+
+        const std::string dedup_key =
+            comp_low + "|" + role_low + "|" + to_lower_trim(query_id);
+        if (!fetched_competition_role_keys_.insert(dedup_key).second) {
+            continue;
+        }
+        pending_queries.push_back({query_id, role_low});
+    }
+
+    if (pending_queries.empty()) {
+        return;
+    }
+
+    auto alive = is_alive_;
+    stats_fetcher_->FetchPlayerCompetitionRoleStatsAsync(
+        pending_queries,
+        comp_slug,
+        [this, alive](
+            const std::vector<PlayerCompetitionRoleStats>& results,
+            const std::string& error) {
+            if (!alive || !*alive) return;
+            if (error.empty() && !results.empty()) {
+                state_store_.UpdatePlayerCompetitionRoleStatsBatch(results);
             }
         });
 }
@@ -315,7 +407,8 @@ void MainControlWindow::SelectCompetition(int index) {
             schedule_.clear();
             schedule_error_message_.clear();
         }
-        state_store_.SetCompetition(comp_to_notify.GetName(), {});
+        state_store_.SetCompetition(
+            comp_to_notify.GetName(), {}, comp_to_notify.GetSlug());
         LoadCompetitionDetails(comp_to_notify.GetSlug());
         if (callbacks_.on_competition_selected) {
             callbacks_.on_competition_selected(comp_to_notify);
@@ -350,7 +443,8 @@ bool MainControlWindow::SelectCompetitionBySlug(const std::string& slug) {
             schedule_.clear();
             schedule_error_message_.clear();
         }
-        state_store_.SetCompetition(comp_to_notify.GetName(), {});
+        state_store_.SetCompetition(
+            comp_to_notify.GetName(), {}, comp_to_notify.GetSlug());
         LoadCompetitionDetails(comp_to_notify.GetSlug());
         if (callbacks_.on_competition_selected) {
             callbacks_.on_competition_selected(comp_to_notify);
@@ -874,6 +968,7 @@ std::string MainControlWindow::BrowseYamlFileDialog(const char* dialog_title) {
 void MainControlWindow::RenderImGui() {
     PollMemberDetailsFetches();
     PollSm5RoleStatsFetches();
+    PollCompetitionRoleStatsFetches();
     RenderMenuBar();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
