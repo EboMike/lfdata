@@ -607,6 +607,7 @@ TEST(TextComponentTest, PlayerHitpointsAndCircleModeDelegation) {
     PlayerSnapshot heavy;
     heavy.name = "HeavyBravo";
     heavy.role = "Heavy";
+    heavy.lives = 10;
     heavy.hitpoints = 3;
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_hitpoints", heavy), "3");
     RenderBatch heavy_circle_batch;

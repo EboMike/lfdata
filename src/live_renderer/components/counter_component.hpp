@@ -99,19 +99,23 @@ class CounterComponent {
 
     /**
      * @brief Computes lfdata counter RGBA color from fill fraction [0, 1].
+     *        Returns gray (#808080) when is_dead is true.
      */
     static std::array<float, 4> ComputeCounterColorRgba(
         float pct,
         bool always_green,
-        float opacity = 1.0f);
+        float opacity = 1.0f,
+        bool is_dead = false);
 
     /**
      * @brief Computes lfdata counter hex color (#RRGGBB or #RRGGBBAA).
+     *        Returns gray (#808080) when is_dead is true.
      */
     static std::string ComputeCounterColorHex(
         float pct,
         bool always_green,
-        float opacity = 1.0f);
+        float opacity = 1.0f,
+        bool is_dead = false);
 
     /**
      * @brief Splits a counter arc from 135 deg around optional interval gaps.

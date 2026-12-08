@@ -150,6 +150,20 @@ TEST(CounterComponentTest, ComputesColorSchema) {
         CounterComponent::ComputeCounterColorHex(0.0f, true), "#4caf50");
     EXPECT_EQ(
         CounterComponent::ComputeCounterColorHex(0.1f, true), "#4caf50");
+
+    // Dead players always render in gray (#808080)
+    EXPECT_EQ(
+        CounterComponent::ComputeCounterColorHex(1.0f, false, 1.0f, true),
+        "#808080");
+    EXPECT_EQ(
+        CounterComponent::ComputeCounterColorHex(1.0f, true, 1.0f, true),
+        "#808080");
+    const auto dead_rgba =
+        CounterComponent::ComputeCounterColorRgba(1.0f, true, 0.5f, true);
+    EXPECT_NEAR(dead_rgba[0], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(dead_rgba[1], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(dead_rgba[2], 128.0f / 255.0f, 0.005f);
+    EXPECT_FLOAT_EQ(dead_rgba[3], 0.5f);
 }
 
 TEST(CounterComponentTest, ComputesArcSegmentsWithAndWithoutGaps) {
@@ -194,6 +208,7 @@ TEST(CounterComponentTest, GeneratesArcIconAndTextCommands) {
 
     PlayerSnapshot p;
     p.role = "Commander";
+    p.lives = 15;
     p.special_points = 45;
 
     RenderBatch batch;
@@ -211,10 +226,23 @@ TEST(CounterComponentTest, GeneratesArcIconAndTextCommands) {
     EXPECT_EQ(batch.commands[4].text, "45/99");
     EXPECT_EQ(batch.commands[4].hex_color, "#4caf50");
 
-    // Zero value: no arc, icon + red "0/30" text for lives
+    // Low lives (< 20%, still alive): red arc + red "3/30" text
     ElementConfig lives_el;
     lives_el.type = "player_lives";
     lives_el.render_mode = "circle";
+    p.lives = 3;
+
+    RenderBatch low_batch;
+    CounterComponent::GenerateCommands(
+        lives_el, p, {10.0f, 20.0f, 160.0f, 40.0f}, 800.0f, low_batch);
+    ASSERT_EQ(low_batch.commands.size(), 3u);
+    EXPECT_EQ(low_batch.commands[0].type, RenderCommand::Type::Arc);
+    EXPECT_EQ(low_batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(low_batch.commands[2].type, RenderCommand::Type::Text);
+    EXPECT_EQ(low_batch.commands[2].text, "3/30");
+    EXPECT_EQ(low_batch.commands[2].hex_color, "#ff4d4d");
+
+    // Zero value (out of lives / dead): no arc, gray icon + gray "0/30" text
     p.lives = 0;
 
     RenderBatch zero_batch;
@@ -223,9 +251,10 @@ TEST(CounterComponentTest, GeneratesArcIconAndTextCommands) {
     ASSERT_EQ(zero_batch.commands.size(), 2u);
     EXPECT_EQ(zero_batch.commands[0].type, RenderCommand::Type::TexturedQuad);
     EXPECT_EQ(zero_batch.commands[0].texture_asset, "assets/lives.png");
+    EXPECT_NEAR(zero_batch.commands[0].color_rgba[0], 128.0f / 255.0f, 0.005f);
     EXPECT_EQ(zero_batch.commands[1].type, RenderCommand::Type::Text);
     EXPECT_EQ(zero_batch.commands[1].text, "0/30");
-    EXPECT_EQ(zero_batch.commands[1].hex_color, "#ff4d4d");
+    EXPECT_EQ(zero_batch.commands[1].hex_color, "#808080");
 
     // Non-applicable role emits nothing
     PlayerSnapshot scout;
@@ -471,4 +500,64 @@ TEST(CounterComponentTest, TicksModeRendersFullAndEmptyImagesInLine) {
     EXPECT_FLOAT_EQ(v_batch.commands[0].pixel_rect[1], 0.0f);
     EXPECT_FLOAT_EQ(v_batch.commands[1].pixel_rect[1], 55.0f);
     EXPECT_FLOAT_EQ(v_batch.commands[2].pixel_rect[1], 110.0f);
+}
+
+TEST(CounterComponentTest, DeadPlayerGraysOutCircleArcIconAndText) {
+    ElementConfig sp_el;
+    sp_el.type = "player_special_points";
+    sp_el.render_mode = "circle";
+    sp_el.font_size = 18.0f;
+
+    // 1. Dead via lives == 0 (even with non-zero special points)
+    PlayerSnapshot dead_by_lives;
+    dead_by_lives.role = "Commander";
+    dead_by_lives.lives = 0;
+    dead_by_lives.special_points = 45;
+    dead_by_lives.state = 0;
+
+    RenderBatch batch1;
+    CounterComponent::GenerateCommands(
+        sp_el, dead_by_lives, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f, batch1);
+    ASSERT_EQ(batch1.commands.size(), 5u);
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_EQ(batch1.commands[i].type, RenderCommand::Type::Arc);
+        EXPECT_NEAR(
+            batch1.commands[i].color_rgba[0], 128.0f / 255.0f, 0.005f);
+        EXPECT_NEAR(
+            batch1.commands[i].color_rgba[1], 128.0f / 255.0f, 0.005f);
+        EXPECT_NEAR(
+            batch1.commands[i].color_rgba[2], 128.0f / 255.0f, 0.005f);
+    }
+    EXPECT_EQ(batch1.commands[3].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_NEAR(batch1.commands[3].color_rgba[0], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(batch1.commands[3].color_rgba[1], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(batch1.commands[3].color_rgba[2], 128.0f / 255.0f, 0.005f);
+    EXPECT_FLOAT_EQ(batch1.commands[3].color_rgba[3], 1.0f);
+    EXPECT_EQ(batch1.commands[4].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch1.commands[4].hex_color, "#808080");
+
+    // 2. Dead via state == 4 (even if lives > 0)
+    ElementConfig ammo_el;
+    ammo_el.type = "player_ammo";
+    ammo_el.render_mode = "circle";
+    ammo_el.font_size = 18.0f;
+
+    PlayerSnapshot dead_by_state;
+    dead_by_state.role = "Scout";
+    dead_by_state.lives = 10;
+    dead_by_state.shots = 45;
+    dead_by_state.state = 4;
+
+    RenderBatch batch2;
+    CounterComponent::GenerateCommands(
+        ammo_el, dead_by_state, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f, batch2);
+    ASSERT_EQ(batch2.commands.size(), 3u);
+    EXPECT_EQ(batch2.commands[0].type, RenderCommand::Type::Arc);
+    EXPECT_NEAR(batch2.commands[0].color_rgba[0], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(batch2.commands[0].color_rgba[1], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(batch2.commands[0].color_rgba[2], 128.0f / 255.0f, 0.005f);
+    EXPECT_EQ(batch2.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_NEAR(batch2.commands[1].color_rgba[0], 128.0f / 255.0f, 0.005f);
+    EXPECT_EQ(batch2.commands[2].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch2.commands[2].hex_color, "#808080");
 }

@@ -65,7 +65,13 @@ RoleDefaults GetRoleDefaults(std::string_view role) {
     return {30, 60, 5, 3, 20};
 }
 
-std::array<int, 3> SelectCounterRgb(float pct, bool always_green) {
+std::array<int, 3> SelectCounterRgb(
+    float pct,
+    bool always_green,
+    bool is_dead) {
+    if (is_dead) {
+        return {128, 128, 128};
+    }
     if (always_green || pct >= 0.5f) {
         return {76, 175, 80};
     }
@@ -187,8 +193,9 @@ CounterSpec CounterComponent::ResolveCounterSpec(
 std::array<float, 4> CounterComponent::ComputeCounterColorRgba(
     float pct,
     bool always_green,
-    float opacity) {
-    const auto rgb = SelectCounterRgb(pct, always_green);
+    float opacity,
+    bool is_dead) {
+    const auto rgb = SelectCounterRgb(pct, always_green, is_dead);
     const float alpha = std::clamp(opacity, 0.0f, 1.0f);
     return {
         rgb[0] / 255.0f,
@@ -201,8 +208,9 @@ std::array<float, 4> CounterComponent::ComputeCounterColorRgba(
 std::string CounterComponent::ComputeCounterColorHex(
     float pct,
     bool always_green,
-    float opacity) {
-    const auto rgb = SelectCounterRgb(pct, always_green);
+    float opacity,
+    bool is_dead) {
+    const auto rgb = SelectCounterRgb(pct, always_green, is_dead);
     const int alpha = std::clamp(
         static_cast<int>(std::clamp(opacity, 0.0f, 1.0f) * 255.0f + 0.5f),
         0,
@@ -354,11 +362,13 @@ void CounterComponent::GenerateCommands(
         static_cast<float>(spec.current) / static_cast<float>(spec.max),
         0.0f,
         1.0f);
+    const bool is_dead =
+        !player.is_dummy && (player.lives <= 0 || player.state == 4);
     const float opacity = std::clamp(element.opacity, 0.0f, 1.0f);
     const auto color_rgba = ComputeCounterColorRgba(
-        pct, spec.always_green, opacity);
+        pct, spec.always_green, opacity, is_dead);
     const std::string color_hex = ComputeCounterColorHex(
-        pct, spec.always_green, opacity);
+        pct, spec.always_green, opacity, is_dead);
 
     const float thickness = std::max(2.0f, diameter * kThicknessScale);
     const CounterLabelMode label_mode = ParseLabelMode(element.label);
@@ -450,6 +460,10 @@ void CounterComponent::GenerateCommands(
         icon_cmd.texture_asset = spec.icon_asset;
         icon_cmd.opacity = opacity;
         icon_cmd.fit = "scale";
+        if (is_dead) {
+            icon_cmd.color_rgba = {
+                color_rgba[0], color_rgba[1], color_rgba[2], 1.0f};
+        }
         batch.commands.push_back(icon_cmd);
     }
 
