@@ -99,8 +99,8 @@ public:
 
     TemplateConfig* GetActiveTemplate();
     const TemplateConfig* GetActiveTemplate() const;
-    void SetActiveTemplateSize(float width, float height);
-    std::array<float, 2> GetActiveTemplateSize() const;
+    bool SetActiveTemplateAspectRatio(float width_ratio, float height_ratio);
+    std::array<float, 2> GetActiveTemplateAspectRatio() const;
 
     bool IsNewWindowModalOpen() const { return show_new_window_modal_; }
     bool IsNewTemplateModalOpen() const { return show_new_template_modal_; }

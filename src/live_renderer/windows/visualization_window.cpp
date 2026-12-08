@@ -118,17 +118,16 @@ void VisualizationWindow::SetDimensions(int width, int height) {
 std::array<float, 4> VisualizationWindow::RelativeToPixelRect(
     const std::array<float, 4>& rel_rect) const {
     const float win_h = static_cast<float>(GetHeight());
-    const float unit_w = win_h * 16.0f / 9.0f;
-    if (template_extents_[0] > 0.0f && template_extents_[1] > 0.0f) {
-        const float ext_w = template_extents_[0] * unit_w;
-        const float ext_h = template_extents_[1] * win_h;
+    if (preview_template_.has_value()) {
+        const float win_w = static_cast<float>(GetWidth());
         return {
-            rel_rect[0] * ext_w,
-            rel_rect[1] * ext_h,
-            rel_rect[2] * ext_w,
-            rel_rect[3] * ext_h
+            rel_rect[0] * win_w,
+            rel_rect[1] * win_h,
+            rel_rect[2] * win_w,
+            rel_rect[3] * win_h
         };
     }
+    const float unit_w = win_h * 16.0f / 9.0f;
     return {
         rel_rect[0] * unit_w,
         rel_rect[1] * win_h,
@@ -182,34 +181,22 @@ std::array<float, 4> VisualizationWindow::ComputePaddingPixelRect(
     const ElementConfig& element,
     const std::array<float, 4>& content_px_rect) const {
     const float win_h = static_cast<float>(GetHeight());
-    const float unit_w = win_h * 16.0f / 9.0f;
-    const float ref_w = (template_extents_[0] > 0.0f &&
-                         template_extents_[1] > 0.0f)
-        ? (template_extents_[0] * unit_w)
-        : unit_w;
-    const float ref_h = (template_extents_[0] > 0.0f &&
-                         template_extents_[1] > 0.0f)
-        ? (template_extents_[1] * win_h)
-        : win_h;
+    const float ref_w = preview_template_.has_value()
+        ? static_cast<float>(GetWidth())
+        : (win_h * 16.0f / 9.0f);
     return ComputePaddingRect(
-        content_px_rect, element.padding, ref_w, ref_h);
+        content_px_rect, element.padding, ref_w, win_h);
 }
 
 std::array<float, 4> VisualizationWindow::ComputeExtentsPixelRect(
     const ElementConfig& element,
     const std::array<float, 4>& content_px_rect) const {
     const float win_h = static_cast<float>(GetHeight());
-    const float unit_w = win_h * 16.0f / 9.0f;
-    const float ref_w = (template_extents_[0] > 0.0f &&
-                         template_extents_[1] > 0.0f)
-        ? (template_extents_[0] * unit_w)
-        : unit_w;
-    const float ref_h = (template_extents_[0] > 0.0f &&
-                         template_extents_[1] > 0.0f)
-        ? (template_extents_[1] * win_h)
-        : win_h;
+    const float ref_w = preview_template_.has_value()
+        ? static_cast<float>(GetWidth())
+        : (win_h * 16.0f / 9.0f);
     return ComputeExtentsRect(
-        content_px_rect, element.padding, element.margin, ref_w, ref_h);
+        content_px_rect, element.padding, element.margin, ref_w, win_h);
 }
 
 const TemplateConfig* VisualizationWindow::FindTemplate(int template_id) const {
@@ -243,12 +230,9 @@ RenderBatch VisualizationWindow::GenerateBatch(
             return a->z_position < b->z_position;
         });
 
-    if (template_extents_[0] > 0.0f && template_extents_[1] > 0.0f &&
-        preview_template_.has_value()) {
-        const float win_h = static_cast<float>(GetHeight());
-        const float unit_w = win_h * 16.0f / 9.0f;
-        const float ext_w = template_extents_[0] * unit_w;
-        const float ext_h = template_extents_[1] * win_h;
+    if (preview_template_.has_value()) {
+        const float ext_w = static_cast<float>(GetWidth());
+        const float ext_h = static_cast<float>(GetHeight());
         const std::array<float, 4> ext_rect{0.0f, 0.0f, ext_w, ext_h};
         const auto tmpl_pad_rect = ComputePaddingRect(
             ext_rect, preview_template_->padding, ext_w, ext_h);
@@ -260,12 +244,9 @@ RenderBatch VisualizationWindow::GenerateBatch(
         GenerateElementCommands(*el, state, current_time_ms, batch);
     }
 
-    if (template_extents_[0] > 0.0f && template_extents_[1] > 0.0f &&
-        preview_template_.has_value()) {
-        const float win_h = static_cast<float>(GetHeight());
-        const float unit_w = win_h * 16.0f / 9.0f;
-        const float ext_w = template_extents_[0] * unit_w;
-        const float ext_h = template_extents_[1] * win_h;
+    if (preview_template_.has_value()) {
+        const float ext_w = static_cast<float>(GetWidth());
+        const float ext_h = static_cast<float>(GetHeight());
         const std::array<float, 4> ext_rect{0.0f, 0.0f, ext_w, ext_h};
         const auto tmpl_pad_rect = ComputePaddingRect(
             ext_rect, preview_template_->padding, ext_w, ext_h);
@@ -333,11 +314,9 @@ RenderBatch VisualizationWindow::GenerateBatch(
     }
 
     // Visualize template extents in template preview window
-    if (template_extents_[0] > 0.0f && template_extents_[1] > 0.0f) {
-        const float win_h = static_cast<float>(GetHeight());
-        const float unit_w = win_h * 16.0f / 9.0f;
-        const float ext_w = template_extents_[0] * unit_w;
-        const float ext_h = template_extents_[1] * win_h;
+    if (preview_template_.has_value()) {
+        const float ext_w = static_cast<float>(GetWidth());
+        const float ext_h = static_cast<float>(GetHeight());
         constexpr float kExtBorder = 2.0f;
 
         RenderCommand ext_top;
@@ -393,10 +372,7 @@ void VisualizationWindow::GenerateElementCommands(
     auto pad_px_rect = ComputePaddingPixelRect(
         resolved_el, content_px_rect);
     const float win_h = static_cast<float>(GetHeight());
-    const float ref_h = (template_extents_[0] > 0.0f &&
-                         template_extents_[1] > 0.0f)
-        ? (template_extents_[1] * win_h)
-        : win_h;
+    const float ref_h = win_h;
     const size_t cmd_start_idx = batch.commands.size();
     const float font_size_px = RichTextLayout::ComputePixelFontSize(
         resolved_el.font_size, win_h);
@@ -812,10 +788,7 @@ void VisualizationWindow::GenerateBorderCommands(
     }
 
     const float win_h = static_cast<float>(GetHeight());
-    const float ref_h = (template_extents_[0] > 0.0f &&
-                         template_extents_[1] > 0.0f)
-        ? (template_extents_[1] * win_h)
-        : win_h;
+    const float ref_h = win_h;
 
     std::string team_rgb;
     if (team_id > 0) {
@@ -963,10 +936,13 @@ float VisualizationWindow::ComputeTeamScorecardHeightPx(
     int team_id,
     const GameStateSnapshot& state) const {
     const float win_h = static_cast<float>(GetHeight());
+    const auto base_px_rect = RelativeToPixelRect(element.rect);
+    const float container_w_px = base_px_rect[2];
+
     float row_height_px = 32.0f;
     const TemplateConfig* row_tmpl = FindTemplate(element.row_template_id);
-    if (row_tmpl && row_tmpl->size[1] > 0.0f) {
-        row_height_px = row_tmpl->size[1] * win_h;
+    if (row_tmpl) {
+        row_height_px = container_w_px / row_tmpl->GetAspectRatioValue();
     }
 
     const float scaled_spacing =
@@ -977,10 +953,8 @@ float VisualizationWindow::ComputeTeamScorecardHeightPx(
     const TemplateConfig* header_tmpl =
         FindTemplate(element.header_template_id);
     if (header_tmpl != nullptr && !header_tmpl->elements.empty()) {
-        float header_height_px = row_height_px;
-        if (header_tmpl->size[1] > 0.0f) {
-            header_height_px = header_tmpl->size[1] * win_h;
-        }
+        const float header_height_px =
+            container_w_px / header_tmpl->GetAspectRatioValue();
         const float h_mar_v =
             (header_tmpl->margin.up + header_tmpl->margin.down) *
             header_height_px;
@@ -1021,40 +995,24 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
         element.background, pad_px_rect, team_id, state, batch);
 
     const float win_h = static_cast<float>(GetHeight());
-    const float unit_w = win_h * 16.0f / 9.0f;
 
     const TemplateConfig* header_tmpl =
         FindTemplate(element.header_template_id);
     const TemplateConfig* row_tmpl =
         FindTemplate(element.row_template_id);
 
-    float row_height_px = 32.0f;
-    float row_width_px = base_px_rect[2];
-    if (row_tmpl && row_tmpl->size[1] > 0.0f) {
-        row_height_px = row_tmpl->size[1] * win_h;
-    }
-    if (row_tmpl && row_tmpl->size[0] > 0.0f) {
-        row_width_px = row_tmpl->size[0] * unit_w;
-    }
+    const float row_width_px = base_px_rect[2];
+    const float row_height_px = row_tmpl
+        ? (row_width_px / row_tmpl->GetAspectRatioValue())
+        : 32.0f;
 
-    float header_height_px = row_height_px;
-    float header_width_px = row_width_px;
-    if (header_tmpl && header_tmpl->size[1] > 0.0f) {
-        header_height_px = header_tmpl->size[1] * win_h;
-    }
-    if (header_tmpl && header_tmpl->size[0] > 0.0f) {
-        header_width_px = header_tmpl->size[0] * unit_w;
-    }
+    const float header_width_px = base_px_rect[2];
+    const float header_height_px = header_tmpl
+        ? (header_width_px / header_tmpl->GetAspectRatioValue())
+        : row_height_px;
 
-    float header_offset_x = 0.0f;
-    float row_offset_x = 0.0f;
-    if (element.alignment == "center") {
-        header_offset_x = (base_px_rect[2] - header_width_px) / 2.0f;
-        row_offset_x = (base_px_rect[2] - row_width_px) / 2.0f;
-    } else if (element.alignment == "right") {
-        header_offset_x = base_px_rect[2] - header_width_px;
-        row_offset_x = base_px_rect[2] - row_width_px;
-    }
+    const float header_offset_x = 0.0f;
+    const float row_offset_x = 0.0f;
 
     const float scaled_spacing =
         RichTextLayout::ComputePixelVerticalSpacing(
@@ -1131,7 +1089,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     hp_rect,
                     team.rgb,
                     false,
-                    win_h,
+                    header_height_px,
                     batch);
             }
             if (hel.border.IsEnabled()) {
@@ -1346,7 +1304,7 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         player,
                         team.rgb,
                         rpx_rect,
-                        win_h,
+                        row_height_px,
                         batch);
                 }
                 if (rel.border.IsEnabled()) {
@@ -1751,7 +1709,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 player,
                 team_rgb,
                 pel_rect,
-                win_h,
+                inner_card_rect[3],
                 batch);
         }
 
@@ -1835,7 +1793,6 @@ void VisualizationWindow::GenerateTeamRosterCommands(
     }
 
     const float win_h = static_cast<float>(GetHeight());
-    const float unit_w = win_h * 16.0f / 9.0f;
     const float scaled_spacing =
         RichTextLayout::ComputePixelVerticalSpacing(
             element.vertical_spacing, win_h);
@@ -1843,10 +1800,15 @@ void VisualizationWindow::GenerateTeamRosterCommands(
 
     float card_w = base_px_rect[2];
     float card_h = base_px_rect[3];
-    if (profile_tmpl && profile_tmpl->size[0] > 0.0f &&
-        profile_tmpl->size[1] > 0.0f) {
-        card_w = profile_tmpl->size[0] * unit_w;
-        card_h = profile_tmpl->size[1] * win_h;
+    if (profile_tmpl) {
+        const float ar = profile_tmpl->GetAspectRatioValue();
+        if (element.orientation == "horizontal") {
+            card_h = base_px_rect[3];
+            card_w = card_h * ar;
+        } else {
+            card_w = base_px_rect[2];
+            card_h = card_w / ar;
+        }
     }
 
     const std::string anim_type =

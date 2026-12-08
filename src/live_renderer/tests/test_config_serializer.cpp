@@ -38,7 +38,7 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     tmpl.id = 1;
     tmpl.name = "RowTmpl";
     tmpl.type = "scorecard_row";
-    tmpl.size = {1.0f, 0.04f};
+    tmpl.aspect_ratio = {16.0f, 1.0f};
 
     ElementConfig el;
     el.type = "player_name";
@@ -127,6 +127,8 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     EXPECT_EQ(loaded.default_font, "Verdana");
     ASSERT_EQ(loaded.templates.size(), 1);
     EXPECT_EQ(loaded.templates[0].name, "RowTmpl");
+    EXPECT_FLOAT_EQ(loaded.templates[0].aspect_ratio[0], 16.0f);
+    EXPECT_FLOAT_EQ(loaded.templates[0].aspect_ratio[1], 1.0f);
     ASSERT_EQ(loaded.templates[0].elements.size(), 1);
     EXPECT_EQ(loaded.templates[0].elements[0].type, "player_name");
     EXPECT_EQ(loaded.templates[0].elements[0].font, "arial");
@@ -503,7 +505,7 @@ TEST(ConfigSerializerTest, RoundTripTemplateBoxProperties) {
     tmpl.id = 7;
     tmpl.name = "BoxedRow";
     tmpl.type = "scorecard_row";
-    tmpl.size = {0.8f, 0.06f};
+    tmpl.aspect_ratio = {8.0f, 1.0f};
     tmpl.padding = {0.01f, 0.02f, 0.03f, 0.04f};
     tmpl.margin = {0.005f, 0.006f, 0.007f, 0.008f};
     tmpl.border.color = "#00ff88";

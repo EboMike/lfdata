@@ -36,14 +36,14 @@ public:
 
     void SetDimensions(int width, int height);
 
-    void SetTemplateExtents(const std::array<float, 2>& extents) {
-        template_extents_ = extents;
-    }
     void SetPreviewTemplate(const TemplateConfig& tmpl) {
         preview_template_ = tmpl;
     }
-    const std::array<float, 2>& GetTemplateExtents() const {
-        return template_extents_;
+    void ClearPreviewTemplate() {
+        preview_template_.reset();
+    }
+    bool IsTemplatePreview() const {
+        return preview_template_.has_value();
     }
 
     /**
@@ -177,7 +177,6 @@ private:
 
     WindowConfig config_;
     const UIConfig& ui_config_;
-    std::array<float, 2> template_extents_{0.0f, 0.0f};
     std::optional<TemplateConfig> preview_template_;
     mutable ListAnimationTracker list_animation_tracker_;
     mutable MessagesDisplayTracker messages_display_tracker_;

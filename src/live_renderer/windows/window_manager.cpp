@@ -515,8 +515,8 @@ void WindowManager::SyncTemplateWindow(
     }
 
     if (!template_instance_ || !template_instance_->sdl_window) {
-        int w = (tmpl->type == "player_profile" ? 500 : 700);
-        int h = (tmpl->type == "player_profile" ? 500 : 140);
+        int w = (tmpl->type == "player_profile" ? 400 : 700);
+        int h = 400;
         int x = SDL_WINDOWPOS_CENTERED;
         int y = SDL_WINDOWPOS_CENTERED;
 
@@ -537,6 +537,13 @@ void WindowManager::SyncTemplateWindow(
                 w = std::max(100, pref->width);
                 h = std::max(50, pref->height);
             }
+        }
+
+        if (tmpl->HasAspectRatio()) {
+            const auto enforced = WindowConfig::ComputeAspectRatioSize(
+                w, h, tmpl->aspect_ratio, w, h);
+            w = enforced[0];
+            h = enforced[1];
         }
 
         Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
@@ -561,6 +568,7 @@ void WindowManager::SyncTemplateWindow(
         cfg.id = -1000;
         cfg.title = tmpl->name;
         cfg.rect = {x, y, w, h};
+        cfg.aspect_ratio = tmpl->aspect_ratio;
         cfg.elements = tmpl->elements;
 
         template_instance_ = std::make_unique<WindowInstance>();
@@ -569,7 +577,6 @@ void WindowManager::SyncTemplateWindow(
         template_instance_->gl_context = gl_ctx;
         template_instance_->vis_window =
             std::make_unique<VisualizationWindow>(cfg, ui_config_);
-        template_instance_->vis_window->SetTemplateExtents(tmpl->size);
         template_instance_->vis_window->SetPreviewTemplate(*tmpl);
         template_instance_->is_minimized = false;
     } else {
@@ -584,10 +591,12 @@ void WindowManager::SyncTemplateWindow(
             cfg.rect[2] = cur_w;
             cfg.rect[3] = cur_h;
         }
+        cfg.aspect_ratio = tmpl->aspect_ratio;
         cfg.elements = tmpl->elements;
         template_instance_->vis_window->SetConfig(cfg);
-        template_instance_->vis_window->SetTemplateExtents(tmpl->size);
         template_instance_->vis_window->SetPreviewTemplate(*tmpl);
+        EnforceInstanceAspectRatio(
+            *template_instance_, static_cast<size_t>(-1));
         SDL_ShowWindow(template_instance_->sdl_window);
     }
 }
@@ -620,15 +629,8 @@ bool WindowManager::HandleEvent(
                     win_h = template_instance_->vis_window->GetHeight();
                 }
                 auto& elements = editor_window->GetActiveElements();
-                const auto* tmpl = editor_window->GetActiveTemplate();
-                float ref_w = 0.0f;
-                float ref_h = 0.0f;
-                if (tmpl && tmpl->size[0] > 0.0f && tmpl->size[1] > 0.0f) {
-                    const float unit_w =
-                        static_cast<float>(win_h) * 16.0f / 9.0f;
-                    ref_w = tmpl->size[0] * unit_w;
-                    ref_h = tmpl->size[1] * static_cast<float>(win_h);
-                }
+                const float ref_w = static_cast<float>(win_w);
+                const float ref_h = static_cast<float>(win_h);
 
                 bool handled = editor_interaction_.HandleSdlEvent(
                     event, win_w, win_h, elements, sel_idx, ref_w, ref_h);
@@ -696,20 +698,42 @@ bool WindowManager::HandleEvent(
             }
             SDL_HideWindow(template_instance_->sdl_window);
             return true;
-        } else if (event.window.event == SDL_WINDOWEVENT_MOVED ||
-                   event.window.event == SDL_WINDOWEVENT_RESIZED ||
-                   event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+        } else if (event.window.event == SDL_WINDOWEVENT_MOVED) {
             if (preferences_manager_) {
                 preferences_manager_->CaptureWindow(
                     -1000, template_instance_->sdl_window);
             }
-            int w = 0, h = 0;
-            SDL_GetWindowSize(template_instance_->sdl_window, &w, &h);
-            if (w > 0 && h > 0) {
-                WindowConfig cfg = template_instance_->vis_window->GetConfig();
-                cfg.rect[2] = w;
-                cfg.rect[3] = h;
-                template_instance_->vis_window->SetConfig(cfg);
+            return true;
+        } else if (event.window.event == SDL_WINDOWEVENT_RESIZED ||
+                   event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+            const int prev_w = template_instance_->vis_window->GetWidth();
+            const int prev_h = template_instance_->vis_window->GetHeight();
+            const int new_w = event.window.data1;
+            const int new_h = event.window.data2;
+            const auto& cfg = template_instance_->vis_window->GetConfig();
+
+            int target_w = new_w;
+            int target_h = new_h;
+            if (cfg.HasAspectRatio()) {
+                const auto enforced = WindowConfig::ComputeAspectRatioSize(
+                    new_w, new_h, cfg.aspect_ratio, prev_w, prev_h);
+                target_w = enforced[0];
+                target_h = enforced[1];
+            }
+
+            const bool needs_sdl_resize =
+                cfg.HasAspectRatio() &&
+                (target_w != new_w || target_h != new_h);
+            ApplyWindowDimensions(
+                *template_instance_,
+                static_cast<size_t>(-1),
+                target_w,
+                target_h,
+                needs_sdl_resize);
+
+            if (preferences_manager_) {
+                preferences_manager_->CaptureWindow(
+                    -1000, template_instance_->sdl_window);
             }
             return true;
         }
@@ -921,10 +945,12 @@ void WindowManager::RenderAllWindows(
             if (template_instance_ && template_instance_->sdl_window) {
                 WindowConfig cfg =
                     template_instance_->vis_window->GetConfig();
+                cfg.aspect_ratio = tmpl->aspect_ratio;
                 cfg.elements = tmpl->elements;
                 template_instance_->vis_window->SetConfig(cfg);
-                template_instance_->vis_window->SetTemplateExtents(tmpl->size);
                 template_instance_->vis_window->SetPreviewTemplate(*tmpl);
+                EnforceInstanceAspectRatio(
+                    *template_instance_, static_cast<size_t>(-1));
 
                 SDL_GLContext ctx = template_instance_->gl_context
                                         ? template_instance_->gl_context

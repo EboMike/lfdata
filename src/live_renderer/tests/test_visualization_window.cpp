@@ -695,12 +695,13 @@ TEST(VisualizationWindowTest, TopLevelImageWithTeamTint) {
 }
 
 TEST(VisualizationWindowTest,
-     ScorecardTemplateElementsXOffsetUnaffectedByContainerWidthOrHeight) {
+     ScorecardTemplateElementsScaleWithContainerWidthAndIgnoreHeight) {
     UIConfig ui;
 
     TemplateConfig header_tmpl;
     header_tmpl.id = 1;
     header_tmpl.type = "scorecard_header_row";
+    header_tmpl.aspect_ratio = {16.0f, 1.0f};
     ElementConfig h_text;
     h_text.type = "user_text";
     h_text.text = "ROSTER";
@@ -711,6 +712,7 @@ TEST(VisualizationWindowTest,
     TemplateConfig row_tmpl;
     row_tmpl.id = 2;
     row_tmpl.type = "scorecard_row";
+    row_tmpl.aspect_ratio = {16.0f, 1.0f};
 
     ElementConfig p_name;
     p_name.type = "player_name";
@@ -735,8 +737,7 @@ TEST(VisualizationWindowTest,
     sc1.rect = {0.10f, 0.10f, 0.50f, 0.40f};
     wcfg1.elements.push_back(sc1);
 
-    // Second window with same x, y, but different container width = 0.85f,
-    // and different container height = 0.75f
+    // Second window with same width = 0.50f, different height = 0.75f
     WindowConfig wcfg2;
     wcfg2.id = 2;
     wcfg2.rect = {0, 0, 1600, 900};
@@ -745,44 +746,46 @@ TEST(VisualizationWindowTest,
     sc2.team_index = 0;
     sc2.header_template_id = 1;
     sc2.row_template_id = 2;
-    sc2.rect = {0.10f, 0.10f, 0.85f, 0.75f};
+    sc2.rect = {0.10f, 0.10f, 0.50f, 0.75f};
     wcfg2.elements.push_back(sc2);
+
+    // Third window with wider container width = 0.85f
+    WindowConfig wcfg3 = wcfg2;
+    wcfg3.elements[0].rect[2] = 0.85f;
 
     VisualizationWindow win1(wcfg1, ui);
     VisualizationWindow win2(wcfg2, ui);
+    VisualizationWindow win3(wcfg3, ui);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch1 = win1.GenerateBatch(state);
     auto batch2 = win2.GenerateBatch(state);
+    auto batch3 = win3.GenerateBatch(state);
 
     ASSERT_EQ(batch1.commands.size(), batch2.commands.size());
+    ASSERT_EQ(batch1.commands.size(), batch3.commands.size());
     ASSERT_FALSE(batch1.commands.empty());
 
     const float win_h = 900.0f;
     const float unit_w = win_h * 16.0f / 9.0f;  // 1600.0f
-    const float expected_header_x = (sc1.rect[0] + h_text.rect[0]) * unit_w;
-    const float expected_header_w = h_text.rect[2] * unit_w;
-    const float expected_name_x = (sc1.rect[0] + p_name.rect[0]) * unit_w;
-    const float expected_name_w = p_name.rect[2] * unit_w;
-    const float expected_score_x = (sc1.rect[0] + p_score.rect[0]) * unit_w;
-    const float expected_score_w = p_score.rect[2] * unit_w;
+    const float sc1_w = sc1.rect[2] * unit_w;
+    const float sc3_w = 0.85f * unit_w;
 
-    // Header command
-    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[0], expected_header_x);
-    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[2], expected_header_w);
-    EXPECT_FLOAT_EQ(batch2.commands[0].pixel_rect[0], expected_header_x);
-    EXPECT_FLOAT_EQ(batch2.commands[0].pixel_rect[2], expected_header_w);
+    // Container height change (win1 vs win2) has no effect on element rects
+    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[0], batch2.commands[0].pixel_rect[0]);
+    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[2], batch2.commands[0].pixel_rect[2]);
+    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[3], batch2.commands[0].pixel_rect[3]);
+    EXPECT_FLOAT_EQ(batch1.commands[1].pixel_rect[0], batch2.commands[1].pixel_rect[0]);
+    EXPECT_FLOAT_EQ(batch1.commands[1].pixel_rect[2], batch2.commands[1].pixel_rect[2]);
 
-    // First player row commands (name at index 1, score at index 2)
-    EXPECT_FLOAT_EQ(batch1.commands[1].pixel_rect[0], expected_name_x);
-    EXPECT_FLOAT_EQ(batch1.commands[1].pixel_rect[2], expected_name_w);
-    EXPECT_FLOAT_EQ(batch2.commands[1].pixel_rect[0], expected_name_x);
-    EXPECT_FLOAT_EQ(batch2.commands[1].pixel_rect[2], expected_name_w);
-
-    EXPECT_FLOAT_EQ(batch1.commands[2].pixel_rect[0], expected_score_x);
-    EXPECT_FLOAT_EQ(batch1.commands[2].pixel_rect[2], expected_score_w);
-    EXPECT_FLOAT_EQ(batch2.commands[2].pixel_rect[0], expected_score_x);
-    EXPECT_FLOAT_EQ(batch2.commands[2].pixel_rect[2], expected_score_w);
+    // Container width drives template width and height via aspect ratio
+    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[0], 0.10f * unit_w + h_text.rect[0] * sc1_w);
+    EXPECT_FLOAT_EQ(batch1.commands[0].pixel_rect[2], h_text.rect[2] * sc1_w);
+    EXPECT_FLOAT_EQ(batch3.commands[0].pixel_rect[0], 0.10f * unit_w + h_text.rect[0] * sc3_w);
+    EXPECT_FLOAT_EQ(batch3.commands[0].pixel_rect[2], h_text.rect[2] * sc3_w);
+    EXPECT_FLOAT_EQ(batch3.commands[0].pixel_rect[3], sc3_w / 16.0f);
+    EXPECT_FLOAT_EQ(batch3.commands[1].pixel_rect[0], 0.10f * unit_w + p_name.rect[0] * sc3_w);
+    EXPECT_FLOAT_EQ(batch3.commands[1].pixel_rect[2], p_name.rect[2] * sc3_w);
 }
 
 TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
@@ -1002,7 +1005,7 @@ TEST(VisualizationWindowTest, TeamRosterRendersPlayerProfileTemplate) {
     tmpl.id = 10;
     tmpl.name = "Custom Player Profile";
     tmpl.type = "player_profile";
-    tmpl.size = {1.0f, 1.0f};
+    tmpl.aspect_ratio = {1.0f, 1.0f};
 
     ElementConfig name_el;
     name_el.type = "player_name";
@@ -1057,7 +1060,7 @@ TEST(VisualizationWindowTest, PlayerProfilePictureUsesPictureUrl) {
     TemplateConfig tmpl;
     tmpl.id = 11;
     tmpl.type = "player_profile";
-    tmpl.size = {0.2f, 0.4f};
+    tmpl.aspect_ratio = {8.0f, 9.0f};
 
     ElementConfig pic_el;
     pic_el.type = "player_profile_picture";
@@ -1096,20 +1099,27 @@ TEST(VisualizationWindowTest, PlayerProfilePictureUsesPictureUrl) {
 TEST(VisualizationWindowTest, VisualizesTemplateExtentsRectangle) {
     WindowConfig wcfg;
     wcfg.id = -1000;
-    wcfg.rect = {0, 0, 1600, 900};
+    wcfg.rect = {0, 0, 800, 450};
     UIConfig ui;
 
+    TemplateConfig preview_tmpl;
+    preview_tmpl.id = 1;
+    preview_tmpl.type = "scorecard_row";
+    preview_tmpl.aspect_ratio = {16.0f, 9.0f};
+
     VisualizationWindow win(wcfg, ui);
-    win.SetTemplateExtents({0.25f, 0.40f});
+    win.SetPreviewTemplate(preview_tmpl);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
-    const float win_h = 900.0f;
-    const float unit_w = win_h * 16.0f / 9.0f; // 1600.0f
-    const float ext_w = 0.25f * unit_w;        // 400.0f
-    const float ext_h = 0.40f * win_h;         // 360.0f
+    // Template fills the preview window (x=1.0 -> right, y=1.0 -> bottom)
+    const auto full_px = win.RelativeToPixelRect({0.25f, 0.50f, 0.50f, 0.25f});
+    EXPECT_FLOAT_EQ(full_px[0], 200.0f);
+    EXPECT_FLOAT_EQ(full_px[1], 225.0f);
+    EXPECT_FLOAT_EQ(full_px[2], 400.0f);
+    EXPECT_FLOAT_EQ(full_px[3], 112.5f);
 
-    // Verify 4 cyan border commands are appended
+    // Verify 4 cyan border commands are appended spanning 800x450
     ASSERT_GE(batch.commands.size(), 4u);
     size_t cyan_count = 0;
     for (const auto& cmd : batch.commands) {
@@ -1129,7 +1139,7 @@ TEST(VisualizationWindowTest, RosterUsesTemplateExtentsInHorizontalList) {
     tmpl.id = 10;
     tmpl.name = "Profile Extent Test";
     tmpl.type = "player_profile";
-    tmpl.size = {0.10f, 0.20f};
+    tmpl.aspect_ratio = {8.0f, 9.0f};
 
     ElementConfig p_name;
     p_name.type = "player_name";
@@ -1144,7 +1154,7 @@ TEST(VisualizationWindowTest, RosterUsesTemplateExtentsInHorizontalList) {
     ElementConfig roster;
     roster.type = "team_roster";
     roster.orientation = "horizontal";
-    roster.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    roster.rect = {0.0f, 0.0f, 1.0f, 0.20f};
     roster.team_index = 0;
     roster.player_profile_template_id = 10;
     wcfg.elements.push_back(roster);
@@ -1154,9 +1164,8 @@ TEST(VisualizationWindowTest, RosterUsesTemplateExtentsInHorizontalList) {
     auto batch = win.GenerateBatch(state);
 
     const float win_h = 900.0f;
-    const float unit_w = win_h * 16.0f / 9.0f;
-    const float expected_card_w = 0.10f * unit_w;
     const float expected_card_h = 0.20f * win_h;
+    const float expected_card_w = expected_card_h * (8.0f / 9.0f);
 
     // Collect all player name text commands
     std::vector<RenderCommand> names;
@@ -1179,7 +1188,7 @@ TEST(VisualizationWindowTest, RosterAppliesAlignmentInHorizontalList) {
     TemplateConfig tmpl;
     tmpl.id = 10;
     tmpl.type = "player_profile";
-    tmpl.size = {0.10f, 0.20f};
+    tmpl.aspect_ratio = {8.0f, 9.0f};
 
     ElementConfig p_name;
     p_name.type = "player_name";
@@ -1195,7 +1204,7 @@ TEST(VisualizationWindowTest, RosterAppliesAlignmentInHorizontalList) {
     roster_left.type = "team_roster";
     roster_left.orientation = "horizontal";
     roster_left.alignment = "left";
-    roster_left.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    roster_left.rect = {0.0f, 0.0f, 1.0f, 0.20f};
     roster_left.team_index = 0;
     roster_left.player_profile_template_id = 10;
     wcfg.elements = {roster_left};
@@ -1224,7 +1233,7 @@ TEST(VisualizationWindowTest, ScorecardRowsUseTemplateExtents) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 2;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.8f, 0.06f};
+    row_tmpl.aspect_ratio = {0.8f * 16.0f, 0.06f * 9.0f};
 
     ElementConfig p_name;
     p_name.type = "player_name";
@@ -1240,7 +1249,7 @@ TEST(VisualizationWindowTest, ScorecardRowsUseTemplateExtents) {
     sc.type = "team_scorecard";
     sc.team_index = 0;
     sc.row_template_id = 2;
-    sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    sc.rect = {0.0f, 0.0f, 0.8f, 1.0f};
     wcfg.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
@@ -1261,6 +1270,87 @@ TEST(VisualizationWindowTest, ScorecardRowsUseTemplateExtents) {
     const float dy =
         batch.commands[1].pixel_rect[1] - batch.commands[0].pixel_rect[1];
     EXPECT_GE(dy, expected_row_h);
+}
+
+TEST(VisualizationWindowTest, TemplateFontSizeIsRelativeToTemplateHeightInPreviewAndContainers) {
+    UIConfig ui;
+
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 1;
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.aspect_ratio = {10.0f, 1.0f};
+    ElementConfig row_name;
+    row_name.type = "player_name";
+    row_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_name.font_size = 200.0f;
+    row_tmpl.elements.push_back(row_name);
+    ui.templates.push_back(row_tmpl);
+
+    TemplateConfig prof_tmpl;
+    prof_tmpl.id = 2;
+    prof_tmpl.type = "player_profile";
+    prof_tmpl.aspect_ratio = {1.0f, 2.0f};
+    ElementConfig prof_name;
+    prof_name.type = "player_name";
+    prof_name.rect = {0.0f, 0.0f, 1.0f, 0.5f};
+    prof_name.font_size = 80.0f;
+    prof_tmpl.elements.push_back(prof_name);
+    ui.templates.push_back(prof_tmpl);
+
+    auto state = MockGameState::CreateMockSM5State();
+
+    // 1. Template preview window for row_tmpl (800x80 -> template height = 80px)
+    WindowConfig preview_cfg;
+    preview_cfg.id = -1000;
+    preview_cfg.rect = {0, 0, 800, 80};
+    preview_cfg.elements = row_tmpl.elements;
+    VisualizationWindow preview_win(preview_cfg, ui);
+    preview_win.SetPreviewTemplate(row_tmpl);
+    auto preview_batch = preview_win.GenerateBatch(state);
+    ASSERT_FALSE(preview_batch.commands.empty());
+    const float preview_row_ratio =
+        preview_batch.commands[0].font_size_px / 80.0f;
+    EXPECT_NEAR(preview_row_ratio, 200.0f / 800.0f, 0.0001f);
+
+    // 2. Actual UI window with team_scorecard container width = 0.5 * 1600 = 800px
+    //    -> row_height = 800 / 10 = 80px, and another with width = 400px -> 40px
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1600, 900};
+    ElementConfig sc;
+    sc.type = "team_scorecard";
+    sc.team_index = 0;
+    sc.row_template_id = 1;
+    sc.rect = {0.0f, 0.0f, 0.5f, 1.0f};
+    wcfg.elements.push_back(sc);
+    VisualizationWindow win(wcfg, ui);
+    auto batch = win.GenerateBatch(state);
+    ASSERT_FALSE(batch.commands.empty());
+    EXPECT_NEAR(batch.commands[0].font_size_px / 80.0f, preview_row_ratio, 0.0001f);
+
+    wcfg.elements[0].rect[2] = 0.25f;  // container width = 400px -> row_h = 40px
+    VisualizationWindow win_small(wcfg, ui);
+    auto batch_small = win_small.GenerateBatch(state);
+    ASSERT_FALSE(batch_small.commands.empty());
+    EXPECT_NEAR(
+        batch_small.commands[0].font_size_px / 40.0f, preview_row_ratio, 0.0001f);
+
+    // 3. Player profile template in team_roster (horizontal, height = 0.3 * 900 = 270px)
+    wcfg.elements.clear();
+    ElementConfig roster;
+    roster.type = "team_roster";
+    roster.orientation = "horizontal";
+    roster.team_index = 0;
+    roster.player_profile_template_id = 2;
+    roster.rect = {0.0f, 0.0f, 1.0f, 0.3f};
+    wcfg.elements.push_back(roster);
+    VisualizationWindow roster_win(wcfg, ui);
+    auto roster_batch = roster_win.GenerateBatch(state);
+    ASSERT_FALSE(roster_batch.commands.empty());
+    EXPECT_NEAR(
+        roster_batch.commands[0].font_size_px / 270.0f,
+        80.0f / 800.0f,
+        0.0001f);
 }
 
 TEST(VisualizationWindowTest, ComputesPaddingAndExtentsRects) {
@@ -1378,7 +1468,7 @@ TEST(VisualizationWindowTest, PlayerProfileEliminationImageOnlyWhenEliminated) {
     tmpl.id = 50;
     tmpl.name = "ElimTestProfile";
     tmpl.type = "player_profile";
-    tmpl.size = {1.0f, 1.0f};
+    tmpl.aspect_ratio = {1.0f, 1.0f};
 
     ElementConfig elim_el;
     elim_el.type = "elimination_image";
@@ -1440,7 +1530,7 @@ TEST(VisualizationWindowTest, PlayerProfileDimWhileDownHierarchical) {
     tmpl.id = 51;
     tmpl.name = "DimTestProfile";
     tmpl.type = "player_profile";
-    tmpl.size = {1.0f, 1.0f};
+    tmpl.aspect_ratio = {1.0f, 1.0f};
     tmpl.dim_while_down = 0.5f;
 
     ElementConfig pic_el;
@@ -1508,7 +1598,7 @@ TEST(VisualizationWindowTest, PlayerProfileShakeOnDownHierarchical) {
     tmpl.id = 52;
     tmpl.name = "ShakeTestProfile";
     tmpl.type = "player_profile";
-    tmpl.size = {1.0f, 1.0f};
+    tmpl.aspect_ratio = {1.0f, 1.0f};
     tmpl.shake_on_down.duration = 1.0f;
     tmpl.shake_on_down.strength = 10.0f;
 
@@ -1570,7 +1660,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 10;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.05f};
+    row_tmpl.aspect_ratio = {16.0f, 1.0f};
 
     ElementConfig pic_el;
     pic_el.type = "player_profile_picture";
@@ -1641,7 +1731,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersTeamLogo) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 11;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.05f};
+    row_tmpl.aspect_ratio = {16.0f, 1.0f};
 
     ElementConfig logo_el;
     logo_el.type = "team_logo";
@@ -1712,7 +1802,7 @@ TEST(VisualizationWindowTest, ScorecardRowRespectsZPositionAndOpacity) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 12;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.05f};
+    row_tmpl.aspect_ratio = {16.0f, 1.0f};
 
     // Place player_profile_picture (z=1, opacity=1.0) BEFORE team_logo (z=0, opacity=0.4)
     ElementConfig pic_el;
@@ -1779,7 +1869,7 @@ TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
     TemplateConfig prof_tmpl;
     prof_tmpl.id = 13;
     prof_tmpl.type = "player_profile";
-    prof_tmpl.size = {0.2f, 0.2f};
+    prof_tmpl.aspect_ratio = {1.0f, 1.0f};
 
     ElementConfig pic_el;
     pic_el.type = "player_profile_picture";
@@ -2031,7 +2121,7 @@ TEST(VisualizationWindowTest, TeamIndexIsZeroBasedAndStableAcrossRankings) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 1;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {1.0f, 0.05f};
+    row_tmpl.aspect_ratio = {16.0f, 0.9f};
     ElementConfig p_name;
     p_name.type = "player_name";
     p_name.rect = {0.0f, 0.0f, 1.0f, 1.0f};
@@ -2076,7 +2166,7 @@ TEST(VisualizationWindowTest, TemplateRendersBackgroundBorderPaddingAndMargin) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 1;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.1f}; // 500x100 on 1000px height (or 16:9)
+    row_tmpl.aspect_ratio = {1600.0f, 90.0f}; // 1600x90 on 1600x900
     row_tmpl.padding = {0.1f, 0.1f, 0.1f, 0.1f};
     row_tmpl.margin = {0.0f, 0.0f, 0.1f, 0.1f};
     row_tmpl.background.enabled = true;
@@ -2125,7 +2215,7 @@ TEST(VisualizationWindowTest, ScorecardRowTemplateSolidBackgroundTintsTeamColor)
     TemplateConfig row_tmpl;
     row_tmpl.id = 1;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.1f};
+    row_tmpl.aspect_ratio = {16.0f, 1.8f};
     row_tmpl.background.enabled = true;
     row_tmpl.background.color = "#ffffff";
     row_tmpl.background.tint_team_color = 1.0f;
@@ -2163,7 +2253,7 @@ TEST(VisualizationWindowTest, PlayerProfileCircleCounterAndDimWhileDown) {
     TemplateConfig prof_tmpl;
     prof_tmpl.id = 7;
     prof_tmpl.type = "player_profile";
-    prof_tmpl.size = {0.2f, 0.2f};
+    prof_tmpl.aspect_ratio = {1.0f, 1.0f};
     prof_tmpl.dim_while_down = 0.5f;
 
     ElementConfig sp_el;
@@ -2307,7 +2397,7 @@ TEST(VisualizationWindowTest, TeamScorecardRowShakeOnDownOnlyAffectsDownPlayer) 
     TemplateConfig row_tmpl;
     row_tmpl.id = 70;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.05f};
+    row_tmpl.aspect_ratio = {16.0f, 1.0f};
     row_tmpl.background.enabled = true;
     row_tmpl.background.color = "#111111";
 
@@ -2408,7 +2498,7 @@ TEST(VisualizationWindowTest, ScorecardRowElementShakeOnDownShakesOnlyElement) {
     TemplateConfig row_tmpl;
     row_tmpl.id = 71;
     row_tmpl.type = "scorecard_row";
-    row_tmpl.size = {0.5f, 0.05f};
+    row_tmpl.aspect_ratio = {16.0f, 1.0f};
 
     ElementConfig name_el;
     name_el.type = "player_name";

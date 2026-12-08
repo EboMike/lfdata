@@ -378,35 +378,35 @@ TEST(UIEditorWindowTest, RenderImGuiAfterCreatingTemplate) {
     ImGui::DestroyContext(ctx);
 }
 
-TEST(UIEditorWindowTest, EditTemplateWidthAndHeight) {
+TEST(UIEditorWindowTest, EditTemplateAspectRatio) {
     UIConfig ui;
     TemplateConfig tmpl;
     tmpl.id = 1;
     tmpl.name = "Profile Template";
     tmpl.type = "player_profile";
-    tmpl.size = {0.25f, 0.40f};
+    tmpl.aspect_ratio = {4.0f, 9.0f};
     ui.templates.push_back(tmpl);
 
     UIEditorWindow editor(ui);
     EXPECT_EQ(editor.GetActiveTemplate(), nullptr);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplateSize()[0], 0.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[0], 0.0f);
 
     editor.SelectTemplateForEditing(1);
     EXPECT_TRUE(editor.IsEditingTemplate());
     ASSERT_NE(editor.GetActiveTemplate(), nullptr);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplateSize()[0], 0.25f);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplateSize()[1], 0.40f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[0], 4.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[1], 9.0f);
 
-    editor.SetActiveTemplateSize(0.30f, 0.50f);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplateSize()[0], 0.30f);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplateSize()[1], 0.50f);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplate()->size[0], 0.30f);
-    EXPECT_FLOAT_EQ(editor.GetActiveTemplate()->size[1], 0.50f);
+    EXPECT_TRUE(editor.SetActiveTemplateAspectRatio(16.0f, 9.0f));
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[0], 16.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[1], 9.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplate()->aspect_ratio[0], 16.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplate()->aspect_ratio[1], 9.0f);
 
-    // Clamping to positive minimum
-    editor.SetActiveTemplateSize(-1.0f, 0.0f);
-    EXPECT_GE(editor.GetActiveTemplateSize()[0], 0.001f);
-    EXPECT_GE(editor.GetActiveTemplateSize()[1], 0.001f);
+    // Rejects non-positive ratios
+    EXPECT_FALSE(editor.SetActiveTemplateAspectRatio(-1.0f, 0.0f));
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[0], 16.0f);
+    EXPECT_FLOAT_EQ(editor.GetActiveTemplateAspectRatio()[1], 9.0f);
 
     editor.DoneWithTemplate();
     EXPECT_FALSE(editor.IsEditingTemplate());

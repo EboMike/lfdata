@@ -153,7 +153,10 @@ Parameters:
 - **Color**: Text color
 - **Font size**: The font size. This is a number that will describe the size
   irrespective of the image resolution. A font size of 20 will take up about
-  1/40 of the image's height of a window that is 800 pixels high.
+  1/40 of the root container's height when it is 800 pixels high (the window
+  height for top-level elements, or the template height for elements inside a
+  template, so text keeps the same proportions in the template preview and
+  inside containers).
 - **Alignment**: Horizontal alignment relative to container dimensions. Left,
   center, right.
 - **Vertical alignment**: Vertical alignment relative to container dimensions.
@@ -630,6 +633,12 @@ A list of template definitions. For each one:
 - Template ID (numerical primary key)
 - Template name (Display name)
 - Template type (scorecard row, player profile, etc.)
+- Template aspect ratio (`[width, height]` ratio; in the template editor, the
+  template fills the preview window with this aspect ratio enforced, and
+  element coordinates span `[0, 1]` in both axes. In UI windows, vertical
+  containers use the container width and compute height from the aspect ratio,
+  while horizontal containers use the container height and compute width from the
+  aspect ratio)
 - Margin, padding, border, and background (same box model as UI elements)
 - List of render elements
 

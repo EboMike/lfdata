@@ -146,7 +146,8 @@ struct TemplateConfig {
     int id = 0;
     std::string name;
     std::string type;                             // "scorecard_row", etc.
-    std::array<float, 2> size{1.0f, 0.05f};       // [relative w, relative h]
+    // Template aspect ratio [width, height] (must be positive).
+    std::array<float, 2> aspect_ratio{8.0f, 1.0f};
     std::vector<ElementConfig> elements;
     InsetsConfig padding;                         // Padding: left/right/up/down
     InsetsConfig margin;                          // Margin: left/right/up/down
@@ -154,6 +155,14 @@ struct TemplateConfig {
     BackgroundConfig background;                  // Optional background
     ShakeConfig shake_on_down;                    // Template-wide shake on down
     float dim_while_down = 0.0f;                  // Template-wide dim on down
+
+    bool HasAspectRatio() const {
+        return aspect_ratio[0] > 0.0f && aspect_ratio[1] > 0.0f;
+    }
+
+    float GetAspectRatioValue() const {
+        return HasAspectRatio() ? (aspect_ratio[0] / aspect_ratio[1]) : 1.0f;
+    }
 };
 
 /**

@@ -102,7 +102,10 @@ template changes can be previewed in context without modifying the window.
   picker where supported), **Text Border Alpha** (0.0–1.0, default `1.0`), and
   **Text Border Size** (`Auto` or explicit pixel radius, `0` to disable).
 * **Templates**: Lists all templates; click a template to edit its layout,
-  **Template Extents (Width, Height)**, **Template Padding & Margin**,
+  **Template Aspect Ratio** (with presets and custom `W : H` inputs; the
+  template fills the preview window with the aspect ratio enforced, and in UI
+  windows its size is driven by the container's width when arranged vertically
+  or height when arranged horizontally), **Template Padding & Margin**,
   **Border**, **Background**, and template-wide **Shake on Down** (for
   `player_profile` and `scorecard_row`) and **Dim While Down** (for
   `player_profile`).

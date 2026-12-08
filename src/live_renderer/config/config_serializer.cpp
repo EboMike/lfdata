@@ -769,8 +769,18 @@ bool ConfigSerializer::LoadUIConfig(
                 if (tmpl_node["id"]) tmpl.id = tmpl_node["id"].as<int>();
                 if (tmpl_node["name"]) tmpl.name = tmpl_node["name"].as<std::string>();
                 if (tmpl_node["type"]) tmpl.type = tmpl_node["type"].as<std::string>();
-                if (tmpl_node["size"] && tmpl_node["size"].IsSequence() && tmpl_node["size"].size() == 2) {
-                    tmpl.size = {tmpl_node["size"][0].as<float>(), tmpl_node["size"][1].as<float>()};
+                if (tmpl_node["aspect_ratio"]) {
+                    ParseAspectRatioNode(
+                        tmpl_node["aspect_ratio"], tmpl.aspect_ratio);
+                } else if (tmpl_node["size"] && tmpl_node["size"].IsSequence() &&
+                           tmpl_node["size"].size() == 2) {
+                    const float w = tmpl_node["size"][0].as<float>();
+                    const float h = tmpl_node["size"][1].as<float>();
+                    if (w > 0.0f && h > 0.0f) {
+                        tmpl.aspect_ratio = {w * 16.0f, h * 9.0f};
+                    }
+                } else if (tmpl.type == "player_profile") {
+                    tmpl.aspect_ratio = {1.0f, 1.0f};
                 }
                 if (tmpl_node["elements"] && tmpl_node["elements"].IsSequence()) {
                     for (const auto& el_node : tmpl_node["elements"]) {
@@ -871,8 +881,9 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
             out << YAML::Key << "id" << YAML::Value << tmpl.id;
             out << YAML::Key << "name" << YAML::Value << tmpl.name;
             out << YAML::Key << "type" << YAML::Value << tmpl.type;
-            out << YAML::Key << "size" << YAML::Value << YAML::Flow << YAML::BeginSeq
-                << tmpl.size[0] << tmpl.size[1] << YAML::EndSeq;
+            out << YAML::Key << "aspect_ratio" << YAML::Value << YAML::Flow
+                << YAML::BeginSeq << tmpl.aspect_ratio[0] << tmpl.aspect_ratio[1]
+                << YAML::EndSeq;
             out << YAML::Key << "elements" << YAML::Value << YAML::BeginSeq;
             for (const auto& el : tmpl.elements) {
                 EmitElementNode(out, el);

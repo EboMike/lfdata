@@ -272,7 +272,9 @@ bool UIEditorWindow::ConfirmNewTemplate(const std::string& name, const std::stri
     tmpl.id = GenerateNextTemplateId();
     tmpl.name = name;
     tmpl.type = type;
-    tmpl.size = {1.0f, 0.05f};
+    tmpl.aspect_ratio = (type == "player_profile")
+        ? std::array<float, 2>{1.0f, 1.0f}
+        : std::array<float, 2>{8.0f, 1.0f};
     ui_config_.templates.push_back(tmpl);
 
     SelectTemplateForEditing(tmpl.id);
@@ -323,18 +325,24 @@ const TemplateConfig* UIEditorWindow::GetActiveTemplate() const {
     return (it != ui_config_.templates.end()) ? &(*it) : nullptr;
 }
 
-void UIEditorWindow::SetActiveTemplateSize(float width, float height) {
-    auto* tmpl = GetActiveTemplate();
-    if (tmpl) {
-        tmpl->size[0] = std::max(0.001f, width);
-        tmpl->size[1] = std::max(0.001f, height);
+bool UIEditorWindow::SetActiveTemplateAspectRatio(
+    float width_ratio,
+    float height_ratio) {
+    if (width_ratio <= 0.0f || height_ratio <= 0.0f) {
+        return false;
     }
+    auto* tmpl = GetActiveTemplate();
+    if (!tmpl) {
+        return false;
+    }
+    tmpl->aspect_ratio = {width_ratio, height_ratio};
+    return true;
 }
 
-std::array<float, 2> UIEditorWindow::GetActiveTemplateSize() const {
+std::array<float, 2> UIEditorWindow::GetActiveTemplateAspectRatio() const {
     const auto* tmpl = GetActiveTemplate();
     if (tmpl) {
-        return tmpl->size;
+        return tmpl->aspect_ratio;
     }
     return {0.0f, 0.0f};
 }
@@ -554,27 +562,65 @@ void UIEditorWindow::RenderActiveDetails() {
                 "Type: %s | Elements: %zu",
                 it->type.c_str(), it->elements.size());
             ImGui::Spacing();
-            ImGui::TextUnformatted("Template Extents (Width, Height):");
-            ImGui::SetNextItemWidth(120.0f);
-            if (ImGui::DragFloat(
-                    "Width##tmpl_w",
-                    &it->size[0],
-                    0.005f,
-                    0.01f,
-                    10.0f,
-                    "%.3f")) {
-                if (it->size[0] < 0.001f) it->size[0] = 0.001f;
+            ImGui::TextUnformatted("Template Aspect Ratio:");
+            struct AspectPreset {
+                const char* label;
+                float w;
+                float h;
+            };
+            static constexpr AspectPreset kPresets[] = {
+                {"16:9", 16.0f, 9.0f},
+                {"4:3", 4.0f, 3.0f},
+                {"16:10", 16.0f, 10.0f},
+                {"21:9", 21.0f, 9.0f},
+                {"1:1", 1.0f, 1.0f},
+                {"9:16", 9.0f, 16.0f},
+            };
+            static constexpr const char* kPresetLabels[] = {
+                "16:9", "4:3", "16:10", "21:9", "1:1", "9:16", "Custom"
+            };
+            constexpr int kNumPresets = 6;
+
+            int current_preset = kNumPresets;
+            for (int p = 0; p < kNumPresets; ++p) {
+                if (std::abs(it->aspect_ratio[0] - kPresets[p].w) < 0.001f &&
+                    std::abs(it->aspect_ratio[1] - kPresets[p].h) < 0.001f) {
+                    current_preset = p;
+                    break;
+                }
             }
+
             ImGui::SameLine();
-            ImGui::SetNextItemWidth(120.0f);
-            if (ImGui::DragFloat(
-                    "Height##tmpl_h",
-                    &it->size[1],
-                    0.005f,
-                    0.01f,
-                    10.0f,
-                    "%.3f")) {
-                if (it->size[1] < 0.001f) it->size[1] = 0.001f;
+            ImGui::SetNextItemWidth(90.0f);
+            if (ImGui::Combo(
+                    "##tmpl_ar_preset",
+                    &current_preset,
+                    kPresetLabels,
+                    kNumPresets + 1)) {
+                if (current_preset >= 0 && current_preset < kNumPresets) {
+                    SetActiveTemplateAspectRatio(
+                        kPresets[current_preset].w,
+                        kPresets[current_preset].h);
+                }
+            }
+
+            float ar_w = it->aspect_ratio[0];
+            float ar_h = it->aspect_ratio[1];
+            bool ar_changed = false;
+            ImGui::SetNextItemWidth(80.0f);
+            ar_changed |= ImGui::DragFloat(
+                "##tmpl_ar_w", &ar_w, 0.1f, 0.1f, 10000.0f, "%.2f");
+            ImGui::SameLine();
+            ImGui::TextUnformatted(":");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(80.0f);
+            ar_changed |= ImGui::DragFloat(
+                "##tmpl_ar_h", &ar_h, 0.1f, 0.1f, 10000.0f, "%.2f");
+            ImGui::SameLine();
+            ImGui::Text("(%.2f:1)", it->GetAspectRatioValue());
+            if (ar_changed) {
+                SetActiveTemplateAspectRatio(
+                    std::max(0.1f, ar_w), std::max(0.1f, ar_h));
             }
             ImGui::Spacing();
             property_inspector_.RenderTemplateBoxControls(*it);
