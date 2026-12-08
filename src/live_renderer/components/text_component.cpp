@@ -20,6 +20,18 @@ void ReplaceAll(std::string& str, const std::string& from, const std::string& to
     }
 }
 
+std::string FormatPlayerTotalGames(const PlayerSnapshot& player) {
+    if (player.is_dummy || !player.member_details.has_value() ||
+        player.member_details->centres.empty()) {
+        return "";
+    }
+    int total_missions = 0;
+    for (const auto& centre : player.member_details->centres) {
+        total_missions += centre.missions;
+    }
+    return std::to_string(total_missions);
+}
+
 std::string FormatPlayerTopCenter(
     const PlayerSnapshot& player,
     size_t rank_index) {
@@ -352,6 +364,9 @@ std::string TextComponent::ResolvePlayerText(
         return std::to_string(player.missiles_landed) + "/" +
                std::to_string(player.missiles_fired);
     }
+    if (element_type == "player_total_games") {
+        return FormatPlayerTotalGames(player);
+    }
     if (element_type == "player_top_center_1") {
         return FormatPlayerTopCenter(player, 0);
     }
@@ -403,6 +418,8 @@ std::string TextComponent::ResolvePlayerText(
             res, "{missiles_fired}", std::to_string(player.missiles_fired));
         ReplaceAll(
             res, "{missiles_landed}", std::to_string(player.missiles_landed));
+        ReplaceAll(
+            res, "{player_total_games}", FormatPlayerTotalGames(player));
         ReplaceAll(
             res, "{player_top_center_1}", FormatPlayerTopCenter(player, 0));
         ReplaceAll(

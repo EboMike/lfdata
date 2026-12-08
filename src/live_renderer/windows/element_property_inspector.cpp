@@ -1405,6 +1405,8 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Total missiles fired by the player."},
         {"{missiles_landed}", "Player",
          "Total missiles landed by the player."},
+        {"{player_total_games}", "Player",
+         "Player's total games played across all formats, or empty."},
         {"{player_top_center_1}", "Player",
          "Player's #1 most played center and mission count, or empty."},
         {"{player_top_center_2}", "Player",

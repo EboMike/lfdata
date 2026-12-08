@@ -922,6 +922,45 @@ TEST(TextComponentTest, ResolvesPlayerTopCentersSortedByMissions) {
     EXPECT_EQ(TextComponent::ResolvePlayerText("player_top_center_1", p), "");
 }
 
+TEST(TextComponentTest, ResolvesPlayerTotalGamesFromMemberDetails) {
+    PlayerSnapshot p;
+    p.name = "EboMike";
+
+    // Without member_details, resolves to empty
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_total_games", p), "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text", p, "Games: {player_total_games}"),
+        "Games: ");
+
+    // With empty centres, resolves to empty
+    MemberDetails details;
+    details.request_id = 1;
+    p.member_details = details;
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_total_games", p), "");
+
+    // Sums missions across all centres
+    p.member_details->centres = {
+        {.name = "Invasion Laser Tag, San Marcos, CA, US", .missions = 1610},
+        {.name = "The Fun Warehouse, Syracuse", .missions = 182},
+        {.name = "Loveland Laser Tag Fun Center", .missions = 108},
+    };
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("player_total_games", p), "1900");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text", p, "Total: {player_total_games}"),
+        "Total: 1900");
+
+    // Dummy players always resolve to empty
+    p.is_dummy = true;
+    EXPECT_EQ(TextComponent::ResolvePlayerText("player_total_games", p), "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text", p, "Total: {player_total_games}"),
+        "Total: ");
+}
+
 TEST(TextComponentTest, ResolvesPlayerTopCentersUsingShortNamesDatabase) {
     const struct {
         const char* full_name;
