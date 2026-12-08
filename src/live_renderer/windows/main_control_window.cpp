@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <thread>
 #include <imgui.h>
 #include "live_renderer/config/config_serializer.hpp"
@@ -1081,8 +1082,11 @@ void MainControlWindow::RenderModals() {
         ImGui::SetNextItemWidth(260.0f);
         ImGui::InputInt("Consumer Port", &settings_port_);
 
+        const std::filesystem::path cfg_p(global_config_path_);
+        const std::string cfg_dir =
+            cfg_p.has_parent_path() ? cfg_p.parent_path().string() : ".";
         const bool ui_valid =
-            FileDialog::IsValidPath(settings_ui_file_buf_);
+            FileDialog::IsValidPath(settings_ui_file_buf_, cfg_dir);
         if (!ui_valid) {
             ImGui::PushStyleColor(
                 ImGuiCol_Text, ImVec4(1.0f, 0.35f, 0.35f, 1.0f));
@@ -1096,7 +1100,7 @@ void MainControlWindow::RenderModals() {
             sizeof(settings_ui_file_buf_));
         if (ImGui::IsItemDeactivated()) {
             std::string norm =
-                FileDialog::NormalizePath(settings_ui_file_buf_);
+                FileDialog::NormalizePath(settings_ui_file_buf_, cfg_dir);
             std::snprintf(
                 settings_ui_file_buf_,
                 sizeof(settings_ui_file_buf_),
@@ -1111,6 +1115,7 @@ void MainControlWindow::RenderModals() {
             std::string picked =
                 BrowseYamlFileDialog("Select UI Configuration File");
             if (!picked.empty()) {
+                picked = FileDialog::NormalizePath(picked, cfg_dir);
                 std::snprintf(
                     settings_ui_file_buf_,
                     sizeof(settings_ui_file_buf_),

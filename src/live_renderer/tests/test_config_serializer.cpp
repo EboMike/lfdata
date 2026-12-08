@@ -687,6 +687,44 @@ TEST(ConfigSerializerTest, RoundTripTopLevelTeamLogoWithTeamIndex) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, SaveGlobalConfigNormalizesPathsRelativeToConfigDir) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path base_dir = fs::current_path(ec) / "test_global_rel_cfg";
+    const fs::path sub_dir = base_dir / "configs";
+    const fs::path layouts_dir = sub_dir / "layouts";
+    const fs::path outside_dir = base_dir / "outside";
+    fs::create_directories(layouts_dir, ec);
+    fs::create_directories(outside_dir, ec);
+
+    const fs::path cfg_path = sub_dir / "live_renderer_config.yaml";
+    const fs::path same_dir_prefs = sub_dir / "preferences.yaml";
+    const fs::path sub_dir_ui = layouts_dir / "ui_layout.yaml";
+
+    GlobalConfig cfg;
+    cfg.ui_config_file = sub_dir_ui.string();
+    cfg.preferences_file = same_dir_prefs.string();
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(cfg_path.string(), cfg));
+
+    GlobalConfig loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path.string(), loaded));
+    EXPECT_EQ(loaded.ui_config_file, "layouts/ui_layout.yaml");
+    EXPECT_EQ(loaded.preferences_file, "preferences.yaml");
+
+    // Paths outside the config directory tree retain their full path.
+    const fs::path outside_ui = outside_dir / "external_ui.yaml";
+    cfg.ui_config_file = outside_ui.string();
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(cfg_path.string(), cfg));
+
+    GlobalConfig loaded_outside;
+    ASSERT_TRUE(
+        ConfigSerializer::LoadGlobalConfig(cfg_path.string(), loaded_outside));
+    EXPECT_EQ(loaded_outside.ui_config_file, outside_ui.generic_string());
+    EXPECT_EQ(loaded_outside.preferences_file, "preferences.yaml");
+
+    fs::remove_all(base_dir, ec);
+}
+
 
 
 

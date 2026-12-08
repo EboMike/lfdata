@@ -23,6 +23,25 @@ bool ReportConfigError(
     return false;
 }
 
+std::string NormalizeConfigFileReference(
+    const std::string& file_path,
+    const std::string& config_path) {
+    if (file_path.empty()) {
+        return "";
+    }
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path target(file_path);
+    fs::path cfg(config_path);
+    fs::path base_dir = cfg.has_parent_path() ? cfg.parent_path() : fs::path(".");
+
+    fs::path rel = fs::relative(target, base_dir, ec);
+    if (!ec && !rel.empty() && *rel.begin() != "..") {
+        return rel.generic_string();
+    }
+    return target.generic_string();
+}
+
 }  // namespace
 
 bool ConfigSerializer::LoadGlobalConfig(
@@ -103,8 +122,10 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
         out << YAML::Key << "host" << YAML::Value << config.host;
         out << YAML::Key << "port" << YAML::Value << config.port;
         out << YAML::EndMap;
-        out << YAML::Key << "ui_config_file" << YAML::Value << config.ui_config_file;
-        out << YAML::Key << "preferences_file" << YAML::Value << config.preferences_file;
+        out << YAML::Key << "ui_config_file" << YAML::Value
+            << NormalizeConfigFileReference(config.ui_config_file, path);
+        out << YAML::Key << "preferences_file" << YAML::Value
+            << NormalizeConfigFileReference(config.preferences_file, path);
         out << YAML::Key << "default_profile_picture_url" << YAML::Value
             << config.default_profile_picture_url;
         out << YAML::Key << "latency_ms" << YAML::Value << config.latency_ms;
