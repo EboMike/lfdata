@@ -685,7 +685,7 @@ void TextComponent::GeneratePlayerElementCommands(
         (CounterComponent::IsCircleMode(element) ||
          CounterComponent::IsTicksMode(element))) {
         CounterComponent::GenerateCommands(
-            element, player, pixel_rect, window_height, batch);
+            element, player, pixel_rect, window_height, batch, team_color);
         return;
     }
 

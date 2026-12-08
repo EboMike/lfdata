@@ -127,13 +127,18 @@ class CounterComponent {
 
     /**
      * @brief Emits Arc, icon TexturedQuad, and Text commands for Circle mode.
+     *
+     * When team_color is non-empty and the player is alive, the circle icon
+     * is tinted using the element's Tint Team Color setting; when the player
+     * is dead, the arc, icon, and text render gray (#808080).
      */
     static void GenerateCommands(
         const ElementConfig& element,
         const PlayerSnapshot& player,
         const std::array<float, 4>& pixel_rect,
         float window_height,
-        RenderBatch& batch);
+        RenderBatch& batch,
+        const std::string& team_color = "");
 };
 
 }  // namespace live_renderer

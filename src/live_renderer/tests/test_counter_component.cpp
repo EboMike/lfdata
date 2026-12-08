@@ -561,3 +561,84 @@ TEST(CounterComponentTest, DeadPlayerGraysOutCircleArcIconAndText) {
     EXPECT_EQ(batch2.commands[2].type, RenderCommand::Type::Text);
     EXPECT_EQ(batch2.commands[2].hex_color, "#808080");
 }
+
+TEST(CounterComponentTest, CircleLogoAppliesTeamTintWhenAliveAndGrayWhenDead) {
+    PlayerSnapshot alive;
+    alive.role = "Commander";
+    alive.lives = 15;
+    alive.shots = 30;
+    alive.state = 0;
+
+    // 1. left_logo with default Tint Team Color (unset, white base) -> 100% team tint
+    ElementConfig left_logo_el;
+    left_logo_el.type = "player_ammo";
+    left_logo_el.render_mode = "circle";
+    left_logo_el.label = "left_logo";
+
+    RenderBatch alive_full_batch;
+    CounterComponent::GenerateCommands(
+        left_logo_el, alive, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        alive_full_batch, "#ff0000");
+    ASSERT_EQ(alive_full_batch.commands.size(), 3u);
+    EXPECT_EQ(
+        alive_full_batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_FLOAT_EQ(alive_full_batch.commands[1].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(alive_full_batch.commands[1].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(alive_full_batch.commands[1].color_rgba[2], 0.0f);
+    EXPECT_FLOAT_EQ(alive_full_batch.commands[1].color_rgba[3], 1.0f);
+
+    // 2. Partial text_tint_team_color = 0.5 -> 50% blend with #ff0000
+    left_logo_el.text_tint_team_color = 0.5f;
+    RenderBatch alive_half_batch;
+    CounterComponent::GenerateCommands(
+        left_logo_el, alive, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        alive_half_batch, "#ff0000");
+    ASSERT_EQ(alive_half_batch.commands.size(), 3u);
+    EXPECT_NEAR(alive_half_batch.commands[1].color_rgba[0], 1.0f, 0.001f);
+    EXPECT_NEAR(alive_half_batch.commands[1].color_rgba[1], 0.5f, 0.001f);
+    EXPECT_NEAR(alive_half_batch.commands[1].color_rgba[2], 0.5f, 0.001f);
+
+    // 3. Explicit 0.0 tint -> stays white untinted
+    left_logo_el.text_tint_team_color = 0.0f;
+    RenderBatch alive_zero_batch;
+    CounterComponent::GenerateCommands(
+        left_logo_el, alive, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        alive_zero_batch, "#ff0000");
+    ASSERT_EQ(alive_zero_batch.commands.size(), 3u);
+    EXPECT_FLOAT_EQ(alive_zero_batch.commands[1].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(alive_zero_batch.commands[1].color_rgba[1], 1.0f);
+    EXPECT_FLOAT_EQ(alive_zero_batch.commands[1].color_rgba[2], 1.0f);
+
+    // 4. tint_team_color fallback when text_tint_team_color is unset
+    ElementConfig center_logo_el;
+    center_logo_el.type = "player_lives";
+    center_logo_el.render_mode = "circle";
+    center_logo_el.label = "center_logo";
+    center_logo_el.tint_team_color = 0.5f;
+
+    RenderBatch center_half_batch;
+    CounterComponent::GenerateCommands(
+        center_logo_el, alive, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        center_half_batch, "#0000ff");
+    ASSERT_EQ(center_half_batch.commands.size(), 2u);
+    EXPECT_NEAR(center_half_batch.commands[1].color_rgba[0], 0.5f, 0.001f);
+    EXPECT_NEAR(center_half_batch.commands[1].color_rgba[1], 0.5f, 0.001f);
+    EXPECT_NEAR(center_half_batch.commands[1].color_rgba[2], 1.0f, 0.001f);
+
+    // 5. Dead player overrides team tint to gray (#808080) for left_logo
+    PlayerSnapshot dead = alive;
+    dead.state = 4;
+    left_logo_el.text_tint_team_color = 1.0f;
+
+    RenderBatch dead_batch;
+    CounterComponent::GenerateCommands(
+        left_logo_el, dead, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        dead_batch, "#ff0000");
+    ASSERT_EQ(dead_batch.commands.size(), 3u);
+    EXPECT_EQ(dead_batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_NEAR(dead_batch.commands[1].color_rgba[0], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(dead_batch.commands[1].color_rgba[1], 128.0f / 255.0f, 0.005f);
+    EXPECT_NEAR(dead_batch.commands[1].color_rgba[2], 128.0f / 255.0f, 0.005f);
+    EXPECT_FLOAT_EQ(dead_batch.commands[1].color_rgba[3], 1.0f);
+    EXPECT_EQ(dead_batch.commands[2].hex_color, "#808080");
+}

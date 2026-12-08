@@ -470,7 +470,10 @@ interval gaps (1 for missiles/hitpoints; 20 Commander, 15 Scout/Ammo, 10 Medic,
 none Heavy for special points), using the `lfdata` color schema (red < 20%,
 yellow < 50%, green >= 50%; always green for special points), or gray
 (`#808080`) on the arc, icon, and text when the player is dead (out of lives
-or state `4`). The `label` property controls how the number is rendered in
+or state `4`). While the player is alive, any circle-mode icon (`center_logo`,
+`left_logo`, `right_full`, `right_short`) is also tinted in the player's team
+color according to the element's `text_tint_team_color` / `tint_team_color`
+setting. The `label` property controls how the number is rendered in
 `circle` mode:
 
 - `center`: Renders only the current value centered inside the circle instead of

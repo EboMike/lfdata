@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include "live_renderer/components/scorecard_helper.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 #include "live_renderer/render/rich_text_layout.hpp"
 
@@ -79,6 +80,27 @@ std::array<int, 3> SelectCounterRgb(
         return {255, 77, 77};
     }
     return {255, 235, 59};
+}
+
+std::array<float, 4> ComputeCircleIconColor(
+    const ElementConfig& element,
+    const std::string& team_color,
+    const std::array<float, 4>& counter_rgba,
+    bool is_dead) {
+    if (is_dead) {
+        return {counter_rgba[0], counter_rgba[1], counter_rgba[2], 1.0f};
+    }
+    if (team_color.empty()) {
+        return {1.0f, 1.0f, 1.0f, 1.0f};
+    }
+    const bool has_custom_color =
+        !element.color.empty() && element.color != "#ffffff";
+    const float tint_amount = element.text_tint_team_color.has_value()
+        ? std::clamp(*element.text_tint_team_color, 0.0f, 1.0f)
+        : (element.tint_team_color > 0.0f
+               ? std::clamp(element.tint_team_color, 0.0f, 1.0f)
+               : (has_custom_color ? 0.0f : 1.0f));
+    return ScorecardHelper::ComputeTeamTint(team_color, tint_amount);
 }
 
 std::vector<ArcSegment> SubtractGapFromSegments(
@@ -273,7 +295,8 @@ void CounterComponent::GenerateCommands(
     const PlayerSnapshot& player,
     const std::array<float, 4>& pixel_rect,
     float window_height,
-    RenderBatch& batch) {
+    RenderBatch& batch,
+    const std::string& team_color) {
     const CounterSpec spec = ResolveCounterSpec(element.type, player);
     if (!spec.applicable || spec.max <= 0) {
         return;
@@ -460,10 +483,8 @@ void CounterComponent::GenerateCommands(
         icon_cmd.texture_asset = spec.icon_asset;
         icon_cmd.opacity = opacity;
         icon_cmd.fit = "scale";
-        if (is_dead) {
-            icon_cmd.color_rgba = {
-                color_rgba[0], color_rgba[1], color_rgba[2], 1.0f};
-        }
+        icon_cmd.color_rgba = ComputeCircleIconColor(
+            element, team_color, color_rgba, is_dead);
         batch.commands.push_back(icon_cmd);
     }
 
