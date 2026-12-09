@@ -77,6 +77,7 @@ TEST_F(
     EXPECT_TRUE(
         has_placeholder("{next_scheduled_competition_game_name_no_prefix}"));
     EXPECT_TRUE(has_placeholder("{team_point_diff}"));
+    EXPECT_TRUE(has_placeholder("{team_name}"));
 
     EXPECT_TRUE(has_placeholder("{name}"));
     EXPECT_TRUE(has_placeholder("{player_name}"));
@@ -400,4 +401,25 @@ TEST_F(ElementPropertyInspectorTest, RenderSortOrderByRoleWithoutCrashing) {
 
         EXPECT_EQ(el.sort_order, "role");
     }
+}
+
+TEST_F(ElementPropertyInspectorTest, RenderTeamNameInspectorWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+
+    ElementConfig el;
+    el.type = "team_name";
+    el.team_index = 1;
+    el.text_tint_team_color = 0.6f;
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_EQ(el.team_index, 1);
+    ASSERT_TRUE(el.text_tint_team_color.has_value());
+    EXPECT_FLOAT_EQ(*el.text_tint_team_color, 0.6f);
 }

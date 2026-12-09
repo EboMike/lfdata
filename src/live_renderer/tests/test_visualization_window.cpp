@@ -3048,11 +3048,137 @@ TEST(VisualizationWindowTest, TeamScorecardAndRosterSortByRoleInSm5) {
     EXPECT_EQ(roster_names, expected);
 }
 
+TEST(VisualizationWindowTest, TeamNameSelectsTeamAndAppliesTeamContext) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 81;
+    wcfg.rect = {0, 0, 1000, 1000};
 
+    // 1. team_index 0 with default text and default tint (100% team color)
+    ElementConfig name0;
+    name0.type = "team_name";
+    name0.team_index = 0;
+    name0.rect = {0.0f, 0.0f, 0.3f, 0.1f};
+    wcfg.elements.push_back(name0);
 
+    // 2. team_index 1 with custom user_text pattern, 50% tint, tinted background & border
+    ElementConfig name1;
+    name1.type = "team_name";
+    name1.team_index = 1;
+    name1.text = "Team: {team_name}";
+    name1.text_tint_team_color = 0.5f;
+    name1.background.enabled = true;
+    name1.background.color = "#ffffff";
+    name1.background.tint_team_color = 1.0f;
+    name1.border.color = "#ffffff";
+    name1.border.thickness = 0.01f;
+    name1.border.tint_team_color = 1.0f;
+    name1.rect = {0.0f, 0.2f, 0.3f, 0.1f};
+    wcfg.elements.push_back(name1);
 
+    // 3. team_index -1 (defaults to first team) with 0.0 tint -> white
+    ElementConfig name_default;
+    name_default.type = "team_name";
+    name_default.team_index = -1;
+    name_default.text_tint_team_color = 0.0f;
+    name_default.rect = {0.0f, 0.4f, 0.3f, 0.1f};
+    wcfg.elements.push_back(name_default);
 
+    // 4. Out-of-range team_index -> emits nothing
+    ElementConfig name_missing;
+    name_missing.type = "team_name";
+    name_missing.team_index = 3;
+    name_missing.rect = {0.0f, 0.6f, 0.3f, 0.1f};
+    wcfg.elements.push_back(name_missing);
 
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Fire", "#ff0000", 100, 0, {11}};
+    state.teams[2] = TeamSnapshot{2, "BlueVest", "#0000ff", 200, 0, {21}};
 
+    PlayerSnapshot p1;
+    p1.id = 11;
+    p1.name = "Alpha";
+    p1.team_id = 1;
+    // No competition team_name -> falls back to TeamSnapshot::name ("Fire")
+    state.players[11] = p1;
 
+    PlayerSnapshot p2;
+    p2.id = 21;
+    p2.name = "Beta";
+    p2.team_id = 2;
+    p2.team_name = "Baden's Buddies";
+    state.players[21] = p2;
+
+    VisualizationWindow win(wcfg, ui);
+    const auto batch = win.GenerateBatch(state);
+
+    // Elements produce:
+    // #0: Text ("Fire", #ff0000)
+    // #1: SolidQuad (bg #ff00ff->#0000ff) + Text ("Team: Baden's Buddies", #8080ff) + Border (#0000ff)
+    // #2: Text ("Fire", #ffffff)
+    // #3: nothing
+    ASSERT_EQ(batch.commands.size(), 5u);
+
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[0].text, "Fire");
+    EXPECT_EQ(batch.commands[0].hex_color, "#ff0000");
+
+    EXPECT_EQ(batch.commands[1].type, RenderCommand::Type::SolidQuad);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[0], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[2], 1.0f);
+
+    EXPECT_EQ(batch.commands[2].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[2].text, "Team: Baden's Buddies");
+    EXPECT_EQ(batch.commands[2].hex_color, "#8080ff");
+
+    EXPECT_EQ(batch.commands[3].type, RenderCommand::Type::Border);
+    EXPECT_FLOAT_EQ(batch.commands[3].color_rgba[0], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[3].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[3].color_rgba[2], 1.0f);
+
+    EXPECT_EQ(batch.commands[4].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[4].text, "Fire");
+    EXPECT_EQ(batch.commands[4].hex_color, "#ffffff");
+}
+
+TEST(VisualizationWindowTest, TeamNameInScorecardHeaderUsesTeamContext) {
+    UIConfig ui;
+    TemplateConfig header_tmpl;
+    header_tmpl.id = 20;
+    header_tmpl.type = "scorecard_header_row";
+    header_tmpl.aspect_ratio = {8.0f, 1.0f};
+    ElementConfig hdr_team;
+    hdr_team.type = "team_name";
+    hdr_team.text = "<b>{team_name}</b>";
+    hdr_team.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    header_tmpl.elements.push_back(hdr_team);
+    ui.templates.push_back(header_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 82;
+    wcfg.rect = {0, 0, 800, 600};
+    ElementConfig sc;
+    sc.type = "team_scorecard";
+    sc.team_index = 1;
+    sc.header_template_id = 20;
+    sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    wcfg.elements.push_back(sc);
+
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 100, 0, {11}};
+    state.teams[2] = TeamSnapshot{2, "Green", "#00ff00", 200, 0, {21}};
+    state.players[11] = {11, "P1", "#101", 1, "commander", 100, 10, 10, 0, 0, 1, 0, false};
+    state.players[21] = {21, "P2", "#201", 2, "commander", 200, 10, 10, 0, 0, 1, 0, false};
+
+    VisualizationWindow win(wcfg, ui);
+    const auto batch = win.GenerateBatch(state);
+    ASSERT_EQ(batch.commands.size(), 3u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[0].text, "Green");
+    EXPECT_TRUE(batch.commands[0].bold);
+    EXPECT_EQ(batch.commands[0].hex_color, "#00ff00");
+    EXPECT_EQ(batch.commands[1].text, "P2");
+    EXPECT_EQ(batch.commands[2].text, "200");
+}
 

@@ -436,6 +436,9 @@ std::string TextComponent::ResolvePlayerText(
     if (element_type == "player_competition_role_highest_score") {
         return FormatPlayerCompetitionRoleHighestScore(player);
     }
+    if (element_type == "team_name") {
+        return player.team_name;
+    }
 
     if (!default_text.empty()) {
         std::string res(default_text);
@@ -497,6 +500,7 @@ std::string TextComponent::ResolvePlayerText(
             res,
             "{player_competition_role_highest_score}",
             FormatPlayerCompetitionRoleHighestScore(player));
+        ReplaceAll(res, "{team_name}", player.team_name);
         return res;
     }
 
@@ -578,13 +582,65 @@ void TextComponent::GenerateCommands(
     }
 }
 
+std::string ComputeTintedHexColor(
+    const ElementConfig& element,
+    const std::string& target_hex) {
+    const bool has_custom_color =
+        !element.color.empty() && element.color != "#ffffff";
+    const float text_tint = element.text_tint_team_color.has_value()
+        ? std::clamp(*element.text_tint_team_color, 0.0f, 1.0f)
+        : (element.tint_team_color > 0.0f
+               ? std::clamp(element.tint_team_color, 0.0f, 1.0f)
+               : (has_custom_color ? 0.0f : 1.0f));
+
+    const std::string base_hex =
+        element.color.empty() ? "#ffffff" : element.color;
+    const auto base_rgba = ScorecardHelper::ParseHexColor(base_hex, 1.0f);
+    const auto team_rgba = ScorecardHelper::ParseHexColor(
+        target_hex.empty() ? "#ffffff" : target_hex, 1.0f);
+    auto to_byte = [](float v) -> int {
+        return std::clamp(static_cast<int>(v * 255.0f + 0.5f), 0, 255);
+    };
+    const int r = to_byte(
+        base_rgba[0] + (team_rgba[0] - base_rgba[0]) * text_tint);
+    const int g = to_byte(
+        base_rgba[1] + (team_rgba[1] - base_rgba[1]) * text_tint);
+    const int b = to_byte(
+        base_rgba[2] + (team_rgba[2] - base_rgba[2]) * text_tint);
+    char blended_hex[16];
+    std::snprintf(blended_hex, sizeof(blended_hex), "#%02x%02x%02x", r, g, b);
+    return std::string(blended_hex);
+}
+
 void TextComponent::GenerateUserTextCommands(
     const ElementConfig& element,
     const GameStateSnapshot& state,
     const std::array<float, 4>& pixel_rect,
     float window_height,
-    RenderBatch& batch) {
-    const std::string text = RichTextLayout::SubstitutePlaceholders(element.text, state);
+    RenderBatch& batch,
+    const std::string& team_color,
+    const std::string& team_name) {
+    std::string raw_text = element.text;
+    if (element.type == "team_name" || !team_name.empty()) {
+        ReplaceAll(raw_text, "{team_name}", team_name);
+    }
+    const std::string text = RichTextLayout::SubstitutePlaceholders(
+        raw_text, state);
+    if (!team_color.empty()) {
+        ElementConfig resolved_element = element;
+        resolved_element.color.clear();
+        const std::string blended_hex =
+            ComputeTintedHexColor(element, team_color);
+        GenerateCommands(
+            resolved_element,
+            text,
+            pixel_rect,
+            blended_hex,
+            false,
+            window_height,
+            batch);
+        return;
+    }
     GenerateCommands(
         element,
         text,
@@ -695,28 +751,7 @@ void TextComponent::GeneratePlayerElementCommands(
     const bool is_up = (player.state == 0 && player.lives > 0);
     const bool active_rapid_fire = player.has_rapid_fire && is_up;
 
-    const bool has_custom_color =
-        !element.color.empty() && element.color != "#ffffff";
-    const float text_tint = element.text_tint_team_color.has_value()
-        ? std::clamp(*element.text_tint_team_color, 0.0f, 1.0f)
-        : (has_custom_color ? 0.0f : 1.0f);
-
-    const std::string base_hex =
-        element.color.empty() ? "#ffffff" : element.color;
-    const auto base_rgba = ScorecardHelper::ParseHexColor(base_hex, 1.0f);
-    const auto team_rgba = ScorecardHelper::ParseHexColor(
-        state_color.empty() ? "#ffffff" : state_color, 1.0f);
-    auto to_byte = [](float v) -> int {
-        return std::clamp(static_cast<int>(v * 255.0f + 0.5f), 0, 255);
-    };
-    const int r = to_byte(
-        base_rgba[0] + (team_rgba[0] - base_rgba[0]) * text_tint);
-    const int g = to_byte(
-        base_rgba[1] + (team_rgba[1] - base_rgba[1]) * text_tint);
-    const int b = to_byte(
-        base_rgba[2] + (team_rgba[2] - base_rgba[2]) * text_tint);
-    char blended_hex[16];
-    std::snprintf(blended_hex, sizeof(blended_hex), "#%02x%02x%02x", r, g, b);
+    const std::string blended_hex = ComputeTintedHexColor(element, state_color);
 
     ElementConfig resolved_element = element;
     resolved_element.color.clear();

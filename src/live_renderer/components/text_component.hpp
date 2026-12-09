@@ -77,21 +77,26 @@ public:
     /**
      * @brief Generates render commands for a top-level user_text element.
      *
-     * Substitutes {game_type} and {center} placeholders, parses markup, and
-     * generates styled text commands.
+     * Substitutes {game_type}, {center}, and optional {team_name} placeholders,
+     * parses markup, and generates styled text commands. When team_color is
+     * non-empty, applies Tint Team Color blending against element.color.
      *
      * @param element ElementConfig.
      * @param state Active GameStateSnapshot.
      * @param pixel_rect Absolute screen bounds.
      * @param window_height Total height of window in pixels.
      * @param batch Destination RenderBatch.
+     * @param team_color Optional resolved team RGB color for team context.
+     * @param team_name Optional resolved team name for {team_name} substitution.
      */
     static void GenerateUserTextCommands(
         const ElementConfig& element,
         const GameStateSnapshot& state,
         const std::array<float, 4>& pixel_rect,
         float window_height,
-        RenderBatch& batch);
+        RenderBatch& batch,
+        const std::string& team_color = "",
+        const std::string& team_name = "");
 
     /**
      * @brief Generates render commands for a player template element within a scorecard or roster.

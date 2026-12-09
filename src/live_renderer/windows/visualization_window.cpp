@@ -87,7 +87,30 @@ bool IsTopLevelPlayerElementType(const std::string& type) {
         type != "important_game_messages" &&
         type != "messages_display" &&
         type != "team_logo" &&
+        type != "team_name" &&
         type != "map";
+}
+
+void EmitTeamNameElementCommands(
+    const ElementConfig& resolved_el,
+    const GameStateSnapshot& state,
+    int team_id,
+    const std::string& team_rgb,
+    const std::array<float, 4>& pixel_rect,
+    float ref_height_px,
+    RenderBatch& batch) {
+    ElementConfig text_el = resolved_el;
+    if (text_el.text.empty()) {
+        text_el.text = "{team_name}";
+    }
+    TextComponent::GenerateUserTextCommands(
+        text_el,
+        state,
+        pixel_rect,
+        ref_height_px,
+        batch,
+        team_rgb,
+        ScorecardHelper::ResolveTeamName(state, team_id));
 }
 
 std::vector<size_t> GetZSortedElementIndices(
@@ -378,8 +401,14 @@ void VisualizationWindow::GenerateElementCommands(
     const float font_size_px = RichTextLayout::ComputePixelFontSize(
         resolved_el.font_size, win_h);
 
-    const int resolved_team_id = ScorecardHelper::ResolveTeamId(
-        state, resolved_el.team_index);
+    const int resolved_team_id =
+        (resolved_el.type == "team_scorecard" ||
+         resolved_el.type == "team_roster" ||
+         resolved_el.type == "team_logo" ||
+         resolved_el.type == "team_name")
+            ? ScorecardHelper::ResolveEffectiveTeamId(
+                  state, resolved_el.team_index)
+            : ScorecardHelper::ResolveTeamId(state, resolved_el.team_index);
 
     if (resolved_el.shake_on_down.IsEnabled() &&
         IsTopLevelPlayerElementType(resolved_el.type)) {
@@ -475,6 +504,22 @@ void VisualizationWindow::GenerateElementCommands(
                 static_cast<float>(GetHeight()),
                 batch);
         }
+    } else if (resolved_el.type == "team_name") {
+        std::string team_rgb;
+        if (resolved_team_id > 0) {
+            auto tit = state.teams.find(resolved_team_id);
+            if (tit != state.teams.end()) {
+                team_rgb = tit->second.rgb;
+            }
+        }
+        EmitTeamNameElementCommands(
+            resolved_el,
+            state,
+            resolved_team_id,
+            team_rgb,
+            content_px_rect,
+            static_cast<float>(GetHeight()),
+            batch);
     } else if (resolved_el.type == "user_text" ||
         resolved_el.type == "competition_name" ||
         resolved_el.type == "competition_team_1_name" ||
@@ -562,33 +607,17 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.is_feed = true;
         batch.commands.push_back(cmd);
     } else if (resolved_el.type == "team_scorecard") {
-        int team_id = resolved_team_id;
-        if (team_id <= 0 && resolved_el.team_index < 0) {
-            const auto team_ids = ScorecardHelper::GetSortedTeamIds(
-                state, TeamSortOrder::Index);
-            if (!team_ids.empty()) {
-                team_id = team_ids[0];
-            }
-        }
-        if (team_id > 0) {
+        if (resolved_team_id > 0) {
             GenerateTeamScorecardCommands(
-                resolved_el, team_id, state, current_time_ms, batch);
+                resolved_el, resolved_team_id, state, current_time_ms, batch);
         }
     } else if (resolved_el.type == "game_scorecard") {
         GenerateGameScorecardCommands(
             resolved_el, state, current_time_ms, batch);
     } else if (resolved_el.type == "team_roster") {
-        int team_id = resolved_team_id;
-        if (team_id <= 0 && resolved_el.team_index < 0) {
-            const auto team_ids = ScorecardHelper::GetSortedTeamIds(
-                state, TeamSortOrder::Index);
-            if (!team_ids.empty()) {
-                team_id = team_ids[0];
-            }
-        }
-        if (team_id > 0) {
+        if (resolved_team_id > 0) {
             GenerateTeamRosterCommands(
-                resolved_el, team_id, state, current_time_ms, batch);
+                resolved_el, resolved_team_id, state, current_time_ms, batch);
         }
     } else if (resolved_el.type == "event_scroller") {
         GenerateEventScrollerCommands(
@@ -631,14 +660,7 @@ void VisualizationWindow::GenerateElementCommands(
         }
         batch.commands.push_back(cmd);
     } else if (resolved_el.type == "team_logo") {
-        int team_id = resolved_team_id;
-        if (team_id <= 0 && resolved_el.team_index < 0) {
-            const auto team_ids = ScorecardHelper::GetSortedTeamIds(
-                state, TeamSortOrder::Index);
-            if (!team_ids.empty()) {
-                team_id = team_ids[0];
-            }
-        }
+        const int team_id = resolved_team_id;
         std::string logo;
         if (team_id > 0) {
             auto tit = state.teams.find(team_id);
@@ -1092,6 +1114,15 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                     }
                     batch.commands.push_back(cmd);
                 }
+            } else if (hel.type == "team_name") {
+                EmitTeamNameElementCommands(
+                    ResolveElementFont(hel),
+                    state,
+                    team_id,
+                    team.rgb,
+                    hp_rect,
+                    header_height_px,
+                    batch);
             } else {
                 TextComponent::GenerateCommands(
                     ResolveElementFont(hel),
@@ -1307,6 +1338,15 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         }
                         batch.commands.push_back(cmd);
                     }
+                } else if (rel.type == "team_name") {
+                    EmitTeamNameElementCommands(
+                        ResolveElementFont(rel),
+                        state,
+                        team_id,
+                        team.rgb,
+                        rpx_rect,
+                        row_height_px,
+                        batch);
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),
@@ -1475,7 +1515,8 @@ void VisualizationWindow::RenderPlayerProfileCard(
     float win_h,
     RenderBatch& batch,
     int64_t current_time_ms,
-    const ShakeConfig& container_shake) const {
+    const ShakeConfig& container_shake,
+    const std::string& resolved_team_name) const {
     const bool is_down = IsPlayerDown(player);
     const bool should_shake = ShouldShakeOnDown(player);
 
@@ -1711,6 +1752,21 @@ void VisualizationWindow::RenderPlayerProfileCard(
                     team_rgb, pel.tint_team_color);
             }
             batch.commands.push_back(cmd);
+        } else if (pel.type == "team_name") {
+            const std::string& tname = !player.team_name.empty()
+                ? player.team_name
+                : resolved_team_name;
+            GameStateSnapshot dummy_state;
+            dummy_state.teams[player.team_id].name = tname;
+            dummy_state.teams[player.team_id].rgb = team_rgb;
+            EmitTeamNameElementCommands(
+                ResolveElementFont(pel),
+                dummy_state,
+                player.team_id,
+                team_rgb,
+                pel_rect,
+                inner_card_rect[3],
+                batch);
         } else {
             TextComponent::GeneratePlayerElementCommands(
                 ResolveElementFont(pel),
@@ -1866,7 +1922,8 @@ void VisualizationWindow::GenerateTeamRosterCommands(
                 win_h,
                 batch,
                 current_time_ms,
-                element.shake_on_down);
+                element.shake_on_down,
+                ScorecardHelper::ResolveTeamName(state, team_id));
         }
     } else {
         const float total_h = static_cast<float>(num_players) * card_h +
@@ -1900,7 +1957,8 @@ void VisualizationWindow::GenerateTeamRosterCommands(
                 win_h,
                 batch,
                 current_time_ms,
-                element.shake_on_down);
+                element.shake_on_down,
+                ScorecardHelper::ResolveTeamName(state, team_id));
         }
     }
 }

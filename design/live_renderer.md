@@ -390,6 +390,16 @@ the referenced `user_image` element (`(0.0, 0.0)` at top-left, `(1.0, 1.0)`
 at bottom-right). An example map definition file is provided at
 `configs/maps/example_map.example.yaml`.
 
+### Team Name
+
+A text component (`team_name`, behaving like `user_text` with a team context)
+displaying a team's name (preferring the `lfstats` competition team name when
+available, falling back to `TeamSnapshot::name`). When `text` is empty, it
+defaults to `{team_name}`; custom text patterns also expand `{team_name}` and
+global placeholders. Supports `Team Index (0-based, -1 for all)` (`team_index`,
+defaulting to the first team when `< 0`, matching `team_scorecard`),
+typography, borders, backgrounds, and **Tint Team Color** in team color.
+
 ### Team Logo
 
 An image component displaying a team's logo (loaded from the team's `lfstats`
@@ -515,6 +525,12 @@ An image component with an image of the player, loaded from the lfstats page.
 ### Eliminiation image
 
 An image that is shown if player is eliminated (out of lives).
+
+### Team Name
+
+A text component (`team_name`) displaying the team's name (`{team_name}` or a
+custom `user_text` pattern) with a team context (so **Tint Team Color**,
+background tint, and border tint use the team color).
 
 ### Team Logo
 

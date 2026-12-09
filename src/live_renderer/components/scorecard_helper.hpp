@@ -47,6 +47,24 @@ public:
         const GameStateSnapshot& state,
         int team_index);
 
+    /**
+     * @brief Resolves a 0-based team index to a team ID, falling back to the
+     *        first available team when team_index < 0.
+     */
+    static int ResolveEffectiveTeamId(
+        const GameStateSnapshot& state,
+        int team_index);
+
+    /**
+     * @brief Resolves the display name of a team ID.
+     *
+     * Prefers the LFstats competition team name attached to active players
+     * on the team when present, falling back to TeamSnapshot::name.
+     */
+    static std::string ResolveTeamName(
+        const GameStateSnapshot& state,
+        int team_id);
+
     static std::vector<int> GetSortedPlayerIds(
         const GameStateSnapshot& state,
         int team_id,

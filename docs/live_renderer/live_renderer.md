@@ -143,10 +143,12 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   `5`), **Tick Frequency** (default `1`), and **Scale** (default `1.0`)),
   typography/timer settings (including `Alignment`, `Vertical Alignment`
   [`top`, `middle`, `bottom`], **Tint Team Color** for player-context text
-  elements, circle-mode counter logos [turning gray when the player is dead],
-  and `user_text`, **Override Text Border Alpha** / **Override Text Border
-  Size**, and an information icon button next to **Text Content / Pattern**
-  that opens a **Template Arguments** reference window listing all supported
+  elements, `team_name` (which uses `Team Index` like `team_scorecard` and
+  expands `{team_name}` or custom text patterns in team color), circle-mode
+  counter logos [turning gray when the player is dead], and `user_text`,
+  **Override Text Border Alpha** / **Override Text Border Size**, and an
+  information icon button next to **Text Content / Pattern** that opens a
+  **Template Arguments** reference window listing all supported
   placeholders, which can be clicked to insert directly into the text field;
   use `\n` in text strings to force a new line, and `<b>...</b>` or `<i>...</i>`
   for bold or italic text),

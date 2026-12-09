@@ -76,6 +76,7 @@ bool IsPlayerTextElementType(const std::string& type) {
 
 bool IsTextualElementType(const std::string& type) {
     return type == "user_text" ||
+        type == "team_name" ||
         type == "team_point_diff" ||
         type == "game_timer" ||
         type == "event_scroller" ||
@@ -641,7 +642,8 @@ void ElementPropertyInspector::RenderTextControls(
         RenderColorControl("Color", "##text_color", element.color, true);
 
         if (IsPlayerTextElementType(element.type) ||
-            element.type == "user_text") {
+            element.type == "user_text" ||
+            element.type == "team_name") {
             const bool has_custom =
                 !element.color.empty() && element.color != "#ffffff";
             float tint_val = element.text_tint_team_color.value_or(
@@ -655,6 +657,11 @@ void ElementPropertyInspector::RenderTextControls(
                 element.text_tint_team_color =
                     std::clamp(tint_val, 0.0f, 1.0f);
             }
+        }
+
+        if (element.type == "team_name") {
+            ImGui::InputInt(
+                "Team Index (0-based, -1 for all)", &element.team_index);
         }
 
         if (element.type == "game_timer") {
@@ -1499,6 +1506,8 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Game name without prefix for the next scheduled competition game."},
         {"{team_point_diff}", "Game",
          "Positive score difference between the two teams, or empty when tied."},
+        {"{team_name}", "Team",
+         "Resolved name of the team in team/player context, or empty."},
         {"{name}", "Player",
          "Player display name (empty for dummy or unfilled slots)."},
         {"{player_name}", "Player",

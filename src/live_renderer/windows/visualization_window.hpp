@@ -143,7 +143,8 @@ private:
         float win_h,
         RenderBatch& batch,
         int64_t current_time_ms = 0,
-        const ShakeConfig& container_shake = ShakeConfig{}) const;
+        const ShakeConfig& container_shake = ShakeConfig{},
+        const std::string& resolved_team_name = "") const;
 
     void GenerateEventScrollerCommands(
         const ElementConfig& element,

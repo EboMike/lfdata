@@ -15,6 +15,7 @@ inline constexpr const char* const kTopLevelElementTypes[] = {
     "game_momentum",
     "user_image",
     "map",
+    "team_name",
     "team_logo",
     "movie",
     "feed",
@@ -29,6 +30,7 @@ inline constexpr const char* const kScorecardRowElementTypes[] = {
     "player_name",
     "player_role",
     "player_profile_picture",
+    "team_name",
     "team_logo",
     "player_score",
     "player_lives",
@@ -55,6 +57,7 @@ inline constexpr const char* const kScorecardRowElementTypes[] = {
 
 inline constexpr const char* const kScorecardHeaderElementTypes[] = {
     "user_text",
+    "team_name",
     "user_image",
     "movie"
 };
@@ -72,6 +75,7 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
     "player_special_points",
     "player_profile_picture",
     "elimination_image",
+    "team_name",
     "team_logo",
     "player_medic_hits",
     "player_shots_fired",
