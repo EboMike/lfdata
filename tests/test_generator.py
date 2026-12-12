@@ -6,6 +6,7 @@ from lfdata.model import (
     GameEvent,
     GameTeam,
     LFGame,
+    LFRole,
     PlayerStateHistory,
 )
 from lfdata.model.gametypes.laserball_events import (
@@ -5823,3 +5824,98 @@ def test_game_timer_elapsed_mode() -> None:
     )
     hud_early = VisualElementGenerator(game, 'Player1', config=cfg)
     assert _find_time_text(hud_early.generate_at(605000)) == '10:00'
+
+
+def test_player_events_medic_hit_suffix() -> None:
+    game = LFGame(game_id='sm5_medic_hit_test', game_type='SM5')
+    game.entities = [
+        GameEntity(
+            game_id='sm5_medic_hit_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=LFRole.HEAVY.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_medic_hit_test',
+            entity_id='P2',
+            desc='MedTarget',
+            type='player',
+            team_index=1,
+            category=LFRole.MEDIC.role_id,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='sm5_medic_hit_test',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='sm5_medic_hit_test',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    # Heavy (3 HP) zaps Medic twice (bundled x2), then Medic zaps Heavy,
+    # then Heavy zaps Medic while resettable at t=6000ms.
+    game.events = [
+        GameEvent(
+            time=1000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        ),
+        GameEvent(
+            time=2500,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        ),
+        GameEvent(
+            time=3000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+        GameEvent(
+            time=7000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        ),
+    ]
+
+    hud_p1 = VisualElementGenerator(
+        game=game,
+        player_name='Player1',
+        config={'show_hit_points_in_events': False},
+    )
+    assert len(hud_p1.player_event_log) == 3
+    assert hud_p1.player_event_log[0].desc == 'Zapped MedTarget (MEDIC HIT)'
+    assert hud_p1.player_event_log[0].updates[-1].desc == (
+        'Zapped x2 MedTarget (MEDIC HIT)'
+    )
+    assert hud_p1.player_event_log[1].desc == 'Zapped by MedTarget'
+    assert hud_p1.player_event_log[2].desc == (
+        'Zapped MedTarget (Reset) (MEDIC HIT)'
+    )
+
+    # When the focus player IS the medic and gets zapped, no (MEDIC HIT).
+    hud_p2 = VisualElementGenerator(
+        game=game,
+        player_name='MedTarget',
+        config={'show_hit_points_in_events': False},
+    )
+    assert hud_p2.player_event_log[0].desc == 'Zapped by Player1'
+    assert hud_p2.player_event_log[0].updates[-1].desc == 'Zapped x2 by Player1'
+    assert hud_p2.player_event_log[1].desc == 'Zapped Player1'
+    assert hud_p2.player_event_log[2].desc == 'Zapped by Player1 (Reset)'
+

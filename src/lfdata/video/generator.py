@@ -793,6 +793,11 @@ class VisualElementGenerator:
                         msg = f'{msg} (Reset)'
                     elif is_double:
                         msg = f'{msg} (Double)'
+                    if (
+                        actor_id == self.entity_id
+                        and target_state.role == LFRole.MEDIC
+                    ):
+                        msg = f'{msg} (MEDIC HIT)'
                     base_msg = msg
                     show_hp = self.config.get('show_hit_points_in_events', True)
                     bundle = self.config.get('bundle_zap_events', True)
