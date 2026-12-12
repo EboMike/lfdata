@@ -472,9 +472,12 @@ void LiveStateStore::UpdatePlayerHitpoints(int player_id, int hp) {
 void LiveStateStore::UpdatePlayerState(
     int player_id,
     int pstate,
-    bool down_by_resupply) {
+    bool down_by_resupply,
+    int64_t event_time_ms) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto& p = state_.players[player_id];
+    const int prev_state = p.state;
+    const bool prev_down_by_resupply = p.down_by_resupply;
     p.state = pstate;
     if (pstate != 0) {
         p.hitpoints = 0;
@@ -483,6 +486,23 @@ void LiveStateStore::UpdatePlayerState(
     }
     p.down_by_resupply =
         (pstate == 2 || pstate == 3) ? down_by_resupply : false;
+
+    const int64_t eff_time_ms =
+        (event_time_ms >= 0) ? event_time_ms : state_.latest_event_time_ms;
+    if (pstate == 3 && !p.down_by_resupply) {
+        if (prev_state != 3 || prev_down_by_resupply ||
+            p.downtime_start_ms < 0) {
+            p.downtime_start_ms = eff_time_ms;
+        }
+    } else if (pstate == 2 && !p.down_by_resupply) {
+        if (prev_state == 0 || prev_state == 4 || prev_down_by_resupply ||
+            p.downtime_start_ms < 0 ||
+            (prev_state == 2 && event_time_ms >= 0)) {
+            p.downtime_start_ms = eff_time_ms;
+        }
+    } else {
+        p.downtime_start_ms = -1;
+    }
     BumpVersionLocked();
 }
 

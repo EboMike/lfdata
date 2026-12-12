@@ -3182,3 +3182,163 @@ TEST(VisualizationWindowTest, TeamNameInScorecardHeaderUsesTeamContext) {
     EXPECT_EQ(batch.commands[2].text, "200");
 }
 
+TEST(VisualizationWindowTest, PlayerHudDowntimeBarRendersProgressAndStates) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 30;
+    hud_tmpl.name = "Player HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig bar;
+    bar.type = "player_hud_downtime_bar";
+    bar.rect = {0.30f, 0.14f, 0.40f, 0.03f};
+    bar.opacity = 0.8f;
+    bar.aliasing = "bilinear";
+    bar.background.enabled = true;
+    bar.background.color = "#000000";
+    hud_tmpl.elements.push_back(bar);
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 90;
+    wcfg.rect = {0, 0, 1000, 500};
+    wcfg.elements = hud_tmpl.elements;
+    VisualizationWindow win(wcfg, ui);
+
+    GameStateSnapshot state;
+    state.in_session = true;
+    state.game_start_time_local_ms = 1000;
+    state.teams[1] = TeamSnapshot{1, "Fire", "#FF5000", 0, 0, {11}};
+
+    PlayerSnapshot player{
+        11, "Ace", "#101", 1, "scout", 0, 10, 20, 0, 15, 1, 0, false};
+    player.downtime_duration_ms = 8000;
+
+    // 1. Player is UP -> downtime bar (and its background) must not render
+    RenderBatch batch_up;
+    win.RenderPlayerHud(
+        hud_tmpl, player, {0.0f, 0.0f, 1000.0f, 500.0f}, state, 2000, batch_up);
+    EXPECT_TRUE(batch_up.commands.empty());
+
+    // 2. Player is down by resupply -> downtime bar must not render
+    player.state = 3;
+    player.hitpoints = 0;
+    player.down_by_resupply = true;
+    player.downtime_start_ms = 1000;
+    RenderBatch batch_resup;
+    win.RenderPlayerHud(
+        hud_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        2000,
+        batch_resup);
+    EXPECT_TRUE(batch_resup.commands.empty());
+
+    // 3. Player just went down (0% elapsed at t = 1000 + 1000) -> full bar only
+    player.down_by_resupply = false;
+    RenderBatch batch_start;
+    win.RenderPlayerHud(
+        hud_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        2000,
+        batch_start);
+    ASSERT_EQ(batch_start.commands.size(), 2u);  // background + full quad
+    const auto& start_quad = batch_start.commands[1];
+    EXPECT_EQ(start_quad.type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(start_quad.texture_asset, kDefaultDowntimeFullAsset);
+    EXPECT_FLOAT_EQ(start_quad.pixel_rect[0], 300.0f);
+    EXPECT_FLOAT_EQ(start_quad.pixel_rect[1], 70.0f);
+    EXPECT_FLOAT_EQ(start_quad.pixel_rect[2], 400.0f);
+    EXPECT_FLOAT_EQ(start_quad.pixel_rect[3], 15.0f);
+    EXPECT_FLOAT_EQ(start_quad.uv_rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(start_quad.uv_rect[2], 1.0f);
+    EXPECT_FLOAT_EQ(start_quad.opacity, 0.8f);
+    EXPECT_EQ(start_quad.aliasing, "bilinear");
+
+    // 4. 30% elapsed (2400ms of 8000ms -> current_time_ms = 1000 + 3400 = 4400)
+    RenderBatch batch_30;
+    win.RenderPlayerHud(
+        hud_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        4400,
+        batch_30);
+    ASSERT_EQ(batch_30.commands.size(), 3u);  // bg + empty(left 30%) + full(right 70%)
+    const auto& empty_30 = batch_30.commands[1];
+    const auto& full_30 = batch_30.commands[2];
+    EXPECT_EQ(empty_30.texture_asset, kDefaultDowntimeEmptyAsset);
+    EXPECT_FLOAT_EQ(empty_30.pixel_rect[0], 300.0f);
+    EXPECT_FLOAT_EQ(empty_30.pixel_rect[2], 120.0f);
+    EXPECT_FLOAT_EQ(empty_30.uv_rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(empty_30.uv_rect[2], 0.3f);
+
+    EXPECT_EQ(full_30.texture_asset, kDefaultDowntimeFullAsset);
+    EXPECT_FLOAT_EQ(full_30.pixel_rect[0], 420.0f);
+    EXPECT_FLOAT_EQ(full_30.pixel_rect[2], 280.0f);
+    EXPECT_FLOAT_EQ(full_30.uv_rect[0], 0.3f);
+    EXPECT_FLOAT_EQ(full_30.uv_rect[2], 1.0f);
+
+    // 5. Resettable phase at 75% elapsed (6000ms -> current_time_ms = 8000)
+    player.state = 2;
+    RenderBatch batch_75;
+    win.RenderPlayerHud(
+        hud_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        8000,
+        batch_75);
+    ASSERT_EQ(batch_75.commands.size(), 3u);
+    EXPECT_NEAR(batch_75.commands[1].pixel_rect[2], 300.0f, 0.01f);
+    EXPECT_NEAR(batch_75.commands[1].uv_rect[2], 0.75f, 0.001f);
+    EXPECT_NEAR(batch_75.commands[2].pixel_rect[0], 600.0f, 0.01f);
+    EXPECT_NEAR(batch_75.commands[2].pixel_rect[2], 100.0f, 0.01f);
+
+    // 6. Downtime expired (>= 8000ms elapsed) -> hidden
+    RenderBatch batch_done;
+    win.RenderPlayerHud(
+        hud_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        10000,
+        batch_done);
+    EXPECT_TRUE(batch_done.commands.empty());
+
+    // 7. Eliminated player -> hidden
+    player.lives = 0;
+    player.state = 4;
+    RenderBatch batch_dead;
+    win.RenderPlayerHud(
+        hud_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        4400,
+        batch_dead);
+    EXPECT_TRUE(batch_dead.commands.empty());
+
+    // 8. Template preview mode renders downtime bar for focus/down player
+    win.SetPreviewTemplate(hud_tmpl);
+    player.lives = 10;
+    player.state = 3;
+    state.players[11] = player;
+    state.focus_player_ids = {11};
+    const auto preview_batch = win.GenerateBatch(state, 4400);
+    bool saw_empty = false;
+    bool saw_full = false;
+    for (const auto& cmd : preview_batch.commands) {
+        if (cmd.type == RenderCommand::Type::TexturedQuad) {
+            if (cmd.texture_asset == kDefaultDowntimeEmptyAsset) saw_empty = true;
+            if (cmd.texture_asset == kDefaultDowntimeFullAsset) saw_full = true;
+        }
+    }
+    EXPECT_TRUE(saw_empty);
+    EXPECT_TRUE(saw_full);
+}
+

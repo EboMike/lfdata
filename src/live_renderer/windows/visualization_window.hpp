@@ -102,7 +102,33 @@ public:
         const ElementConfig& element,
         const std::array<float, 4>& content_px_rect) const;
 
+    /**
+     * @brief Renders all elements of a player_hud template in a player context.
+     */
+    void RenderPlayerHud(
+        const TemplateConfig& hud_tmpl,
+        const PlayerSnapshot& player,
+        const std::array<float, 4>& hud_px_rect,
+        const GameStateSnapshot& state,
+        int64_t current_time_ms,
+        RenderBatch& batch) const;
+
+    /**
+     * @brief Computes downtime elapsed progress [0, 1) if player is down.
+     */
+    static std::optional<float> ComputeDowntimeProgress(
+        const PlayerSnapshot& player,
+        const GameStateSnapshot& state,
+        int64_t current_time_ms);
+
 private:
+    bool GeneratePlayerHudDowntimeBarCommands(
+        const ElementConfig& element,
+        const PlayerSnapshot& player,
+        const std::array<float, 4>& pixel_rect,
+        const GameStateSnapshot& state,
+        int64_t current_time_ms,
+        RenderBatch& batch) const;
     void GenerateElementCommands(
         const ElementConfig& element,
         const GameStateSnapshot& state,

@@ -305,5 +305,34 @@ TEST(ProtocolParserTest, PlayerStateParsesOptionalDownByResupplyFlag) {
     EXPECT_EQ(s4.players[1].state, 0);
     EXPECT_FALSE(s4.players[1].down_by_resupply);
     EXPECT_EQ(s4.players[1].hitpoints, 1);
+    EXPECT_EQ(s4.players[1].downtime_start_ms, -1);
+}
+
+TEST(ProtocolParserTest, PlayerStateTracksDowntimeStartAcrossTransitions) {
+    LiveStateStore store;
+    ProtocolParser parser(store);
+
+    EXPECT_TRUE(parser.ParseLine("16\t0\t1\tAce\t#101\t1\tscout\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, -1);
+
+    // Resupply down does not start downtime timer
+    EXPECT_TRUE(parser.ParseLine("9\t1000\t1\t3\t1\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, -1);
+
+    // Zapped while in resupply starts downtime at event time
+    EXPECT_TRUE(parser.ParseLine("9\t2500\t1\t3\t0\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, 2500);
+
+    // Transitioning 3 -> 2 (resettable) preserves original downtime_start_ms
+    EXPECT_TRUE(parser.ParseLine("9\t6500\t1\t2\t0\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, 2500);
+
+    // Resetting while resettable (2 -> 3) restarts downtime timer
+    EXPECT_TRUE(parser.ParseLine("9\t8000\t1\t3\t0\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, 8000);
+
+    // Returning up clears downtime_start_ms
+    EXPECT_TRUE(parser.ParseLine("9\t16000\t1\t0\t0\r\n"));
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, -1);
 }
 

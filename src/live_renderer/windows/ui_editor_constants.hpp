@@ -89,10 +89,15 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
     "nukes_detonated"
 };
 
+inline constexpr const char* const kPlayerHudElementTypes[] = {
+    "player_hud_downtime_bar"
+};
+
 inline constexpr const char* const kTemplateTypes[] = {
     "scorecard_row",
     "scorecard_header_row",
-    "player_profile"
+    "player_profile",
+    "player_hud"
 };
 
 }  // namespace live_renderer

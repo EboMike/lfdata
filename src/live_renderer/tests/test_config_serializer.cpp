@@ -729,6 +729,45 @@ TEST(ConfigSerializerTest, SaveGlobalConfigNormalizesPathsRelativeToConfigDir) {
     fs::remove_all(base_dir, ec);
 }
 
+TEST(ConfigSerializerTest, RoundTripPlayerHudTemplateAndDowntimeBar) {
+    const std::string ui_path = "test_player_hud_ui.yaml";
+    UIConfig ui;
+    TemplateConfig tmpl;
+    tmpl.id = 7;
+    tmpl.name = "Main Player HUD";
+    tmpl.type = "player_hud";
+    tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig dt;
+    dt.type = "player_hud_downtime_bar";
+    dt.rect = {0.30f, 0.14f, 0.40f, 0.03f};
+    dt.opacity = 0.85f;
+    dt.aliasing = "nearest";
+    tmpl.elements.push_back(dt);
+    ui.templates.push_back(tmpl);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.templates.size(), 1u);
+    EXPECT_EQ(loaded.templates[0].type, "player_hud");
+    EXPECT_FLOAT_EQ(loaded.templates[0].aspect_ratio[0], 16.0f);
+    EXPECT_FLOAT_EQ(loaded.templates[0].aspect_ratio[1], 9.0f);
+    ASSERT_EQ(loaded.templates[0].elements.size(), 1u);
+    const auto& loaded_dt = loaded.templates[0].elements[0];
+    EXPECT_EQ(loaded_dt.type, "player_hud_downtime_bar");
+    EXPECT_FLOAT_EQ(loaded_dt.rect[0], 0.30f);
+    EXPECT_FLOAT_EQ(loaded_dt.rect[1], 0.14f);
+    EXPECT_FLOAT_EQ(loaded_dt.rect[2], 0.40f);
+    EXPECT_FLOAT_EQ(loaded_dt.rect[3], 0.03f);
+    EXPECT_FLOAT_EQ(loaded_dt.opacity, 0.85f);
+    EXPECT_EQ(loaded_dt.aliasing, "nearest");
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

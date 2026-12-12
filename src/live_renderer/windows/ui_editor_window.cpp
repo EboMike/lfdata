@@ -83,6 +83,8 @@ std::vector<std::string> UIEditorWindow::GetAvailableElementTypes() const {
             for (const char* t : kScorecardHeaderElementTypes) types.push_back(t);
         } else if (it->type == "player_profile") {
             for (const char* t : kPlayerProfileElementTypes) types.push_back(t);
+        } else if (it->type == "player_hud") {
+            for (const char* t : kPlayerHudElementTypes) types.push_back(t);
         }
     }
     return types;
@@ -236,7 +238,9 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
     UndoEntry pre_snapshot = CaptureUndoSnapshot();
     ElementConfig el;
     el.type = type_name;
-    el.rect = {0.05f, 0.05f, 0.40f, 0.10f};
+    el.rect = (type_name == "player_hud_downtime_bar")
+        ? std::array<float, 4>{0.30f, 0.14f, 0.40f, 0.03f}
+        : std::array<float, 4>{0.05f, 0.05f, 0.40f, 0.10f};
 
     if (selected_template_id_ < 0) {
         if (active_window_index_ >= 0 && active_window_index_ < static_cast<int>(ui_config_.windows.size())) {
@@ -285,9 +289,13 @@ bool UIEditorWindow::ConfirmNewTemplate(const std::string& name, const std::stri
     tmpl.id = GenerateNextTemplateId();
     tmpl.name = name;
     tmpl.type = type;
-    tmpl.aspect_ratio = (type == "player_profile")
-        ? std::array<float, 2>{1.0f, 1.0f}
-        : std::array<float, 2>{8.0f, 1.0f};
+    if (type == "player_profile") {
+        tmpl.aspect_ratio = {1.0f, 1.0f};
+    } else if (type == "player_hud") {
+        tmpl.aspect_ratio = {16.0f, 9.0f};
+    } else {
+        tmpl.aspect_ratio = {8.0f, 1.0f};
+    }
     ui_config_.templates.push_back(tmpl);
 
     SelectTemplateForEditing(tmpl.id);

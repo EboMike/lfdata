@@ -169,6 +169,8 @@ void ElementPropertyInspector::Render(
     ImGui::Spacing();
     RenderImageControls(element);
     ImGui::Spacing();
+    RenderDowntimeBarControls(element);
+    ImGui::Spacing();
     RenderMovieControls(element);
     ImGui::Spacing();
     RenderFeedControls(element, feeds);
@@ -837,6 +839,27 @@ void ElementPropertyInspector::RenderImageControls(ElementConfig& element) {
         if (element.type == "team_logo") {
             ImGui::InputInt(
                 "Team Index (0-based, -1 for all)", &element.team_index);
+        }
+    }
+}
+
+void ElementPropertyInspector::RenderDowntimeBarControls(
+    ElementConfig& element) {
+    if (element.type != "player_hud_downtime_bar") {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader(
+            "Downtime Bar", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::SliderFloat("Opacity", &element.opacity, 0.0f, 1.0f, "%.2f");
+
+        int current_aliasing = AliasingIndex(element.aliasing);
+        if (ImGui::Combo(
+                "Aliasing",
+                &current_aliasing,
+                kAliasingLabels,
+                IM_ARRAYSIZE(kAliasingLabels))) {
+            element.aliasing = kAliasingModes[current_aliasing];
         }
     }
 }

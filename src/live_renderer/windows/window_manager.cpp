@@ -515,8 +515,10 @@ void WindowManager::SyncTemplateWindow(
     }
 
     if (!template_instance_ || !template_instance_->sdl_window) {
-        int w = (tmpl->type == "player_profile" ? 400 : 700);
-        int h = 400;
+        int w = (tmpl->type == "player_profile"
+            ? 400
+            : (tmpl->type == "player_hud" ? 800 : 700));
+        int h = (tmpl->type == "player_hud" ? 450 : 400);
         int x = SDL_WINDOWPOS_CENTERED;
         int y = SDL_WINDOWPOS_CENTERED;
 

@@ -257,6 +257,19 @@ bool TextureManager::GetTextureDimensions(
     return false;
 }
 
+std::array<float, 4> TextureManager::ComputeEffectiveUvRect(
+    const std::array<float, 4>& cmd_uv_rect,
+    const std::array<float, 4>& fit_uv_rect) {
+    const float u_span = cmd_uv_rect[2] - cmd_uv_rect[0];
+    const float v_span = cmd_uv_rect[3] - cmd_uv_rect[1];
+    return {
+        cmd_uv_rect[0] + fit_uv_rect[0] * u_span,
+        cmd_uv_rect[1] + fit_uv_rect[1] * v_span,
+        cmd_uv_rect[0] + fit_uv_rect[2] * u_span,
+        cmd_uv_rect[1] + fit_uv_rect[3] * v_span
+    };
+}
+
 void TextureManager::RenderTexturedQuad(const RenderCommand& cmd) {
     GLuint tex = GetTexture(cmd.texture_asset);
     if (tex == 0) {
@@ -286,14 +299,16 @@ void TextureManager::RenderTexturedQuad(const RenderCommand& cmd) {
         cmd.pixel_rect, tex_w, tex_h, cmd.fit,
         cmd.zoom, cmd.zoom_anchor_x, cmd.zoom_anchor_y);
 
+    const std::array<float, 4> eff_uv =
+        ComputeEffectiveUvRect(cmd.uv_rect, fit_res.uv_rect);
     const float x = fit_res.pixel_rect[0];
     const float y = fit_res.pixel_rect[1];
     const float w = fit_res.pixel_rect[2];
     const float h = fit_res.pixel_rect[3];
-    const float u0 = fit_res.uv_rect[0];
-    const float v0 = fit_res.uv_rect[1];
-    const float u1 = fit_res.uv_rect[2];
-    const float v1 = fit_res.uv_rect[3];
+    const float u0 = eff_uv[0];
+    const float v0 = eff_uv[1];
+    const float u1 = eff_uv[2];
+    const float v1 = eff_uv[3];
     const float alpha = cmd.opacity;
 
     const bool has_tilt = std::abs(cmd.tilt_deg) > 0.01f;

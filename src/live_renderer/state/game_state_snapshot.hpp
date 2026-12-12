@@ -53,6 +53,8 @@ struct PlayerSnapshot {
     std::optional<MemberDetails> member_details;
     std::optional<PlayerSm5RoleStats> sm5_role_stats;
     std::optional<PlayerCompetitionRoleStats> competition_role_stats;
+    int64_t downtime_start_ms = -1;
+    int64_t downtime_duration_ms = 8000;
 };
 
 /**

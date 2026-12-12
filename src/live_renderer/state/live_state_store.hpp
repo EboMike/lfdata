@@ -91,7 +91,8 @@ public:
     void UpdatePlayerState(
         int player_id,
         int state,
-        bool down_by_resupply = false
+        bool down_by_resupply = false,
+        int64_t event_time_ms = -1
     );
     void UpdatePlayerRapidFire(int player_id, bool has_rapid_fire);
     void UpdatePlayerGoals(int player_id, int goals);

@@ -97,8 +97,8 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
 * **Add element**: Opens a modal to insert a new render element into the active
   window or template (filtered to types valid in the current context).
 * **New template**: Opens a modal to create a reusable `scorecard_row`,
-  `scorecard_header_row`, or `player_profile` template and opens it for
-  editing.
+  `scorecard_header_row`, `player_profile`, or `player_hud` template and opens
+  it for editing.
 * **Save & Exit** (or **Done with template** while editing a template): Saves
   the UI configuration YAML file and returns to normal mode (or exits template
   editing back to window editing). Closing the Control window in editor mode
@@ -166,7 +166,8 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or
   `Logarithmic`], and `Opacity`), `map` (`Map Definition YAML` file path and
   `Map Image Element` dropdown selecting a named `user_image` in the window),
-  and player down effects (**Shake on Down** for
+  `player_hud_downtime_bar` (`Opacity` and `Aliasing` for the `player_hud`
+  downtime bar), and player down effects (**Shake on Down** for
   all elements with a player context—including `team_scorecard` /
   `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`
   and `player_profile` templates, and standalone player elements—and **Dim

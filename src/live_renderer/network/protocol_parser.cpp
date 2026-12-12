@@ -117,7 +117,8 @@ bool ProtocolParser::ParseLine(std::string_view line) {
             store_.UpdatePlayerState(
                 ParseInt(tokens[2]),
                 ParseInt(tokens[3]),
-                down_by_resupply);
+                down_by_resupply,
+                time_ms);
             return true;
         }
         case 10: { // Player missiles: type, time, pid, missiles [, fired]

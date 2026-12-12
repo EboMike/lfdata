@@ -423,3 +423,25 @@ TEST_F(ElementPropertyInspectorTest, RenderTeamNameInspectorWithoutCrashing) {
     ASSERT_TRUE(el.text_tint_team_color.has_value());
     EXPECT_FLOAT_EQ(*el.text_tint_team_color, 0.6f);
 }
+
+TEST_F(
+    ElementPropertyInspectorTest,
+    RenderDowntimeBarInspectorWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+
+    ElementConfig el;
+    el.type = "player_hud_downtime_bar";
+    el.opacity = 0.75f;
+    el.aliasing = "bilinear";
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_FLOAT_EQ(el.opacity, 0.75f);
+    EXPECT_EQ(el.aliasing, "bilinear");
+}

@@ -807,6 +807,8 @@ bool ConfigSerializer::LoadUIConfig(
                     }
                 } else if (tmpl.type == "player_profile") {
                     tmpl.aspect_ratio = {1.0f, 1.0f};
+                } else if (tmpl.type == "player_hud") {
+                    tmpl.aspect_ratio = {16.0f, 9.0f};
                 }
                 if (tmpl_node["elements"] && tmpl_node["elements"].IsSequence()) {
                     for (const auto& el_node : tmpl_node["elements"]) {

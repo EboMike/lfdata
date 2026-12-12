@@ -96,6 +96,13 @@ class TextureManager {
     std::string ResolveAssetPath(const std::string& asset_path) const;
 
     /**
+     * @brief Combines a command's UV sub-rectangle with TextureFit UV bounds.
+     */
+    static std::array<float, 4> ComputeEffectiveUvRect(
+        const std::array<float, 4>& cmd_uv_rect,
+        const std::array<float, 4>& fit_uv_rect);
+
+    /**
      * @brief Resolves OpenGL min/mag filter constants for an aliasing mode.
      *
      * @param aliasing Aliasing mode ("trilinear", "bilinear", "nearest").

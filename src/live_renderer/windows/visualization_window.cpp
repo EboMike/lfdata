@@ -128,6 +128,38 @@ std::vector<size_t> GetZSortedElementIndices(
     return indices;
 }
 
+PlayerSnapshot ResolvePlayerHudPreviewPlayer(const GameStateSnapshot& state) {
+    for (int pid : state.focus_player_ids) {
+        if (pid <= 0) continue;
+        const auto it = state.players.find(pid);
+        if (it != state.players.end() && !it->second.is_dummy) {
+            return it->second;
+        }
+    }
+
+    const PlayerSnapshot* down_candidate = nullptr;
+    const PlayerSnapshot* any_candidate = nullptr;
+    for (const auto& [pid, p] : state.players) {
+        (void)pid;
+        if (p.is_dummy) continue;
+        if (!any_candidate || p.id < any_candidate->id) {
+            any_candidate = &p;
+        }
+        if (IsPlayerDown(p) && !p.down_by_resupply) {
+            if (!down_candidate || p.id < down_candidate->id) {
+                down_candidate = &p;
+            }
+        }
+    }
+    if (down_candidate) {
+        return *down_candidate;
+    }
+    if (any_candidate) {
+        return *any_candidate;
+    }
+    return PlayerSnapshot{};
+}
+
 }  // namespace
 
 VisualizationWindow::VisualizationWindow(WindowConfig config, const UIConfig& ui_config)
@@ -738,6 +770,19 @@ void VisualizationWindow::GenerateElementCommands(
                 }
             }
             batch.commands.push_back(cmd);
+        }
+    } else if (resolved_el.type == "player_hud_downtime_bar") {
+        const PlayerSnapshot hud_player =
+            ResolvePlayerHudPreviewPlayer(state);
+        if (!GeneratePlayerHudDowntimeBarCommands(
+                resolved_el,
+                hud_player,
+                content_px_rect,
+                state,
+                current_time_ms,
+                batch)) {
+            batch.commands.resize(cmd_start_idx);
+            return;
         }
     } else {
         // Player elements: player_name, player_role, player_score, etc.
@@ -1820,6 +1865,184 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 batch.commands[c].color_rgba[2] *= b;
             }
         }
+    }
+}
+
+std::optional<float> VisualizationWindow::ComputeDowntimeProgress(
+    const PlayerSnapshot& player,
+    const GameStateSnapshot& state,
+    int64_t current_time_ms) {
+    if (!IsPlayerDown(player) || player.down_by_resupply) {
+        return std::nullopt;
+    }
+
+    const int64_t duration_ms = (player.downtime_duration_ms > 0)
+        ? player.downtime_duration_ms
+        : 8000;
+    if (player.downtime_start_ms < 0) {
+        return 0.0f;
+    }
+
+    int64_t now_game_ms = current_time_ms;
+    if (state.game_start_time_local_ms > 0) {
+        now_game_ms = GameTimerElement::ComputeElapsedMs(
+            state, current_time_ms);
+    } else if (state.latest_event_time_ms > 0) {
+        now_game_ms = state.latest_event_time_ms;
+    }
+
+    const int64_t elapsed_ms = std::max<int64_t>(
+        0, now_game_ms - player.downtime_start_ms);
+    if (elapsed_ms >= duration_ms) {
+        return std::nullopt;
+    }
+
+    return std::clamp(
+        static_cast<float>(elapsed_ms) / static_cast<float>(duration_ms),
+        0.0f,
+        1.0f);
+}
+
+bool VisualizationWindow::GeneratePlayerHudDowntimeBarCommands(
+    const ElementConfig& element,
+    const PlayerSnapshot& player,
+    const std::array<float, 4>& pixel_rect,
+    const GameStateSnapshot& state,
+    int64_t current_time_ms,
+    RenderBatch& batch) const {
+    if (pixel_rect[2] <= 0.0f || pixel_rect[3] <= 0.0f) {
+        return false;
+    }
+    const std::optional<float> progress_opt =
+        ComputeDowntimeProgress(player, state, current_time_ms);
+    if (!progress_opt.has_value()) {
+        return false;
+    }
+
+    const float progress = *progress_opt;
+    const float x = pixel_rect[0];
+    const float y = pixel_rect[1];
+    const float w = pixel_rect[2];
+    const float h = pixel_rect[3];
+    const float split_x = w * progress;
+    const std::string aliasing =
+        element.aliasing.empty() ? "trilinear" : element.aliasing;
+
+    if (progress > 0.0f && split_x > 0.0f) {
+        RenderCommand empty_cmd;
+        empty_cmd.type = RenderCommand::Type::TexturedQuad;
+        empty_cmd.pixel_rect = {x, y, split_x, h};
+        empty_cmd.texture_asset = kDefaultDowntimeEmptyAsset;
+        empty_cmd.opacity = element.opacity;
+        empty_cmd.fit = "stretch";
+        empty_cmd.aliasing = aliasing;
+        empty_cmd.uv_rect = {0.0f, 0.0f, progress, 1.0f};
+        batch.commands.push_back(std::move(empty_cmd));
+    }
+
+    if (progress < 1.0f && (w - split_x) > 0.0f) {
+        RenderCommand full_cmd;
+        full_cmd.type = RenderCommand::Type::TexturedQuad;
+        full_cmd.pixel_rect = {x + split_x, y, w - split_x, h};
+        full_cmd.texture_asset = kDefaultDowntimeFullAsset;
+        full_cmd.opacity = element.opacity;
+        full_cmd.fit = "stretch";
+        full_cmd.aliasing = aliasing;
+        full_cmd.uv_rect = {progress, 0.0f, 1.0f, 1.0f};
+        batch.commands.push_back(std::move(full_cmd));
+    }
+
+    return true;
+}
+
+void VisualizationWindow::RenderPlayerHud(
+    const TemplateConfig& hud_tmpl,
+    const PlayerSnapshot& player,
+    const std::array<float, 4>& hud_px_rect,
+    const GameStateSnapshot& state,
+    int64_t current_time_ms,
+    RenderBatch& batch) const {
+    const float mar_l = hud_tmpl.margin.left * hud_px_rect[2];
+    const float mar_r = hud_tmpl.margin.right * hud_px_rect[2];
+    const float mar_u = hud_tmpl.margin.up * hud_px_rect[3];
+    const float mar_d = hud_tmpl.margin.down * hud_px_rect[3];
+    const std::array<float, 4> inner_hud_rect{
+        hud_px_rect[0] + mar_l,
+        hud_px_rect[1] + mar_u,
+        std::max(0.0f, hud_px_rect[2] - mar_l - mar_r),
+        std::max(0.0f, hud_px_rect[3] - mar_u - mar_d)
+    };
+    const auto tmpl_pad_rect = ComputePaddingRect(
+        inner_hud_rect,
+        hud_tmpl.padding,
+        inner_hud_rect[2],
+        inner_hud_rect[3]);
+
+    std::string team_rgb = "#ffffff";
+    const auto tit = state.teams.find(player.team_id);
+    if (tit != state.teams.end() && !tit->second.rgb.empty()) {
+        team_rgb = tit->second.rgb;
+    }
+    GameStateSnapshot dummy_state;
+    dummy_state.teams[player.team_id].rgb = team_rgb;
+
+    if (hud_tmpl.background.enabled) {
+        GenerateBackgroundCommands(
+            hud_tmpl.background,
+            tmpl_pad_rect,
+            player.team_id,
+            dummy_state,
+            batch);
+    }
+
+    const auto hud_order = GetZSortedElementIndices(hud_tmpl.elements);
+    for (size_t el_idx : hud_order) {
+        const ElementConfig hel = ResolveElementFont(hud_tmpl.elements[el_idx]);
+        const std::array<float, 4> hel_rect{
+            inner_hud_rect[0] + (hel.rect[0] * inner_hud_rect[2]),
+            inner_hud_rect[1] + (hel.rect[1] * inner_hud_rect[3]),
+            hel.rect[2] * inner_hud_rect[2],
+            hel.rect[3] * inner_hud_rect[3]
+        };
+
+        const size_t el_cmd_start = batch.commands.size();
+        if (hel.background.enabled) {
+            const auto hel_pad = ComputePaddingRect(
+                hel_rect, hel.padding, inner_hud_rect[2], inner_hud_rect[3]);
+            GenerateBackgroundCommands(
+                hel.background, hel_pad, player.team_id, dummy_state, batch);
+        }
+
+        bool drew_element = true;
+        if (hel.type == "player_hud_downtime_bar") {
+            drew_element = GeneratePlayerHudDowntimeBarCommands(
+                hel,
+                player,
+                hel_rect,
+                state,
+                current_time_ms,
+                batch);
+            if (!drew_element) {
+                batch.commands.resize(el_cmd_start);
+                continue;
+            }
+        }
+
+        if (drew_element && hel.border.IsEnabled()) {
+            const auto hel_pad = ComputePaddingRect(
+                hel_rect, hel.padding, inner_hud_rect[2], inner_hud_rect[3]);
+            GenerateBorderCommands(
+                hel.border, hel_pad, player.team_id, dummy_state, batch);
+        }
+    }
+
+    if (hud_tmpl.border.IsEnabled()) {
+        GenerateBorderCommands(
+            hud_tmpl.border,
+            tmpl_pad_rect,
+            player.team_id,
+            dummy_state,
+            batch);
     }
 }
 

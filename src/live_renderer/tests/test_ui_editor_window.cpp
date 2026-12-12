@@ -725,3 +725,29 @@ TEST(UIEditorWindowTest, RenderImGuiDetectsGlobalPropertyEditForUndo) {
 
     ImGui::DestroyContext(ctx);
 }
+
+TEST(UIEditorWindowTest, PlayerHudTemplateTypeAndDowntimeBarElement) {
+    UIConfig ui;
+    UIEditorWindow editor(ui);
+
+    EXPECT_TRUE(editor.ConfirmNewTemplate("Player HUD", "player_hud"));
+    ASSERT_EQ(ui.templates.size(), 1u);
+    EXPECT_EQ(ui.templates[0].type, "player_hud");
+    EXPECT_FLOAT_EQ(ui.templates[0].aspect_ratio[0], 16.0f);
+    EXPECT_FLOAT_EQ(ui.templates[0].aspect_ratio[1], 9.0f);
+
+    const auto available = editor.GetAvailableElementTypes();
+    EXPECT_NE(
+        std::find(
+            available.begin(), available.end(), "player_hud_downtime_bar"),
+        available.end());
+
+    EXPECT_TRUE(editor.ConfirmAddElement("player_hud_downtime_bar"));
+    ASSERT_EQ(ui.templates[0].elements.size(), 1u);
+    const auto& el = ui.templates[0].elements[0];
+    EXPECT_EQ(el.type, "player_hud_downtime_bar");
+    EXPECT_FLOAT_EQ(el.rect[0], 0.30f);
+    EXPECT_FLOAT_EQ(el.rect[1], 0.14f);
+    EXPECT_FLOAT_EQ(el.rect[2], 0.40f);
+    EXPECT_FLOAT_EQ(el.rect[3], 0.03f);
+}

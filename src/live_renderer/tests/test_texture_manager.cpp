@@ -155,4 +155,27 @@ TEST(TextureManagerTest, ResolvesFilterParamsForAliasingModes) {
     EXPECT_EQ(mag_f, GL_NEAREST);
 }
 
+TEST(TextureManagerTest, ComputesEffectiveUvRectFromSubRectAndFitUv) {
+    const auto full = TextureManager::ComputeEffectiveUvRect(
+        {0.0f, 0.0f, 1.0f, 1.0f}, {0.1f, 0.2f, 0.9f, 0.8f});
+    EXPECT_FLOAT_EQ(full[0], 0.1f);
+    EXPECT_FLOAT_EQ(full[1], 0.2f);
+    EXPECT_FLOAT_EQ(full[2], 0.9f);
+    EXPECT_FLOAT_EQ(full[3], 0.8f);
+
+    const auto left_slice = TextureManager::ComputeEffectiveUvRect(
+        {0.0f, 0.0f, 0.3f, 1.0f}, {0.0f, 0.0f, 1.0f, 1.0f});
+    EXPECT_FLOAT_EQ(left_slice[0], 0.0f);
+    EXPECT_FLOAT_EQ(left_slice[1], 0.0f);
+    EXPECT_FLOAT_EQ(left_slice[2], 0.3f);
+    EXPECT_FLOAT_EQ(left_slice[3], 1.0f);
+
+    const auto right_cropped = TextureManager::ComputeEffectiveUvRect(
+        {0.3f, 0.0f, 1.0f, 1.0f}, {0.2f, 0.1f, 0.8f, 0.9f});
+    EXPECT_FLOAT_EQ(right_cropped[0], 0.44f);
+    EXPECT_FLOAT_EQ(right_cropped[1], 0.1f);
+    EXPECT_FLOAT_EQ(right_cropped[2], 0.86f);
+    EXPECT_FLOAT_EQ(right_cropped[3], 0.9f);
+}
+
 }  // namespace live_renderer

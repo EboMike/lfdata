@@ -14,6 +14,8 @@ namespace live_renderer {
 
 constexpr const char* kDefaultProfilePictureAsset = "assets/default_player.png";
 constexpr const char* kDefaultEliminationImageAsset = "assets/x.png";
+constexpr const char* kDefaultDowntimeFullAsset = "assets/downtime-full.png";
+constexpr const char* kDefaultDowntimeEmptyAsset = "assets/downtime-empty.png";
 
 constexpr const char* kDefaultProfilePictureUrl =
     "https://lfstats-modern-images.s3.us-west-1.amazonaws.com/8c3b3ffc-85f7-49aa-a6a0-78ce8b0f658f";

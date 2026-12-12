@@ -66,6 +66,9 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
     s.players[11] = {11, "AlphaCommander", "#101", 1, "commander", 8200, 12, 45, 3, 20, 2, 0, false};
     s.players[12] = {12, "FireHeavy",     "#102", 1, "heavy",     6400, 8,  25, 2, 0,  1, 0, true}; // Rapid fire!
     s.players[13] = {13, "BlazeScout",     "#103", 1, "scout",     4100, 14, 30, 0, 15, 1, 3, false}; // Down
+    s.players[13].hitpoints = 0;
+    s.players[13].downtime_start_ms = 242600;  // 30% of 8000ms elapsed at 245000ms
+    s.players[13].downtime_duration_ms = 8000;
     s.players[14] = {14, "PhoenixMedic",   "#104", 1, "medic",     3300, 18, 12, 0, 10, 1, 0, false};
     s.players[15] = {15, "PyroAmmo",       "#105", 1, "ammo",      2500, 0,  0,  0, 0,  0, 4, false}; // Eliminated
 
@@ -84,6 +87,9 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
     // Earth Players
     s.players[21] = {21, "TerraCommander", "#201", 2, "commander", 7500, 10, 40, 1, 15, 1, 0, false};
     s.players[22] = {22, "StoneHeavy",     "#202", 2, "heavy",     5800, 6,  18, 1, 0,  1, 2, false}; // Resettable
+    s.players[22].hitpoints = 0;
+    s.players[22].downtime_start_ms = 240200;  // 60% of 8000ms elapsed at 245000ms
+    s.players[22].downtime_duration_ms = 8000;
     s.players[23] = {23, "MossScout",      "#203", 2, "scout",     4600, 15, 35, 0, 0,  1, 0, false};
     s.players[24] = {24, "FloraMedic",     "#204", 2, "medic",     2100, 16, 10, 0, 10, 1, 0, false};
     s.players[25] = {25, "RockAmmo",       "#205", 2, "ammo",      1800, 8,  0,  0, 0,  1, 0, false};

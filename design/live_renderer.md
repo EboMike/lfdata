@@ -629,6 +629,17 @@ elements:
   shown, even "0/0").
 - Elimination image
 
+### Player HUD
+
+Render elements used for a player's HUD overlay (`player_hud` template type,
+default 16:9 aspect ratio), evaluated in the context of a single player:
+
+- `player_hud_downtime_bar`: Horizontal downtime progress bar rendered using
+  `assets/downtime-empty.png` on the left (elapsed fraction `[0, progress]`)
+  and `assets/downtime-full.png` on the right (`[progress, 1]`) whenever the
+  player is down (`state` 2 or 3, not `down_by_resupply`, alive, and within
+  `downtime_duration_ms` from `downtime_start_ms`).
+
 ## Effect controls
 
 Depending on the context, UI elements have various properties to determine their
