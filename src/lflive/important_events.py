@@ -140,9 +140,16 @@ def emit_player_life_important_events(
     colored = format_colored_name(name=player.name, rgb=rgb)
 
     if prev_lives > 0 and new_lives <= 0:
+        role_stats = lookup_role_stats(role_name=player.role)
+        role_name = (
+            role_stats.display_name
+            if role_stats is not None
+            else player.role.strip()
+        )
+        prefix = f'{role_name} ' if role_name else ''
         emitter.emit_important_event(
             time_ms=time_ms,
-            message=f'{colored} eliminated',
+            message=f'{prefix}{colored} eliminated',
             event_id=emitter.next_important_event_id(),
         )
         return

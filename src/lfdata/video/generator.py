@@ -1118,10 +1118,15 @@ class VisualElementGenerator:
 
                 if prev_player.lives > 0 and player.lives == 0:
                     p_name = self.entity_names.get(pid, pid)
+                    role_prefix = (
+                        f'{player.role.display_name} '
+                        if player.role is not None
+                        else ''
+                    )
                     self.event_log.append(
                         LFEventLogEntry(
                             time=event.time,
-                            desc=f'{p_name} eliminated',
+                            desc=f'{role_prefix}{p_name} eliminated',
                             is_important=True,
                             actor_id=None,
                             target_id=pid,

@@ -64,7 +64,7 @@ def test_emit_player_life_important_events_medic_and_elimination() -> None:
     )
     assert len(emitter.emitted_lines) == 1
 
-    # Elimination emits "<name> eliminated"
+    # Elimination emits "<role> <name> eliminated" when role is present
     emit_player_life_important_events(
         emitter=emitter,
         game_state=state,
@@ -75,7 +75,22 @@ def test_emit_player_life_important_events_medic_and_elimination() -> None:
     )
     assert (
         f'{DATA_TYPE_IMPORTANT_EVENT}\t20000\t2\t'
-        '<font color="#ff0000">Doc</font> eliminated'
+        'Medic <font color="#ff0000">Doc</font> eliminated'
+    ) in emitter.emitted_lines
+
+    # Elimination without a role omits the role prefix
+    no_role = state.add_player(3, '#P3', 'Anon', 1, '')
+    emit_player_life_important_events(
+        emitter=emitter,
+        game_state=state,
+        player=no_role,
+        prev_lives=1,
+        new_lives=0,
+        time_ms=20500,
+    )
+    assert (
+        f'{DATA_TYPE_IMPORTANT_EVENT}\t20500\t3\t'
+        '<font color="#ff0000">Anon</font> eliminated'
     ) in emitter.emitted_lines
 
     # Safe with None emitter

@@ -331,7 +331,7 @@ def test_ingestor_important_events() -> None:
     ingestor.ingest_line('11\t0003000\t#M1\t15\t0')
     assert (
         f'{DATA_TYPE_IMPORTANT_EVENT}\t3000\t2\t'
-        '<font color="#FF5000">Doc</font> eliminated'
+        'Medic <font color="#FF5000">Doc</font> eliminated'
     ) in emitter.emitted_lines
 
     # Active nuke canceled on mission end

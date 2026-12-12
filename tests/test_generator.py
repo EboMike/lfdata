@@ -5919,3 +5919,70 @@ def test_player_events_medic_hit_suffix() -> None:
     assert hud_p2.player_event_log[1].desc == 'Zapped Player1'
     assert hud_p2.player_event_log[2].desc == 'Zapped by Player1 (Reset)'
 
+
+def test_important_event_elimination_includes_role() -> None:
+    game = LFGame(game_id='sm5_elim_role_test', game_type='SM5')
+    game.entities = [
+        GameEntity(
+            game_id='sm5_elim_role_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=LFRole.HEAVY.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_elim_role_test',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+            category=LFRole.SCOUT.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_elim_role_test',
+            entity_id='P3',
+            desc='Player3',
+            type='player',
+            team_index=1,
+            category=0,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='sm5_elim_role_test',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='sm5_elim_role_test',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    # Scout (P2) starts with 15 lives; 15 downs eliminate P2.
+    # P3 has category=0 (no role); give P3 1 life via PlayerStateHistory or
+    # just check P2 elimination and P3 if eliminated.
+    events = [
+        GameEvent(
+            time=1000 + i * 10000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        )
+        for i in range(15)
+    ]
+    game.events = events
+
+    hud = VisualElementGenerator(game=game, player_name='Player1')
+    elim_descs = [
+        ev.desc for ev in hud.event_log if ev.is_important and 'eliminated' in ev.desc
+    ]
+    assert 'Scout Player2 eliminated' in elim_descs
+

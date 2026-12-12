@@ -556,7 +556,7 @@ def test_fallback_lives_milestones_and_elimination() -> None:
     assert f'{DATA_TYPE_PLAYER_STATE}\t2000\t1\t4\t0' in emitter.emitted_lines
     assert (
         f'{DATA_TYPE_IMPORTANT_EVENT}\t2000\t2\t'
-        '<font color="#ff0000">Doc</font> eliminated'
+        'Medic <font color="#ff0000">Doc</font> eliminated'
     ) in emitter.emitted_lines
 
 
