@@ -15,7 +15,7 @@
 
 namespace live_renderer {
 
-constexpr const char* kLiveRendererVersion = "0.1.142";
+constexpr const char* kLiveRendererVersion = "0.1.143";
 
 }  // namespace live_renderer
 
