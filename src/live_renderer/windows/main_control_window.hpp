@@ -163,6 +163,22 @@ public:
         return static_cast<int64_t>(stream_latency_ms_buf_);
     }
 
+    static constexpr size_t kFocusPlayerSlotCount = 2;
+
+    /**
+     * @brief Returns all focus player slots exposed by Stream Control.
+     *
+     * Each entry pairs the 0-based focus player slot index with its display
+     * label (currently "Focus Player 1" and "Focus Player 2").
+     */
+    static std::vector<std::pair<size_t, std::string>>
+    GetFocusPlayerSlotOptions();
+
+    /**
+     * @brief Returns the Stream Control display label for a slot index.
+     */
+    static std::string GetFocusPlayerSlotLabel(size_t slot_index);
+
     void ClickStreamControl();
     void OpenStreamControlDialog();
     void CloseStreamControlDialog();
@@ -173,6 +189,14 @@ public:
     std::string GetFocusPlayerDropdownText(size_t slot_index) const;
     void SelectFocusPlayer(size_t slot_index, int player_id);
     int GetFocusPlayerId(size_t slot_index) const;
+
+    /**
+     * @brief Looks up the player currently assigned to a focus player slot.
+     *
+     * @param slot_index 0-based Stream Control focus player slot index.
+     * @return The assigned PlayerSnapshot, or std::nullopt if unassigned/missing.
+     */
+    std::optional<PlayerSnapshot> GetFocusPlayer(size_t slot_index) const;
 
     void OpenAboutDialog();
     void CloseAboutDialog();

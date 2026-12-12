@@ -5,6 +5,8 @@
 
 #include "live_renderer/feeds/feed_stream_manager.hpp"
 
+#include "live_renderer/windows/main_control_window.hpp"
+
 #include <algorithm>
 #include <chrono>
 
@@ -88,6 +90,7 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
             StreamEntry entry;
             entry.url = feed.url;
             entry.feed_latency_ms = feed.latency_ms;
+            entry.focus_player_index = feed.focus_player_index;
             entry.reader = CreateReader();
             if (entry.reader) {
                 entry.reader->Open(entry.url);
@@ -99,6 +102,7 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
             entries_.emplace(feed.name, std::move(entry));
         } else {
             it->second.feed_latency_ms = feed.latency_ms;
+            it->second.focus_player_index = feed.focus_player_index;
             it->second.buffer.SetDelayMs(ComputeEffectiveFeedDelayMs(
                 stream_delay_enabled_,
                 stream_latency_ms_,
@@ -158,6 +162,37 @@ std::shared_ptr<IFeedReader> FeedStreamManager::GetReader(
         return nullptr;
     }
     return it->second.reader;
+}
+
+void FeedStreamManager::SetStreamControl(
+    const MainControlWindow* stream_control) {
+    stream_control_ = stream_control;
+}
+
+int FeedStreamManager::GetFocusPlayerIndex(const std::string& feed_name) const {
+    const auto it = entries_.find(feed_name);
+    if (it == entries_.end()) {
+        return -1;
+    }
+    return it->second.focus_player_index;
+}
+
+std::optional<PlayerSnapshot> FeedStreamManager::GetAttachedPlayer(
+    const std::string& feed_name) const {
+    if (!stream_control_) {
+        return std::nullopt;
+    }
+    return GetAttachedPlayer(feed_name, *stream_control_);
+}
+
+std::optional<PlayerSnapshot> FeedStreamManager::GetAttachedPlayer(
+    const std::string& feed_name,
+    const MainControlWindow& stream_control) const {
+    const int focus_index = GetFocusPlayerIndex(feed_name);
+    if (focus_index < 0) {
+        return std::nullopt;
+    }
+    return stream_control.GetFocusPlayer(static_cast<size_t>(focus_index));
 }
 
 void FeedStreamManager::CloseAll() {

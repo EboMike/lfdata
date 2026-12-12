@@ -1469,8 +1469,42 @@ void MainControlWindow::SelectFocusPlayer(size_t slot_index, int player_id) {
     }
 }
 
+std::vector<std::pair<size_t, std::string>>
+MainControlWindow::GetFocusPlayerSlotOptions() {
+    std::vector<std::pair<size_t, std::string>> options;
+    options.reserve(kFocusPlayerSlotCount);
+    for (size_t i = 0; i < kFocusPlayerSlotCount; ++i) {
+        options.emplace_back(i, GetFocusPlayerSlotLabel(i));
+    }
+    return options;
+}
+
+std::string MainControlWindow::GetFocusPlayerSlotLabel(size_t slot_index) {
+    if (slot_index >= kFocusPlayerSlotCount) {
+        return {};
+    }
+    return "Focus Player " + std::to_string(slot_index + 1);
+}
+
 int MainControlWindow::GetFocusPlayerId(size_t slot_index) const {
     return state_store_.GetFocusPlayerId(slot_index);
+}
+
+std::optional<PlayerSnapshot> MainControlWindow::GetFocusPlayer(
+    size_t slot_index) const {
+    const GameStateSnapshot snap = state_store_.GetSnapshot();
+    if (slot_index >= snap.focus_player_ids.size()) {
+        return std::nullopt;
+    }
+    const int pid = snap.focus_player_ids[slot_index];
+    if (pid <= 0) {
+        return std::nullopt;
+    }
+    const auto it = snap.players.find(pid);
+    if (it == snap.players.end() || it->second.is_dummy) {
+        return std::nullopt;
+    }
+    return it->second;
 }
 
 void MainControlWindow::RenderFocusPlayerSelector(
@@ -1518,20 +1552,21 @@ void MainControlWindow::RenderStreamControlModal() {
             &modal_open,
             ImGuiWindowFlags_AlwaysAutoResize)) {
         const auto available_players = GetAvailableFocusPlayers();
-
-        RenderFocusPlayerSelector(
-            "Focus Player 1:",
-            "##FocusPlayer1Dropdown",
-            0,
-            available_players);
-
-        ImGui::Spacing();
-
-        RenderFocusPlayerSelector(
-            "Focus Player 2:",
-            "##FocusPlayer2Dropdown",
-            1,
-            available_players);
+        const auto focus_slots = GetFocusPlayerSlotOptions();
+        for (size_t i = 0; i < focus_slots.size(); ++i) {
+            if (i > 0) {
+                ImGui::Spacing();
+            }
+            const std::string label = focus_slots[i].second + ":";
+            const std::string combo_id =
+                "##FocusPlayer" + std::to_string(focus_slots[i].first + 1) +
+                "Dropdown";
+            RenderFocusPlayerSelector(
+                label.c_str(),
+                combo_id.c_str(),
+                focus_slots[i].first,
+                available_players);
+        }
 
         ImGui::Spacing();
         ImGui::Separator();

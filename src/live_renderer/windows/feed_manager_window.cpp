@@ -6,6 +6,7 @@
 #include "live_renderer/windows/feed_manager_window.hpp"
 
 #include "live_renderer/widgets/file_dialog.hpp"
+#include "live_renderer/windows/main_control_window.hpp"
 
 #include <SDL_opengl.h>
 #include <imgui.h>
@@ -685,6 +686,26 @@ void FeedManagerWindow::RenderFeedDialog() {
     }
 
     ImGui::Spacing();
+    ImGui::TextUnformatted("Focus Player:");
+    ImGui::SetNextItemWidth(380.0f);
+    const std::string focus_preview = GetDialogFocusPlayerDropdownText();
+    if (ImGui::BeginCombo("##FeedFocusPlayer", focus_preview.c_str())) {
+        const auto options = GetFocusPlayerDropdownOptions();
+        for (const auto& [opt_idx, opt_label] : options) {
+            const bool is_selected = (dialog_focus_player_index_ == opt_idx);
+            ImGui::PushID(opt_idx);
+            if (ImGui::Selectable(opt_label.c_str(), is_selected)) {
+                SetDialogFocusPlayerIndex(opt_idx);
+            }
+            if (is_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+
+    ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
@@ -788,12 +809,57 @@ bool FeedManagerWindow::AssignFeedToContainer(
     return changed;
 }
 
+std::vector<std::pair<int, std::string>>
+FeedManagerWindow::GetFocusPlayerDropdownOptions() {
+    std::vector<std::pair<int, std::string>> options;
+    const auto stream_slots = MainControlWindow::GetFocusPlayerSlotOptions();
+    options.reserve(1 + stream_slots.size());
+    options.emplace_back(-1, "No focus player");
+    for (const auto& [slot_idx, slot_label] : stream_slots) {
+        options.emplace_back(static_cast<int>(slot_idx), slot_label);
+    }
+    return options;
+}
+
+int FeedManagerWindow::GetFeedFocusPlayerIndex(size_t index) const {
+    if (index >= feeds_.size()) {
+        return -1;
+    }
+    return feeds_[index].focus_player_index;
+}
+
+bool FeedManagerWindow::AssignFeedFocusPlayer(
+    size_t index,
+    int focus_player_index) {
+    if (index >= feeds_.size()) {
+        return false;
+    }
+    const int normalized = (focus_player_index < 0) ? -1 : focus_player_index;
+    const auto options = GetFocusPlayerDropdownOptions();
+    const bool valid = std::any_of(
+        options.begin(),
+        options.end(),
+        [normalized](const auto& opt) { return opt.first == normalized; });
+    if (!valid) {
+        return false;
+    }
+    if (feeds_[index].focus_player_index == normalized) {
+        return true;
+    }
+    feeds_[index].focus_player_index = normalized;
+    if (callbacks_.on_feeds_changed) {
+        callbacks_.on_feeds_changed(feeds_);
+    }
+    return true;
+}
+
 void FeedManagerWindow::OpenAddFeedDialog() {
     CloseFeedDialogInternal();
     editing_feed_index_ = -1;
     dialog_name_buf_[0] = '\0';
     dialog_url_buf_[0] = '\0';
     SetDialogLatencyMs(0);
+    dialog_focus_player_index_ = -1;
     last_validated_url_.clear();
     dialog_error_message_.clear();
     show_feed_dialog_ = true;
@@ -807,6 +873,9 @@ void FeedManagerWindow::OpenEditFeedDialog(size_t index) {
     std::snprintf(dialog_name_buf_, sizeof(dialog_name_buf_), "%s", feeds_[index].name.c_str());
     std::snprintf(dialog_url_buf_, sizeof(dialog_url_buf_), "%s", feeds_[index].url.c_str());
     SetDialogLatencyMs(feeds_[index].latency_ms);
+    if (!SetDialogFocusPlayerIndex(feeds_[index].focus_player_index)) {
+        dialog_focus_player_index_ = -1;
+    }
     last_validated_url_.clear();
     dialog_error_message_.clear();
     show_feed_dialog_ = true;
@@ -849,6 +918,30 @@ bool FeedManagerWindow::SetDialogLatencyFromText(const std::string& text) {
         dialog_error_message_.clear();
     }
     return true;
+}
+
+bool FeedManagerWindow::SetDialogFocusPlayerIndex(int focus_player_index) {
+    const int normalized = (focus_player_index < 0) ? -1 : focus_player_index;
+    const auto options = GetFocusPlayerDropdownOptions();
+    const bool valid = std::any_of(
+        options.begin(),
+        options.end(),
+        [normalized](const auto& opt) { return opt.first == normalized; });
+    if (!valid) {
+        return false;
+    }
+    dialog_focus_player_index_ = normalized;
+    return true;
+}
+
+std::string FeedManagerWindow::GetDialogFocusPlayerDropdownText() const {
+    const auto options = GetFocusPlayerDropdownOptions();
+    for (const auto& [opt_idx, opt_label] : options) {
+        if (opt_idx == dialog_focus_player_index_) {
+            return opt_label;
+        }
+    }
+    return "No focus player";
 }
 
 bool FeedManagerWindow::StartDialogAutomaticLatency(
@@ -994,7 +1087,8 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     }
     dialog_latency_ms_ = parsed_latency_ms;
 
-    FeedConfig cfg{name, url, dialog_latency_ms_};
+    FeedConfig cfg{
+        name, url, dialog_latency_ms_, dialog_focus_player_index_};
     bool ui_changed = false;
     if (editing_feed_index_ >= 0 &&
         editing_feed_index_ < static_cast<int>(feeds_.size())) {
@@ -1098,6 +1192,7 @@ void FeedManagerWindow::CloseFeedDialogInternal() {
     }
     show_feed_dialog_ = false;
     pending_open_feed_dialog_ = false;
+    dialog_focus_player_index_ = -1;
     editing_feed_index_ = -1;
     SetDialogLatencyMs(0);
     last_validated_url_.clear();

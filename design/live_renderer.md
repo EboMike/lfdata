@@ -746,6 +746,9 @@ Underneath, it has buttons with the following options:
   assigning the first two slots of the global focus player list in
   `GameStateSnapshot` (`focus_player_ids`, which supports any number of focus
   players and resets when a session is cleared or reset).
+  `MainControlWindow::GetFocusPlayerSlotOptions()` defines the focus player
+  slots shared with Feed Settings, and `MainControlWindow::GetFocusPlayer()`
+  resolves the `PlayerSnapshot` for a given slot index.
 - **Quit**: Terminate the program, with a confirmation dialog.
 
 The main window also has a menu:
@@ -791,11 +794,16 @@ is closed, so any feed is immediately ready when assigned to a container.
 
 Clicking on "Add new feed" opens a dialog to add a feed. The dialog has a "Name"
 edit field, a text field for the RTSP/RTMP URL or video file path (with a
-"Browse..." button to pick a local video file, which plays on repeat), and a
-"Latency (ms)" text field (defaulting to `0`). Underneath the latency field are
+"Browse..." button to pick a local video file, which plays on repeat), a
+"Latency (ms)" text field (defaulting to `0`), and a "Focus Player" dropdown
+listing "No focus player" (`-1`) plus every focus player slot available in
+Stream Control (currently "Focus Player 1" and "Focus Player 2", stored by
+0-based `focus_player_index` in `FeedConfig`). Underneath the latency field are
 two buttons, "Automatic latency" and "Manual latency", which launch the existing
 automatic or manual latency measurement flow to determine and update the feed's
-latency setting. There are "OK" and "Cancel" buttons at the bottom.
+latency setting. `FeedStreamManager::GetAttachedPlayer()` looks up the stream's
+configured `focus_player_index` and resolves the corresponding `PlayerSnapshot`
+through Stream Control. There are "OK" and "Cancel" buttons at the bottom.
 
 The dialog will validate the URL and connect after the URL has been entered, and
 show an error text underneath the text field if the URL is invalid.

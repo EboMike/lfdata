@@ -701,4 +701,173 @@ TEST(FeedStreamManagerTest, BuffersAndDelaysFeedFramesInMemory) {
     EXPECT_EQ(out_rgba[0], 200);
 }
 
+TEST(FeedManagerWindowTest, FeedFocusPlayerDefaultsToNoneAndRoundTrips) {
+    FeedConfig default_feed;
+    EXPECT_EQ(default_feed.focus_player_index, -1);
+
+    const std::string temp_path = "test_global_config_feed_focus_player.yaml";
+    GlobalConfig cfg;
+    cfg.feeds.push_back({"Cam Unassigned", "rtsp://192.168.1.10/live"});
+    cfg.feeds.push_back({"Cam FP1", "rtmp://192.168.1.11/live", 100, 0});
+    cfg.feeds.push_back({"Cam FP2", "rtsp://192.168.1.12/live", 250, 1});
+
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(temp_path, cfg));
+
+    GlobalConfig loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(temp_path, loaded));
+    ASSERT_EQ(loaded.feeds.size(), 3u);
+    EXPECT_EQ(loaded.feeds[0].focus_player_index, -1);
+    EXPECT_EQ(loaded.feeds[1].focus_player_index, 0);
+    EXPECT_EQ(loaded.feeds[2].focus_player_index, 1);
+    std::filesystem::remove(temp_path);
+
+    // Legacy YAML without focus_player_index field defaults to -1
+    const std::string legacy_path = "test_global_config_legacy_focus.yaml";
+    {
+        std::ofstream ofs(legacy_path);
+        ofs << "feeds:\n"
+            << "  - name: Legacy Cam\n"
+            << "    url: rtsp://10.0.0.5/stream\n"
+            << "    latency_ms: 40\n";
+    }
+    GlobalConfig legacy_loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(legacy_path, legacy_loaded));
+    ASSERT_EQ(legacy_loaded.feeds.size(), 1u);
+    EXPECT_EQ(legacy_loaded.feeds[0].focus_player_index, -1);
+    std::filesystem::remove(legacy_path);
+}
+
+TEST(
+    FeedManagerWindowTest,
+    FeedDialogFocusPlayerDropdownMatchesStreamControlAndPersists) {
+    const auto dropdown_opts = FeedManagerWindow::GetFocusPlayerDropdownOptions();
+    const auto stream_slots = MainControlWindow::GetFocusPlayerSlotOptions();
+    ASSERT_EQ(dropdown_opts.size(), 1u + stream_slots.size());
+    EXPECT_EQ(dropdown_opts[0].first, -1);
+    EXPECT_EQ(dropdown_opts[0].second, "No focus player");
+    EXPECT_EQ(dropdown_opts[1].first, 0);
+    EXPECT_EQ(dropdown_opts[1].second, "Focus Player 1");
+    EXPECT_EQ(dropdown_opts[2].first, 1);
+    EXPECT_EQ(dropdown_opts[2].second, "Focus Player 2");
+
+    std::vector<FeedConfig> feeds;
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+    int feeds_changed_count = 0;
+    mgr.SetCallbacks({
+        .on_feeds_changed = [&](const std::vector<FeedConfig>&) {
+            ++feeds_changed_count;
+        }
+    });
+
+    mgr.OpenAddFeedDialog();
+    EXPECT_EQ(mgr.GetDialogFocusPlayerIndex(), -1);
+    EXPECT_EQ(mgr.GetDialogFocusPlayerDropdownText(), "No focus player");
+
+    EXPECT_FALSE(mgr.SetDialogFocusPlayerIndex(99));
+    EXPECT_EQ(mgr.GetDialogFocusPlayerIndex(), -1);
+
+    mgr.SetDialogFields("Player Cam 1", "rtsp://10.0.0.10/cam1");
+    EXPECT_TRUE(mgr.SetDialogFocusPlayerIndex(0));
+    EXPECT_EQ(mgr.GetDialogFocusPlayerIndex(), 0);
+    EXPECT_EQ(mgr.GetDialogFocusPlayerDropdownText(), "Focus Player 1");
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].focus_player_index, 0);
+    EXPECT_EQ(mgr.GetFeedFocusPlayerIndex(0), 0);
+    EXPECT_EQ(feeds_changed_count, 1);
+
+    mgr.OpenEditFeedDialog(0);
+    EXPECT_EQ(mgr.GetDialogFocusPlayerIndex(), 0);
+    EXPECT_EQ(mgr.GetDialogFocusPlayerDropdownText(), "Focus Player 1");
+    EXPECT_TRUE(mgr.SetDialogFocusPlayerIndex(1));
+    EXPECT_EQ(mgr.GetDialogFocusPlayerDropdownText(), "Focus Player 2");
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    EXPECT_EQ(feeds[0].focus_player_index, 1);
+    EXPECT_EQ(feeds_changed_count, 2);
+
+    // Direct assignment validates index and clears back to No focus player
+    EXPECT_FALSE(mgr.AssignFeedFocusPlayer(0, 5));
+    EXPECT_EQ(feeds[0].focus_player_index, 1);
+    EXPECT_TRUE(mgr.AssignFeedFocusPlayer(0, -1));
+    EXPECT_EQ(feeds[0].focus_player_index, -1);
+    EXPECT_EQ(feeds_changed_count, 3);
+}
+
+TEST(FeedStreamManagerTest, GetAttachedPlayerResolvesThroughStreamControl) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow control_win(
+        "test_stream_attached_player_cfg.yaml",
+        global_cfg,
+        ui_cfg,
+        store,
+        client);
+
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 101);
+    store.UpdateTeamDescription(2, "Earth", "#A0FF00", 102);
+    store.UpdatePlayerDescription(12, "Alpha", "#102", 1, "scout");
+    store.UpdatePlayerDescription(21, "Beta", "#201", 2, "heavy");
+
+    std::vector<FakeFeedReader*> created_readers;
+    FeedStreamManager stream_mgr([&]() {
+        auto r = std::make_unique<FakeFeedReader>();
+        created_readers.push_back(r.get());
+        return r;
+    });
+    stream_mgr.SetStreamControl(&control_win);
+
+    std::vector<FeedConfig> feeds = {
+        {"Cam Unassigned", "rtsp://10.0.0.1/cam0", 0, -1},
+        {"Cam P1", "rtsp://10.0.0.1/cam1", 0, 0},
+        {"Cam P2", "rtsp://10.0.0.1/cam2", 0, 1},
+    };
+    stream_mgr.SetFeeds(feeds);
+
+    EXPECT_EQ(stream_mgr.GetFocusPlayerIndex("Cam Unassigned"), -1);
+    EXPECT_EQ(stream_mgr.GetFocusPlayerIndex("Cam P1"), 0);
+    EXPECT_EQ(stream_mgr.GetFocusPlayerIndex("Cam P2"), 1);
+    EXPECT_EQ(stream_mgr.GetFocusPlayerIndex("Missing"), -1);
+
+    // No focus players selected in Stream Control yet
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam Unassigned").has_value());
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam P1").has_value());
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam P2").has_value());
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Missing").has_value());
+
+    // Select Focus Player 1 and Focus Player 2 in Stream Control
+    control_win.SelectFocusPlayer(0, 12);
+    control_win.SelectFocusPlayer(1, 21);
+
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam Unassigned").has_value());
+    const auto p1 = stream_mgr.GetAttachedPlayer("Cam P1");
+    ASSERT_TRUE(p1.has_value());
+    EXPECT_EQ(p1->id, 12);
+    EXPECT_EQ(p1->name, "Alpha");
+
+    const auto p2 = stream_mgr.GetAttachedPlayer("Cam P2");
+    ASSERT_TRUE(p2.has_value());
+    EXPECT_EQ(p2->id, 21);
+    EXPECT_EQ(p2->name, "Beta");
+
+    // Reassigning focus_player_index updates lookup without reconnecting stream
+    ASSERT_EQ(created_readers.size(), 3u);
+    feeds[1].focus_player_index = 1;
+    stream_mgr.SetFeeds(feeds);
+    EXPECT_EQ(created_readers[1]->open_calls, 1);
+    const auto reassigned = stream_mgr.GetAttachedPlayer("Cam P1", control_win);
+    ASSERT_TRUE(reassigned.has_value());
+    EXPECT_EQ(reassigned->id, 21);
+    EXPECT_EQ(reassigned->name, "Beta");
+
+    // Clearing Focus Player 2 in Stream Control clears attached player lookup
+    control_win.SelectFocusPlayer(1, 0);
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam P1").has_value());
+    EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam P2").has_value());
+}
+
 }  // namespace

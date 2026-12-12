@@ -201,6 +201,7 @@ int main(int argc, char* argv[]) {
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
     live_renderer::FeedStreamManager feed_stream_manager;
+    feed_stream_manager.SetStreamControl(&control_window);
     feed_stream_manager.SetFeeds(global_cfg.feeds);
     feed_stream_manager.SetStreamDelay(
         global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);

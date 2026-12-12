@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,8 +21,11 @@
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/feeds/delayed_feed_buffer.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
+#include "live_renderer/state/game_state_snapshot.hpp"
 
 namespace live_renderer {
+
+class MainControlWindow;
 
 /**
  * @brief Owns and maintains persistent IFeedReader instances for all feeds.
@@ -83,6 +87,32 @@ public:
         int64_t now_ms = -1);
 
     /**
+     * @brief Sets the Stream Control instance used to resolve focus players.
+     */
+    void SetStreamControl(const MainControlWindow* stream_control);
+
+    /**
+     * @brief Returns the configured focus player index for a stream (-1 if none).
+     */
+    int GetFocusPlayerIndex(const std::string& feed_name) const;
+
+    /**
+     * @brief Looks up the focus player currently attached to a stream.
+     *
+     * Uses the stream's configured focus_player_index and resolves the actual
+     * player via the configured Stream Control instance.
+     */
+    std::optional<PlayerSnapshot> GetAttachedPlayer(
+        const std::string& feed_name) const;
+
+    /**
+     * @brief Looks up the focus player attached to a stream via Stream Control.
+     */
+    std::optional<PlayerSnapshot> GetAttachedPlayer(
+        const std::string& feed_name,
+        const MainControlWindow& stream_control) const;
+
+    /**
      * @brief Closes all active feed readers and clears internal state.
      */
     void CloseAll();
@@ -93,6 +123,7 @@ private:
     struct StreamEntry {
         std::string url;
         int64_t feed_latency_ms = 0;
+        int focus_player_index = -1;
         std::shared_ptr<IFeedReader> reader;
         int64_t disconnected_since_ms = -1;
         DelayedFeedBuffer buffer;
@@ -106,6 +137,7 @@ private:
     int64_t reconnect_interval_ms_ = kDefaultReconnectIntervalMs;
     bool stream_delay_enabled_ = false;
     int64_t stream_latency_ms_ = 0;
+    const MainControlWindow* stream_control_ = nullptr;
     std::unordered_map<std::string, StreamEntry> entries_;
 };
 

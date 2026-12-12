@@ -93,6 +93,10 @@ bool ConfigSerializer::LoadGlobalConfig(
                 if (feed_node["latency_ms"]) {
                     feed.latency_ms = feed_node["latency_ms"].as<int64_t>();
                 }
+                if (feed_node["focus_player_index"]) {
+                    feed.focus_player_index = std::max(
+                        -1, feed_node["focus_player_index"].as<int>());
+                }
                 if (!feed.name.empty() || !feed.url.empty()) {
                     out_config.feeds.push_back(std::move(feed));
                 }
@@ -145,6 +149,10 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
                 out << YAML::Key << "url" << YAML::Value << feed.url;
                 out << YAML::Key << "latency_ms" << YAML::Value
                     << feed.latency_ms;
+                if (feed.focus_player_index >= 0) {
+                    out << YAML::Key << "focus_player_index" << YAML::Value
+                        << feed.focus_player_index;
+                }
                 out << YAML::EndMap;
             }
             out << YAML::EndSeq;

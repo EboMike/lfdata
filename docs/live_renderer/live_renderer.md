@@ -179,15 +179,18 @@ looping video files shown in a responsive grid:
 
 * Click **Add new feed** to open **Feed Settings** and enter a **Name**,
   either an **RTSP/RTMP URL** or pick a local **Video File** using
-  **Browse...** (video files play on repeat as a feed), and an optional
-  **Latency (ms)** offset (defaults to `0`). The dialog validates and previews
-  the stream live.
+  **Browse...** (video files play on repeat as a feed), an optional
+  **Latency (ms)** offset (defaults to `0`), and an optional **Focus Player**
+  assignment (`No focus player`, `Focus Player 1`, or `Focus Player 2`,
+  matching the focus player slots in **Stream Control**). The dialog validates
+  and previews the stream live.
 * Use **Automatic latency** (measures delay directly against the feed's stream
   using the red/green detector) or **Manual latency** (5-second countdown with
   beep and space/button response) inside **Feed Settings** to measure and
   populate **Latency (ms)** for that feed.
 * Click any feed cell in the grid to edit its **Name**, **RTSP/RTMP URL**,
-  **Video File**, or **Latency (ms)**, or click **Remove** to delete it.
+  **Video File**, **Latency (ms)**, or **Focus Player**, or click **Remove** to
+  delete it.
 * Use the container dropdown under a feed's name to assign that feed to one of
   the feed containers configured in the UI layout (or `(None)` to unassign it).
 

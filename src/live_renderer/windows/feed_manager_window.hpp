@@ -16,6 +16,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "live_renderer/config/global_config.hpp"
@@ -104,6 +105,17 @@ public:
     std::vector<std::string> GetFeedContainerNames() const;
     std::string GetAssignedContainerForFeed(size_t index) const;
     bool AssignFeedToContainer(size_t index, const std::string& container_name);
+    int GetFeedFocusPlayerIndex(size_t index) const;
+    bool AssignFeedFocusPlayer(size_t index, int focus_player_index);
+
+    /**
+     * @brief Returns all focus player dropdown options for Feed Settings.
+     *
+     * Index -1 maps to "No focus player", followed by every focus player slot
+     * exposed by Stream Control (e.g. 0 -> "Focus Player 1", etc.).
+     */
+    static std::vector<std::pair<int, std::string>>
+    GetFocusPlayerDropdownOptions();
 
     void OpenAddFeedDialog();
     void OpenEditFeedDialog(size_t index);
@@ -114,11 +126,16 @@ public:
     void SetDialogFields(const std::string& name, const std::string& url);
     void SetDialogLatencyMs(int64_t latency_ms);
     bool SetDialogLatencyFromText(const std::string& text);
+    bool SetDialogFocusPlayerIndex(int focus_player_index);
     std::string GetDialogName() const { return dialog_name_buf_; }
     std::string GetDialogUrl() const { return dialog_url_buf_; }
     int64_t GetDialogLatencyMs() const { return dialog_latency_ms_; }
     std::string GetDialogLatencyText() const { return dialog_latency_buf_; }
     bool IsDialogLatencyValid() const { return dialog_latency_valid_; }
+    int GetDialogFocusPlayerIndex() const {
+        return dialog_focus_player_index_;
+    }
+    std::string GetDialogFocusPlayerDropdownText() const;
     std::string GetDialogError() const { return dialog_error_message_; }
     FeedConnectionState GetDialogConnectionState() const;
 
@@ -213,6 +230,7 @@ private:
     int64_t dialog_latency_ms_ = 0;
     char dialog_latency_buf_[64]{"0"};
     bool dialog_latency_valid_ = true;
+    int dialog_focus_player_index_ = -1;
     std::string last_validated_url_;
     std::string dialog_error_message_;
     std::shared_ptr<IFeedReader> dialog_preview_reader_;

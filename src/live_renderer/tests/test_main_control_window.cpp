@@ -222,7 +222,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.143");
+        MainControlWindow::GetApplicationVersion(), "0.1.144");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -905,8 +905,18 @@ TEST(MainControlWindowTest, StreamControlDialogAndFocusPlayers) {
     EXPECT_EQ(available[2].first, 11);
     EXPECT_EQ(available[2].second, "Zed");
 
+    // Stream Control exposes Focus Player 1 and Focus Player 2 slot options
+    const auto slots = MainControlWindow::GetFocusPlayerSlotOptions();
+    ASSERT_EQ(slots.size(), 2u);
+    EXPECT_EQ(slots[0].first, 0u);
+    EXPECT_EQ(slots[0].second, "Focus Player 1");
+    EXPECT_EQ(slots[1].first, 1u);
+    EXPECT_EQ(slots[1].second, "Focus Player 2");
+
     EXPECT_EQ(win.GetFocusPlayerId(0), 0);
     EXPECT_EQ(win.GetFocusPlayerId(1), 0);
+    EXPECT_FALSE(win.GetFocusPlayer(0).has_value());
+    EXPECT_FALSE(win.GetFocusPlayer(1).has_value());
     EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "(None)");
     EXPECT_EQ(win.GetFocusPlayerDropdownText(1), "(None)");
 
@@ -916,6 +926,10 @@ TEST(MainControlWindowTest, StreamControlDialogAndFocusPlayers) {
     EXPECT_EQ(last_cb_player, 21);
     EXPECT_EQ(win.GetFocusPlayerId(0), 0);
     EXPECT_EQ(win.GetFocusPlayerId(1), 21);
+    EXPECT_FALSE(win.GetFocusPlayer(0).has_value());
+    ASSERT_TRUE(win.GetFocusPlayer(1).has_value());
+    EXPECT_EQ(win.GetFocusPlayer(1)->id, 21);
+    EXPECT_EQ(win.GetFocusPlayer(1)->name, "Beta");
     EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "(None)");
     EXPECT_EQ(win.GetFocusPlayerDropdownText(1), "Beta");
     EXPECT_EQ(store.GetSnapshot().focus_player_ids, (std::vector<int>{0, 21}));
@@ -925,6 +939,9 @@ TEST(MainControlWindowTest, StreamControlDialogAndFocusPlayers) {
     EXPECT_EQ(last_cb_slot, 0u);
     EXPECT_EQ(last_cb_player, 12);
     EXPECT_EQ(win.GetFocusPlayerId(0), 12);
+    ASSERT_TRUE(win.GetFocusPlayer(0).has_value());
+    EXPECT_EQ(win.GetFocusPlayer(0)->id, 12);
+    EXPECT_EQ(win.GetFocusPlayer(0)->name, "alpha");
     EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "alpha");
     EXPECT_EQ(
         store.GetSnapshot().focus_player_ids, (std::vector<int>{12, 21}));
@@ -951,6 +968,7 @@ TEST(MainControlWindowTest, StreamControlDialogAndFocusPlayers) {
     // Session reset clears focus players
     store.ResetSession();
     EXPECT_TRUE(store.GetSnapshot().focus_player_ids.empty());
+    EXPECT_FALSE(win.GetFocusPlayer(0).has_value());
     EXPECT_EQ(win.GetFocusPlayerDropdownText(0), "(None)");
 }
 

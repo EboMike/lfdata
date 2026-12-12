@@ -25,6 +25,7 @@ struct FeedConfig {
     std::string name;
     std::string url;
     int64_t latency_ms = 0;
+    int focus_player_index = -1;  // 0-based Stream Control focus player index (-1 = none)
 
     bool operator==(const FeedConfig& other) const = default;
 };
