@@ -256,6 +256,8 @@ class LFReplayHandlersMixin:
 
         if event.event_type == SM5_EVENT_MISSILE_BASE_DESTROY:
             self._decrement_missiles(event.actor_entity_id)
+            if actor:
+                actor.missiles_hit += 1
         elif event.event_type == SM5_EVENT_DESTROY_BASE:
             self._decrement_shots(event.actor_entity_id)
 

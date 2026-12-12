@@ -341,8 +341,10 @@ def test_replay_missile_decrements_and_penalties() -> None:
     # Commmander starts with 5 missiles.
     # Fires 4: at 1000 (missile miss), 2000 (missile base miss),
     # 3000 (missile base damage), and 5000 (missile base destroy).
-    # Resulting missiles: 5 - 4 = 1.
+    # Resulting missiles: 5 - 4 = 1, with 2 hits (base damage + base destroy).
     assert cmd_state.missiles == 1
+    assert cmd_state.missiles_fired == 4
+    assert cmd_state.missiles_hit == 2
 
     # Score:
     # Capturing base awards 1001 points.
