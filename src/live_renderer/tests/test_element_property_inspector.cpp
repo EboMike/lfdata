@@ -445,3 +445,64 @@ TEST_F(
     EXPECT_FLOAT_EQ(el.opacity, 0.75f);
     EXPECT_EQ(el.aliasing, "bilinear");
 }
+
+TEST_F(
+    ElementPropertyInspectorTest,
+    RenderPlayerHudInspectorAndSourceHelpers) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 4;
+    hud_tmpl.name = "Main HUD";
+    hud_tmpl.type = "player_hud";
+    ui_config.templates.push_back(hud_tmpl);
+
+    std::vector<FeedConfig> feeds = {
+        {"GoPro 1", "rtmp://127.0.0.1:1935/live/gp1", 0, 0},
+        {"GoPro 2", "rtmp://127.0.0.1:1935/live/gp2", 0, 1},
+    };
+
+    ElementConfig el;
+    el.type = "player_hud";
+    el.player_hud_template_id = 4;
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
+        "(None)");
+
+    ElementPropertyInspector::SelectPlayerHudFocusPlayer(el, 0);
+    EXPECT_EQ(el.focus_player_index, 0);
+    EXPECT_TRUE(el.feed_name.empty());
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
+        "Focus Player 1");
+
+    ElementPropertyInspector::SelectPlayerHudFeed(el, "GoPro 2");
+    EXPECT_EQ(el.focus_player_index, -1);
+    EXPECT_EQ(el.feed_name, "GoPro 2");
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
+        "Feed: GoPro 2");
+
+    ElementPropertyInspector::SelectPlayerHudFeed(el, "Removed Feed");
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
+        "Feed: Removed Feed (missing)");
+
+    ElementPropertyInspector::ClearPlayerHudSource(el);
+    EXPECT_EQ(el.focus_player_index, -1);
+    EXPECT_TRUE(el.feed_name.empty());
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
+        "(None)");
+
+    ElementPropertyInspector::SelectPlayerHudFocusPlayer(el, 1);
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config, {}, feeds);
+    }
+    ImGui::End();
+    ImGui::Render();
+
+    EXPECT_EQ(el.player_hud_template_id, 4);
+    EXPECT_EQ(el.focus_player_index, 1);
+}

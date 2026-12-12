@@ -167,7 +167,11 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   `Logarithmic`], and `Opacity`), `map` (`Map Definition YAML` file path and
   `Map Image Element` dropdown selecting a named `user_image` in the window),
   `player_hud_downtime_bar` (`Opacity` and `Aliasing` for the `player_hud`
-  downtime bar), and player down effects (**Shake on Down** for
+  downtime bar), `player_hud` (**Player HUD Template** selecting a `player_hud`
+  template and **Player Source** selecting `(None)`, a Stream Control focus
+  player such as `Focus Player 1` / `Focus Player 2`, or a live feed whose
+  attached focus player provides the player context), and player down effects
+  (**Shake on Down** for
   all elements with a player context—including `team_scorecard` /
   `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`
   and `player_profile` templates, and standalone player elements—and **Dim

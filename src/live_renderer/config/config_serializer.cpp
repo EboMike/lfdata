@@ -355,6 +355,13 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["player_profile_template_id"]) {
         el.player_profile_template_id = node["player_profile_template_id"].as<int>();
     }
+    if (node["player_hud_template_id"]) {
+        el.player_hud_template_id = node["player_hud_template_id"].as<int>();
+    }
+    if (node["focus_player_index"]) {
+        el.focus_player_index = std::max(
+            -1, node["focus_player_index"].as<int>());
+    }
     if (node["change_animation"]) {
         el.change_animation = node["change_animation"].as<std::string>();
         el.player_change_animation = el.change_animation;
@@ -603,6 +610,14 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     if (el.tilt != 10.0f) out << YAML::Key << "tilt" << YAML::Value << el.tilt;
     if (el.team_index >= 0) {
         out << YAML::Key << "team_index" << YAML::Value << el.team_index;
+    }
+    if (el.player_hud_template_id >= 0) {
+        out << YAML::Key << "player_hud_template_id" << YAML::Value
+            << el.player_hud_template_id;
+    }
+    if (el.focus_player_index >= 0) {
+        out << YAML::Key << "focus_player_index" << YAML::Value
+            << el.focus_player_index;
     }
     if (el.type == "game_scorecard" || el.type == "team_scorecard" || el.type == "team_roster") {
         out << YAML::Key << "orientation" << YAML::Value << el.orientation;

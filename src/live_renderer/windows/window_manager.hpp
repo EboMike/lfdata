@@ -194,9 +194,7 @@ public:
     /**
      * @brief Sets the shared FeedStreamManager used for persistent feed readers.
      */
-    void SetFeedStreamManager(FeedStreamManager* stream_manager) {
-        stream_manager_ = stream_manager;
-    }
+    void SetFeedStreamManager(FeedStreamManager* stream_manager);
 
     /**
      * @brief Gets the current preferences manager pointer.

@@ -108,6 +108,7 @@ GameStateSnapshot MockGameState::CreateMockSM5State() {
 
     s.player_rankings_by_team[1] = {11, 12, 13, 14, 15};
     s.player_rankings_by_team[2] = {21, 22, 23, 24, 25};
+    s.focus_player_ids = {13, 22};
 
     s.event_scroller = {
         {230000, "<font color=\"#FF5000\">AlphaCommander</font> zaps <font color=\"#A0FF00\">TerraCommander</font>"},

@@ -10,8 +10,10 @@
 #include "live_renderer/components/list_animation_tracker.hpp"
 #include "live_renderer/components/messages_display_tracker.hpp"
 #include "live_renderer/components/shake_tracker.hpp"
+#include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/map_definition.hpp"
 #include "live_renderer/config/ui_config.hpp"
+#include "live_renderer/feeds/feed_stream_manager.hpp"
 #include "live_renderer/render/render_batch.hpp"
 #include "live_renderer/state/game_state_snapshot.hpp"
 
@@ -38,6 +40,11 @@ public:
     int GetHeight() const { return config_.rect[3]; }
 
     void SetDimensions(int width, int height);
+
+    void SetFeeds(const std::vector<FeedConfig>& feeds) { feeds_ = feeds; }
+    void SetFeedStreamManager(const FeedStreamManager* stream_manager) {
+        stream_manager_ = stream_manager;
+    }
 
     void SetPreviewTemplate(const TemplateConfig& tmpl) {
         preview_template_ = tmpl;
@@ -112,6 +119,14 @@ public:
         const GameStateSnapshot& state,
         int64_t current_time_ms,
         RenderBatch& batch) const;
+
+    /**
+     * @brief Resolves the player attached to a player_hud element via focus
+     *        player index or assigned feed.
+     */
+    std::optional<PlayerSnapshot> ResolvePlayerForPlayerHud(
+        const ElementConfig& element,
+        const GameStateSnapshot& state) const;
 
     /**
      * @brief Computes downtime elapsed progress [0, 1) if player is down.
@@ -209,6 +224,8 @@ private:
 
     WindowConfig config_;
     const UIConfig& ui_config_;
+    std::vector<FeedConfig> feeds_;
+    const FeedStreamManager* stream_manager_ = nullptr;
     std::optional<TemplateConfig> preview_template_;
     mutable ListAnimationTracker list_animation_tracker_;
     mutable MessagesDisplayTracker messages_display_tracker_;

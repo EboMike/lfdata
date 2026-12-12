@@ -238,9 +238,13 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
     UndoEntry pre_snapshot = CaptureUndoSnapshot();
     ElementConfig el;
     el.type = type_name;
-    el.rect = (type_name == "player_hud_downtime_bar")
-        ? std::array<float, 4>{0.30f, 0.14f, 0.40f, 0.03f}
-        : std::array<float, 4>{0.05f, 0.05f, 0.40f, 0.10f};
+    if (type_name == "player_hud_downtime_bar") {
+        el.rect = {0.30f, 0.14f, 0.40f, 0.03f};
+    } else if (type_name == "player_hud") {
+        el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    } else {
+        el.rect = {0.05f, 0.05f, 0.40f, 0.10f};
+    }
 
     if (selected_template_id_ < 0) {
         if (active_window_index_ >= 0 && active_window_index_ < static_cast<int>(ui_config_.windows.size())) {

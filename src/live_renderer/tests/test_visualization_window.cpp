@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/network/protocol_parser.hpp"
+#include "live_renderer/network/tcp_consumer_client.hpp"
 #include "live_renderer/state/live_state_store.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
+#include "live_renderer/windows/main_control_window.hpp"
 #include "live_renderer/windows/visualization_window.hpp"
 
 using namespace live_renderer;
@@ -3340,5 +3342,123 @@ TEST(VisualizationWindowTest, PlayerHudDowntimeBarRendersProgressAndStates) {
     }
     EXPECT_TRUE(saw_empty);
     EXPECT_TRUE(saw_full);
+}
+
+TEST(
+    VisualizationWindowTest,
+    TopLevelPlayerHudElementResolvesFeedOrFocusPlayerContext) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 40;
+    hud_tmpl.name = "GoPro HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig bar;
+    bar.type = "player_hud_downtime_bar";
+    bar.rect = {0.30f, 0.14f, 0.40f, 0.03f};
+    hud_tmpl.elements.push_back(bar);
+    ui.templates.push_back(hud_tmpl);
+
+    GlobalConfig global_cfg;
+    global_cfg.feeds = {
+        {"GoPro 1", "rtmp://127.0.0.1:1935/live/gp1", 0, 0},
+        {"GoPro 2", "rtmp://127.0.0.1:1935/live/gp2", 0, 1},
+        {"Arena Cam", "rtsp://10.0.0.1/arena", 0, -1},
+    };
+
+    LiveStateStore store;
+    store.ResetSession();
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 101);
+    store.UpdateTeamDescription(2, "Earth", "#A0FF00", 102);
+    store.UpdatePlayerDescription(11, "Ace", "#101", 1, "scout");
+    store.UpdatePlayerLives(11, 10);
+    store.UpdatePlayerDescription(21, "Beta", "#201", 2, "heavy");
+    store.UpdatePlayerLives(21, 10);
+    // Player 11 is down at 30% (2400ms of 8000ms), Player 21 is up
+    store.UpdatePlayerState(11, 3, false, 1000);
+    store.SetFocusPlayer(0, 11);
+    store.SetFocusPlayer(1, 21);
+
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow control_win(
+        "test_vis_hud_ctrl.yaml", global_cfg, ui, store, client);
+
+    FeedStreamManager stream_mgr([]() {
+        return std::make_unique<RtspFeedReader>();
+    });
+    stream_mgr.SetStreamControl(&control_win);
+    stream_mgr.SetFeeds(global_cfg.feeds);
+
+    GameStateSnapshot snap = store.GetSnapshot();
+    snap.game_start_time_local_ms = 1000;
+    const int64_t t_30pct = 4400;  // 1000 + 3400 -> 2400ms elapsed
+
+    // 1. Focus player index 0 (Player 11, down at 30%) renders downtime bar
+    WindowConfig wcfg_focus;
+    wcfg_focus.id = 91;
+    wcfg_focus.rect = {0, 0, 1280, 720};
+    ElementConfig hud_focus;
+    hud_focus.type = "player_hud";
+    hud_focus.player_hud_template_id = 40;
+    hud_focus.focus_player_index = 0;
+    hud_focus.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_focus.background.enabled = true;
+    hud_focus.background.color = "#112233";
+    wcfg_focus.elements.push_back(hud_focus);
+
+    VisualizationWindow win_focus(wcfg_focus, ui);
+    const auto batch_focus = win_focus.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_focus.commands.size(), 3u);  // bg + empty + full
+    EXPECT_EQ(
+        batch_focus.commands[1].texture_asset, kDefaultDowntimeEmptyAsset);
+    EXPECT_NEAR(batch_focus.commands[1].uv_rect[2], 0.3f, 0.001f);
+    EXPECT_EQ(
+        batch_focus.commands[2].texture_asset, kDefaultDowntimeFullAsset);
+
+    // 2. Focus player index 1 (Player 21, UP) renders bg but no downtime bar
+    wcfg_focus.elements[0].focus_player_index = 1;
+    win_focus.SetConfig(wcfg_focus);
+    const auto batch_up = win_focus.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_up.commands.size(), 1u);
+    EXPECT_EQ(batch_up.commands[0].type, RenderCommand::Type::SolidQuad);
+
+    // 3. Feed "GoPro 1" resolves through FeedStreamManager -> Focus Player 1 -> Player 11
+    WindowConfig wcfg_feed;
+    wcfg_feed.id = 92;
+    wcfg_feed.rect = {0, 0, 1280, 720};
+    ElementConfig hud_feed;
+    hud_feed.type = "player_hud";
+    hud_feed.player_hud_template_id = 40;
+    hud_feed.feed_name = "GoPro 1";
+    hud_feed.rect = {0.5f, 0.0f, 0.5f, 1.0f};
+    hud_feed.background.enabled = true;
+    hud_feed.background.color = "#112233";
+    wcfg_feed.elements.push_back(hud_feed);
+
+    VisualizationWindow win_feed(wcfg_feed, ui);
+    win_feed.SetFeeds(global_cfg.feeds);
+    win_feed.SetFeedStreamManager(&stream_mgr);
+    const auto batch_feed = win_feed.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_feed.commands.size(), 3u);
+    EXPECT_EQ(batch_feed.commands[1].texture_asset, kDefaultDowntimeEmptyAsset);
+    // Located inside right half [640..1280]: x = 640 + 0.30*640 = 832
+    EXPECT_FLOAT_EQ(batch_feed.commands[1].pixel_rect[0], 832.0f);
+
+    // 4. Feed "Arena Cam" has no focus player -> resolves to nothing (even bg omitted)
+    wcfg_feed.elements[0].feed_name = "Arena Cam";
+    win_feed.SetConfig(wcfg_feed);
+    const auto batch_unassigned = win_feed.GenerateBatch(snap, t_30pct);
+    EXPECT_TRUE(batch_unassigned.commands.empty());
+
+    // 5. Fallback via SetFeeds alone (without FeedStreamManager) also resolves feed->player
+    wcfg_feed.elements[0].feed_name = "GoPro 1";
+    VisualizationWindow win_feeds_only(wcfg_feed, ui);
+    win_feeds_only.SetFeeds(global_cfg.feeds);
+    const auto batch_feeds_only = win_feeds_only.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_feeds_only.commands.size(), 3u);
+    EXPECT_EQ(
+        batch_feeds_only.commands[1].texture_asset, kDefaultDowntimeEmptyAsset);
 }
 

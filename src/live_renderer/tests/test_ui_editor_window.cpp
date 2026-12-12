@@ -750,4 +750,20 @@ TEST(UIEditorWindowTest, PlayerHudTemplateTypeAndDowntimeBarElement) {
     EXPECT_FLOAT_EQ(el.rect[1], 0.14f);
     EXPECT_FLOAT_EQ(el.rect[2], 0.40f);
     EXPECT_FLOAT_EQ(el.rect[3], 0.03f);
+
+    // Top-level window context exposes player_hud element
+    editor.DoneWithTemplate();
+    const auto top_types = editor.GetAvailableElementTypes();
+    EXPECT_NE(
+        std::find(top_types.begin(), top_types.end(), "player_hud"),
+        top_types.end());
+    EXPECT_TRUE(editor.ConfirmAddElement("player_hud"));
+    ASSERT_FALSE(ui.windows[editor.GetActiveWindowIndex()].elements.empty());
+    const auto& top_hud =
+        ui.windows[editor.GetActiveWindowIndex()].elements.back();
+    EXPECT_EQ(top_hud.type, "player_hud");
+    EXPECT_FLOAT_EQ(top_hud.rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(top_hud.rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(top_hud.rect[2], 1.0f);
+    EXPECT_FLOAT_EQ(top_hud.rect[3], 1.0f);
 }

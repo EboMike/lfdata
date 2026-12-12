@@ -13,6 +13,7 @@
 #include "live_renderer/widgets/file_dialog.hpp"
 #include "live_renderer/widgets/font_dialog.hpp"
 #include "live_renderer/widgets/slider_float_with_input.hpp"
+#include "live_renderer/windows/main_control_window.hpp"
 
 namespace live_renderer {
 
@@ -178,6 +179,8 @@ void ElementPropertyInspector::Render(
     RenderMapControls(element, ui_config, active_window_index);
     ImGui::Spacing();
     RenderScorecardControls(element, ui_config);
+    ImGui::Spacing();
+    RenderPlayerHudControls(element, ui_config, feeds);
     ImGui::Spacing();
     RenderBackgroundControls(element);
     ImGui::Spacing();
@@ -1307,6 +1310,137 @@ void ElementPropertyInspector::RenderScorecardControls(
         SliderFloatWithInput::Render(
             "Vertical Spacing", &element.vertical_spacing,
             -50.0f, 50.0f, "px");
+    }
+}
+
+std::string ElementPropertyInspector::GetPlayerHudSourceLabel(
+    const ElementConfig& element,
+    const std::vector<FeedConfig>& feeds) {
+    if (element.focus_player_index >= 0) {
+        const std::string slot_label =
+            MainControlWindow::GetFocusPlayerSlotLabel(
+                static_cast<size_t>(element.focus_player_index));
+        if (!slot_label.empty()) {
+            return slot_label;
+        }
+        return "Focus Player " +
+            std::to_string(element.focus_player_index + 1);
+    }
+    if (!element.feed_name.empty()) {
+        const bool found = std::any_of(
+            feeds.begin(),
+            feeds.end(),
+            [&](const FeedConfig& f) { return f.name == element.feed_name; });
+        return found
+            ? ("Feed: " + element.feed_name)
+            : ("Feed: " + element.feed_name + " (missing)");
+    }
+    return "(None)";
+}
+
+void ElementPropertyInspector::SelectPlayerHudFocusPlayer(
+    ElementConfig& element,
+    int focus_player_index) {
+    element.focus_player_index =
+        (focus_player_index >= 0) ? focus_player_index : -1;
+    element.feed_name.clear();
+}
+
+void ElementPropertyInspector::SelectPlayerHudFeed(
+    ElementConfig& element,
+    const std::string& feed_name) {
+    element.feed_name = feed_name;
+    element.focus_player_index = -1;
+}
+
+void ElementPropertyInspector::ClearPlayerHudSource(ElementConfig& element) {
+    element.feed_name.clear();
+    element.focus_player_index = -1;
+}
+
+void ElementPropertyInspector::RenderPlayerHudControls(
+    ElementConfig& element,
+    const UIConfig& ui_config,
+    const std::vector<FeedConfig>& feeds) {
+    if (element.type != "player_hud") {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader(
+            "Player HUD Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+        std::vector<std::pair<int, std::string>> hud_tmpls;
+        hud_tmpls.push_back({-1, "None (-1)"});
+        for (const auto& t : ui_config.templates) {
+            if (t.type == "player_hud") {
+                hud_tmpls.push_back(
+                    {t.id, "#" + std::to_string(t.id) + ": " + t.name});
+            }
+        }
+        int cur_hud_idx = 0;
+        for (size_t i = 0; i < hud_tmpls.size(); ++i) {
+            if (hud_tmpls[i].first == element.player_hud_template_id) {
+                cur_hud_idx = static_cast<int>(i);
+            }
+        }
+        std::vector<const char*> hud_names;
+        hud_names.reserve(hud_tmpls.size());
+        for (const auto& h : hud_tmpls) {
+            hud_names.push_back(h.second.c_str());
+        }
+        if (ImGui::Combo(
+                "Player HUD Template",
+                &cur_hud_idx,
+                hud_names.data(),
+                static_cast<int>(hud_names.size()))) {
+            element.player_hud_template_id = hud_tmpls[cur_hud_idx].first;
+        }
+
+        const std::string preview = GetPlayerHudSourceLabel(element, feeds);
+        if (ImGui::BeginCombo("Player Source##hud_source", preview.c_str())) {
+            const bool none_selected =
+                (element.focus_player_index < 0 && element.feed_name.empty());
+            if (ImGui::Selectable("(None)", none_selected)) {
+                ClearPlayerHudSource(element);
+            }
+            if (none_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+
+            const auto focus_slots =
+                MainControlWindow::GetFocusPlayerSlotOptions();
+            for (const auto& [slot_idx, slot_label] : focus_slots) {
+                const bool is_selected =
+                    (element.focus_player_index == static_cast<int>(slot_idx));
+                ImGui::PushID(static_cast<int>(slot_idx));
+                if (ImGui::Selectable(slot_label.c_str(), is_selected)) {
+                    SelectPlayerHudFocusPlayer(
+                        element, static_cast<int>(slot_idx));
+                }
+                if (is_selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+                ImGui::PopID();
+            }
+
+            if (!feeds.empty()) {
+                ImGui::Separator();
+                for (size_t i = 0; i < feeds.size(); ++i) {
+                    const bool is_selected =
+                        (element.focus_player_index < 0 &&
+                         element.feed_name == feeds[i].name);
+                    const std::string label = "Feed: " + feeds[i].name;
+                    ImGui::PushID(10000 + static_cast<int>(i));
+                    if (ImGui::Selectable(label.c_str(), is_selected)) {
+                        SelectPlayerHudFeed(element, feeds[i].name);
+                    }
+                    if (is_selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndCombo();
+        }
     }
 }
 

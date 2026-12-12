@@ -314,17 +314,24 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     EXPECT_TRUE(mgr.GetAssignedContainerForFeed(1).empty());
     EXPECT_TRUE(ui_cfg.windows[1].elements[0].feed_name.empty());
 
-    // Renaming and removing an assigned feed updates UIConfig
+    // Renaming and removing an assigned feed updates UIConfig (feed & player_hud)
+    ElementConfig hud_el;
+    hud_el.type = "player_hud";
+    hud_el.feed_name = "Cam 1";
+    ui_cfg.windows[0].elements.push_back(hud_el);
+
     EXPECT_TRUE(mgr.AssignFeedToContainer(0, "PiP Overlay"));
     EXPECT_EQ(ui_cfg.templates[0].elements[0].feed_name, "Cam 1");
     mgr.OpenEditFeedDialog(0);
     mgr.SetDialogFields("Cam 1 Renamed", "rtsp://10.0.0.1/stream1");
     EXPECT_TRUE(mgr.ConfirmFeedDialog());
     EXPECT_EQ(ui_cfg.templates[0].elements[0].feed_name, "Cam 1 Renamed");
+    EXPECT_EQ(ui_cfg.windows[0].elements.back().feed_name, "Cam 1 Renamed");
 
     mgr.OpenEditFeedDialog(0);
     EXPECT_TRUE(mgr.RemoveEditingFeed());
     EXPECT_TRUE(ui_cfg.templates[0].elements[0].feed_name.empty());
+    EXPECT_TRUE(ui_cfg.windows[0].elements.back().feed_name.empty());
 }
 
 TEST(FeedStreamManagerTest, ConnectsImmediatelyMaintainsAndSharesReaders) {

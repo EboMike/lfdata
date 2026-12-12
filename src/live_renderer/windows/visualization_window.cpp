@@ -88,7 +88,8 @@ bool IsTopLevelPlayerElementType(const std::string& type) {
         type != "messages_display" &&
         type != "team_logo" &&
         type != "team_name" &&
-        type != "map";
+        type != "map" &&
+        type != "player_hud";
 }
 
 void EmitTeamNameElementCommands(
@@ -508,7 +509,8 @@ void VisualizationWindow::GenerateElementCommands(
 
     if (resolved_el.type != "team_scorecard" &&
         resolved_el.type != "game_scorecard" &&
-        resolved_el.type != "team_roster") {
+        resolved_el.type != "team_roster" &&
+        resolved_el.type != "player_hud") {
         GenerateBackgroundCommands(
             resolved_el.background,
             pad_px_rect,
@@ -771,6 +773,58 @@ void VisualizationWindow::GenerateElementCommands(
             }
             batch.commands.push_back(cmd);
         }
+    } else if (resolved_el.type == "player_hud") {
+        const TemplateConfig* hud_tmpl =
+            FindTemplate(resolved_el.player_hud_template_id);
+        if (!hud_tmpl || hud_tmpl->type != "player_hud") {
+            return;
+        }
+        const auto resolved_player =
+            ResolvePlayerForPlayerHud(resolved_el, state);
+        if (!resolved_player.has_value()) {
+            return;
+        }
+        if (resolved_el.shake_on_down.IsEnabled()) {
+            const std::string el_key = std::to_string(config_.id) +
+                "_top_player_hud_z_" +
+                std::to_string(resolved_el.z_position) +
+                "_" + std::to_string(resolved_el.rect[0]) +
+                "_" + std::to_string(resolved_el.rect[1]);
+            const auto el_shake = ComputeShakeOffset(
+                shake_tracker_,
+                el_key,
+                ShouldShakeOnDown(*resolved_player),
+                resolved_el.shake_on_down,
+                current_time_ms);
+            content_px_rect[0] += el_shake.first;
+            content_px_rect[1] += el_shake.second;
+            pad_px_rect[0] += el_shake.first;
+            pad_px_rect[1] += el_shake.second;
+        }
+        if (resolved_el.background.enabled) {
+            GenerateBackgroundCommands(
+                resolved_el.background,
+                pad_px_rect,
+                resolved_player->team_id,
+                state,
+                batch);
+        }
+        RenderPlayerHud(
+            *hud_tmpl,
+            *resolved_player,
+            content_px_rect,
+            state,
+            current_time_ms,
+            batch);
+        if (resolved_el.border.IsEnabled()) {
+            GenerateBorderCommands(
+                resolved_el.border,
+                pad_px_rect,
+                resolved_player->team_id,
+                state,
+                batch);
+        }
+        return;
     } else if (resolved_el.type == "player_hud_downtime_bar") {
         const PlayerSnapshot hud_player =
             ResolvePlayerHudPreviewPlayer(state);
@@ -1866,6 +1920,50 @@ void VisualizationWindow::RenderPlayerProfileCard(
             }
         }
     }
+}
+
+std::optional<PlayerSnapshot> VisualizationWindow::ResolvePlayerForPlayerHud(
+    const ElementConfig& element,
+    const GameStateSnapshot& state) const {
+    int focus_idx = element.focus_player_index;
+    if (focus_idx < 0 && !element.feed_name.empty()) {
+        if (stream_manager_) {
+            const auto attached =
+                stream_manager_->GetAttachedPlayer(element.feed_name);
+            if (attached.has_value()) {
+                const auto pit = state.players.find(attached->id);
+                if (pit != state.players.end() && !pit->second.is_dummy) {
+                    return pit->second;
+                }
+                if (!state.in_session) {
+                    return attached;
+                }
+            }
+            focus_idx = stream_manager_->GetFocusPlayerIndex(element.feed_name);
+        }
+        if (focus_idx < 0) {
+            for (const auto& feed : feeds_) {
+                if (feed.name == element.feed_name) {
+                    focus_idx = feed.focus_player_index;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (focus_idx < 0 ||
+        static_cast<size_t>(focus_idx) >= state.focus_player_ids.size()) {
+        return std::nullopt;
+    }
+    const int pid = state.focus_player_ids[static_cast<size_t>(focus_idx)];
+    if (pid <= 0) {
+        return std::nullopt;
+    }
+    const auto it = state.players.find(pid);
+    if (it == state.players.end() || it->second.is_dummy) {
+        return std::nullopt;
+    }
+    return it->second;
 }
 
 std::optional<float> VisualizationWindow::ComputeDowntimeProgress(

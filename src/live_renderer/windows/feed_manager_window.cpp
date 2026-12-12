@@ -29,6 +29,24 @@ constexpr float kCellNameHeight = 24.0f;
 constexpr float kCellDropdownPadding = 8.0f;
 
 template <typename Callback>
+void ForEachFeedNamedElement(UIConfig& ui_config, Callback&& cb) {
+    for (auto& win : ui_config.windows) {
+        for (auto& el : win.elements) {
+            if (el.type == "feed" || el.type == "player_hud") {
+                cb(el);
+            }
+        }
+    }
+    for (auto& tpl : ui_config.templates) {
+        for (auto& el : tpl.elements) {
+            if (el.type == "feed" || el.type == "player_hud") {
+                cb(el);
+            }
+        }
+    }
+}
+
+template <typename Callback>
 void ForEachFeedElement(UIConfig& ui_config, Callback&& cb) {
     for (auto& win : ui_config.windows) {
         for (auto& el : win.elements) {
@@ -1096,7 +1114,7 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
         const std::string old_name = feeds_[idx].name;
         feeds_[idx] = cfg;
         if (ui_config_ && !old_name.empty() && old_name != cfg.name) {
-            ForEachFeedElement(*ui_config_, [&](ElementConfig& el) {
+            ForEachFeedNamedElement(*ui_config_, [&](ElementConfig& el) {
                 if (el.feed_name == old_name) {
                     el.feed_name = cfg.name;
                     ui_changed = true;
@@ -1153,7 +1171,7 @@ bool FeedManagerWindow::RemoveEditingFeed() {
     const std::string removed_name = feeds_[idx].name;
     bool ui_changed = false;
     if (ui_config_ && !removed_name.empty()) {
-        ForEachFeedElement(*ui_config_, [&](ElementConfig& el) {
+        ForEachFeedNamedElement(*ui_config_, [&](ElementConfig& el) {
             if (el.feed_name == removed_name) {
                 el.feed_name.clear();
                 ui_changed = true;

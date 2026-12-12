@@ -22,6 +22,7 @@ inline constexpr const char* const kTopLevelElementTypes[] = {
     "team_scorecard",
     "game_scorecard",
     "team_roster",
+    "player_hud",
     "event_scroller",
     "important_game_messages"
 };

@@ -111,6 +111,19 @@ void WindowManager::SetCallerDirectory(const std::string& dir) {
 
 void WindowManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
     feeds_ = feeds;
+    for (auto& inst : instances_) {
+        if (inst.vis_window) {
+            inst.vis_window->SetFeeds(feeds_);
+        }
+    }
+    for (auto& w : windows_) {
+        if (w) {
+            w->SetFeeds(feeds_);
+        }
+    }
+    if (template_instance_ && template_instance_->vis_window) {
+        template_instance_->vis_window->SetFeeds(feeds_);
+    }
     for (auto it = feed_slots_.begin(); it != feed_slots_.end(); ) {
         auto cfg_it = std::find_if(
             feeds_.begin(),
@@ -128,6 +141,23 @@ void WindowManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
         } else {
             ++it;
         }
+    }
+}
+
+void WindowManager::SetFeedStreamManager(FeedStreamManager* stream_manager) {
+    stream_manager_ = stream_manager;
+    for (auto& inst : instances_) {
+        if (inst.vis_window) {
+            inst.vis_window->SetFeedStreamManager(stream_manager_);
+        }
+    }
+    for (auto& w : windows_) {
+        if (w) {
+            w->SetFeedStreamManager(stream_manager_);
+        }
+    }
+    if (template_instance_ && template_instance_->vis_window) {
+        template_instance_->vis_window->SetFeedStreamManager(stream_manager_);
     }
 }
 
@@ -327,13 +357,18 @@ void WindowManager::CreateWindowInstance(
     instance.gl_context = gl_ctx;
     instance.vis_window =
         std::make_unique<VisualizationWindow>(effective_config, ui_config);
+    instance.vis_window->SetFeeds(feeds_);
+    instance.vis_window->SetFeedStreamManager(stream_manager_);
     instance.is_minimized = false;
 #ifdef _WIN32
     instance.native_hwnd = ExtractNativeHwnd(sdl_win);
 #endif
 
-    windows_.push_back(
-        std::make_unique<VisualizationWindow>(effective_config, ui_config));
+    auto vis_copy =
+        std::make_unique<VisualizationWindow>(effective_config, ui_config);
+    vis_copy->SetFeeds(feeds_);
+    vis_copy->SetFeedStreamManager(stream_manager_);
+    windows_.push_back(std::move(vis_copy));
     instances_.push_back(std::move(instance));
 }
 
@@ -500,8 +535,11 @@ void WindowManager::SyncWithConfig(const UIConfig& ui_config) {
 
     windows_.clear();
     for (const auto& inst : instances_) {
-        windows_.push_back(std::make_unique<VisualizationWindow>(
-            inst.vis_window->GetConfig(), ui_config));
+        auto vis_copy = std::make_unique<VisualizationWindow>(
+            inst.vis_window->GetConfig(), ui_config);
+        vis_copy->SetFeeds(feeds_);
+        vis_copy->SetFeedStreamManager(stream_manager_);
+        windows_.push_back(std::move(vis_copy));
     }
 }
 
@@ -579,6 +617,8 @@ void WindowManager::SyncTemplateWindow(
         template_instance_->gl_context = gl_ctx;
         template_instance_->vis_window =
             std::make_unique<VisualizationWindow>(cfg, ui_config_);
+        template_instance_->vis_window->SetFeeds(feeds_);
+        template_instance_->vis_window->SetFeedStreamManager(stream_manager_);
         template_instance_->vis_window->SetPreviewTemplate(*tmpl);
         template_instance_->is_minimized = false;
     } else {

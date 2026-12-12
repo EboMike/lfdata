@@ -127,6 +127,8 @@ struct ElementConfig {
     int row_template_id = -1;                     // Template ID for scorecard row
     int header_template_id = -1;                  // Template ID for scorecard header row
     int player_profile_template_id = -1;          // Template ID for player profile
+    int player_hud_template_id = -1;              // Template ID for player HUD
+    int focus_player_index = -1;                  // 0-based Stream Control focus slot (-1 = unset)
     // Animation: "none", "linear", "ease-in-and-ease-out"
     std::string change_animation = "none";
     float animation_duration = 0.5f;              // Duration in seconds

@@ -310,6 +310,18 @@ player on one team.
   Medic, breaking ties by team roster index).
 - **Player profile Template**
 
+### Player HUD
+
+A top-level element (`player_hud`) that renders a `player_hud` template in the
+context of a resolved player:
+
+- **Player HUD Template**: ID of a `player_hud` template.
+- **Player Source**: Either a Stream Control focus player slot
+  (`focus_player_index`, e.g. Focus Player 1 or Focus Player 2) or a configured
+  live feed (`feed_name`), which resolves the attached player via the feed's
+  `focus_player_index` and Stream Control. If no player resolves, nothing is
+  rendered.
+
 ### Event scroller
 
 A list of recent event messages. It scrolls up as new events are being added to

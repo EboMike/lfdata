@@ -768,6 +768,58 @@ TEST(ConfigSerializerTest, RoundTripPlayerHudTemplateAndDowntimeBar) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripTopLevelPlayerHudElement) {
+    const std::string ui_path = "test_player_hud_top_level_ui.yaml";
+    UIConfig ui;
+
+    TemplateConfig tmpl;
+    tmpl.id = 12;
+    tmpl.name = "HUD Tmpl";
+    tmpl.type = "player_hud";
+    ui.templates.push_back(tmpl);
+
+    WindowConfig win;
+    win.id = 1;
+    win.title = "Main";
+
+    ElementConfig hud_focus;
+    hud_focus.type = "player_hud";
+    hud_focus.player_hud_template_id = 12;
+    hud_focus.focus_player_index = 1;
+    hud_focus.rect = {0.0f, 0.0f, 0.5f, 1.0f};
+    win.elements.push_back(hud_focus);
+
+    ElementConfig hud_feed;
+    hud_feed.type = "player_hud";
+    hud_feed.player_hud_template_id = 12;
+    hud_feed.feed_name = "GoPro 1";
+    hud_feed.rect = {0.5f, 0.0f, 0.5f, 1.0f};
+    win.elements.push_back(hud_feed);
+
+    ui.windows.push_back(win);
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.windows.size(), 1u);
+    ASSERT_EQ(loaded.windows[0].elements.size(), 2u);
+
+    const auto& l_focus = loaded.windows[0].elements[0];
+    EXPECT_EQ(l_focus.type, "player_hud");
+    EXPECT_EQ(l_focus.player_hud_template_id, 12);
+    EXPECT_EQ(l_focus.focus_player_index, 1);
+    EXPECT_TRUE(l_focus.feed_name.empty());
+
+    const auto& l_feed = loaded.windows[0].elements[1];
+    EXPECT_EQ(l_feed.type, "player_hud");
+    EXPECT_EQ(l_feed.player_hud_template_id, 12);
+    EXPECT_EQ(l_feed.focus_player_index, -1);
+    EXPECT_EQ(l_feed.feed_name, "GoPro 1");
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

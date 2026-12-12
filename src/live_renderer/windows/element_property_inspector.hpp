@@ -102,6 +102,32 @@ public:
      */
     static std::string RgbaToHex(const float rgba[4]);
 
+    /**
+     * @brief Returns the display label for a player_hud element's player source.
+     */
+    static std::string GetPlayerHudSourceLabel(
+        const ElementConfig& element,
+        const std::vector<FeedConfig>& feeds);
+
+    /**
+     * @brief Assigns a Stream Control focus player index to a player_hud element.
+     */
+    static void SelectPlayerHudFocusPlayer(
+        ElementConfig& element,
+        int focus_player_index);
+
+    /**
+     * @brief Assigns a live feed to a player_hud element.
+     */
+    static void SelectPlayerHudFeed(
+        ElementConfig& element,
+        const std::string& feed_name);
+
+    /**
+     * @brief Clears both feed and focus player source on a player_hud element.
+     */
+    static void ClearPlayerHudSource(ElementConfig& element);
+
 private:
     void RenderHeaderAndActions(
         const ElementConfig& element,
@@ -130,6 +156,10 @@ private:
         int active_window_index);
     void RenderScorecardControls(
         ElementConfig& element, const UIConfig& ui_config);
+    void RenderPlayerHudControls(
+        ElementConfig& element,
+        const UIConfig& ui_config,
+        const std::vector<FeedConfig>& feeds);
     void RenderBackgroundControls(ElementConfig& element);
     void RenderBackgroundSection(
         const char* title,
