@@ -1805,6 +1805,9 @@ class VisualElementGenerator:
             variables['player_role'] = ''
             variables['player_score'] = ''
 
+        diff_text, _ = self._compute_team_score_diff(teams=teams)
+        variables['team_score_diff'] = diff_text
+
         # Laserball variables
         if self.game.is_laserball:
             if teams:
@@ -2415,9 +2418,47 @@ class VisualElementGenerator:
         if el_centre:
             elements.append(el_centre)
 
+        diff_text, ahead_color = self._compute_team_score_diff(teams=teams)
+        diff_segments: list[tuple[str, str | None]] | None = (
+            [(diff_text, ahead_color)] if diff_text else None
+        )
+        el_diff = self._create_ui_element(
+            'team_score_diff',
+            text=diff_text,
+            element_type='text',
+            text_segments=diff_segments,
+        )
+        if el_diff:
+            elements.append(el_diff)
+
         self._add_laserball_global_hud_elements(
             elements=elements, teams=teams, players=players
         )
+
+    def _compute_team_score_diff(
+        self, teams: dict[int, LFReplayTeamState] | None
+    ) -> tuple[str, str | None]:
+        """Computes the absolute score difference and leading team color.
+
+        Returns an empty string and None for Laserball games, fewer than two
+        teams, or tied scores.
+
+        Args:
+            teams: Current team states mapping, or None.
+
+        Returns:
+            tuple[str, str | None]: Formatted absolute difference string and
+                the leading team's RGB hex color (or None).
+        """
+        if self.game.is_laserball or not teams or len(teams) < 2:
+            return ('', None)
+        sorted_teams = sorted(teams.values(), key=lambda t: t.team_index)
+        team_a, team_b = sorted_teams[0], sorted_teams[1]
+        diff = abs(team_a.score - team_b.score)
+        if diff == 0:
+            return ('', None)
+        ahead_team = team_a if team_a.score > team_b.score else team_b
+        return (str(diff), ahead_team.color_rgb)
 
     def _add_laserball_global_hud_elements(
         self,

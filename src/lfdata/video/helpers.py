@@ -336,6 +336,13 @@ DEFAULT_CONFIG: dict[str, object] = {
             'align': 'left',
             'style': {'size': 20},
         },
+        'team_score_diff': {
+            'enabled': False,
+            'x': 0.5,
+            'y': 0.1,
+            'align': 'center',
+            'style': {'size': 24},
+        },
         'team_scores': {
             'enabled': True,
             'x': 0.02,

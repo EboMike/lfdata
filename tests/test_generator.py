@@ -5986,3 +5986,154 @@ def test_important_event_elimination_includes_role() -> None:
     ]
     assert 'Scout Player2 eliminated' in elim_descs
 
+
+def test_team_score_diff_element() -> None:
+    game = LFGame(game_id='sm5_score_diff_test', game_type='SM5')
+    game.entities = [
+        GameEntity(
+            game_id='sm5_score_diff_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=LFRole.HEAVY.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_score_diff_test',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+            category=LFRole.SCOUT.role_id,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='sm5_score_diff_test',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='sm5_score_diff_test',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    # t=1000: P1 zaps P2 (+100 to team 0, -20 to team 1 -> diff 120, Fire ahead)
+    # t=3000: P2 zaps P1 (+100 to team 1, -20 to team 0 -> tied 80-80 -> empty)
+    # t=5000: P2 zaps P1 (+100 to team 1, -20 to team 0 -> diff 120, Earth ahead)
+    game.events = [
+        GameEvent(
+            time=1000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        ),
+        GameEvent(
+            time=3000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+        GameEvent(
+            time=5000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+    ]
+
+    cfg = {
+        'elements': {
+            'team_score_diff': {
+                'enabled': True,
+                'x': 0.5,
+                'y': 0.1,
+            }
+        }
+    }
+    hud = VisualElementGenerator(game=game, player_name='Player1', config=cfg)
+
+    def _get_diff_el(t_ms: int):
+        els = hud.generate_at(t_ms)
+        return next(
+            (e for e in els if e.formatted_text == '{{ team_score_diff }}'),
+            None,
+        )
+
+    el_1500 = _get_diff_el(1500)
+    assert el_1500 is not None
+    assert el_1500.text == '120'
+    assert el_1500.text_segments == [('120', '#FF5000')]
+
+    el_3500 = _get_diff_el(3500)
+    assert el_3500 is not None
+    assert el_3500.text == ''
+    assert el_3500.text_segments is None
+
+    el_5500 = _get_diff_el(5500)
+    assert el_5500 is not None
+    assert el_5500.text == '120'
+    assert el_5500.text_segments == [('120', '#00FF00')]
+
+    # Laserball always returns empty string for team_score_diff.
+    lb_game = LFGame(game_id='lb_score_diff_test', game_type='Laserball')
+    lb_game.entities = [
+        GameEntity(
+            game_id='lb_score_diff_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+        ),
+        GameEntity(
+            game_id='lb_score_diff_test',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+        ),
+    ]
+    lb_game.teams = [
+        GameTeam(
+            game_id='lb_score_diff_test',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='lb_score_diff_test',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    lb_game.events = [
+        GameEvent(
+            time=1000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P1',
+        )
+    ]
+    lb_hud = VisualElementGenerator(
+        game=lb_game, player_name='Player1', config=cfg
+    )
+    lb_els = lb_hud.generate_at(1500)
+    lb_diff = next(
+        (e for e in lb_els if e.formatted_text == '{{ team_score_diff }}'),
+        None,
+    )
+    assert lb_diff is not None
+    assert lb_diff.text == ''
+    assert lb_diff.text_segments is None
+
