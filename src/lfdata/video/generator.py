@@ -40,6 +40,7 @@ from lfdata.model.gametypes.laserball_events import (
 from lfdata.model.gametypes.sm5_constants import SM5_SPECIAL_POINTS_NUKE
 from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_NUKE,
+    SM5_EVENT_ACTIVATE_RAPID_FIRE,
     SM5_EVENT_AMMO_BOOST,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
@@ -1059,6 +1060,10 @@ class VisualElementGenerator:
             elif et == SM5_EVENT_PENALTY:
                 if actor_id == self.entity_id:
                     msg = 'Received a penalty'
+
+            elif et == SM5_EVENT_ACTIVATE_RAPID_FIRE:
+                if actor_id == self.entity_id:
+                    msg = 'Activated rapid fire'
 
             elif et == LASERBALL_EVENT_BLOCK:
                 if actor_id == self.entity_id:

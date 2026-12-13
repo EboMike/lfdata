@@ -21,6 +21,7 @@ from lfdata.model.gametypes.laserball_events import (
 )
 from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_NUKE,
+    SM5_EVENT_ACTIVATE_RAPID_FIRE,
     SM5_EVENT_BASE_AWARDED,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DESTROY_BASE,
@@ -6136,4 +6137,61 @@ def test_team_score_diff_element() -> None:
     assert lb_diff is not None
     assert lb_diff.text == ''
     assert lb_diff.text_segments is None
+
+
+def test_player_events_activate_rapid_fire() -> None:
+    game = LFGame(game_id='sm5_rapid_fire_ev', game_type='SM5')
+    game.entities = [
+        GameEntity(
+            game_id='sm5_rapid_fire_ev',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=LFRole.SCOUT.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_rapid_fire_ev',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+            category=LFRole.SCOUT.role_id,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='sm5_rapid_fire_ev',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='sm5_rapid_fire_ev',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    game.events = [
+        GameEvent(
+            time=2000,
+            event_type=SM5_EVENT_ACTIVATE_RAPID_FIRE,
+            actor_entity_id='P1',
+        ),
+        GameEvent(
+            time=4000,
+            event_type=SM5_EVENT_ACTIVATE_RAPID_FIRE,
+            actor_entity_id='P2',
+        ),
+    ]
+
+    hud_p1 = VisualElementGenerator(game=game, player_name='Player1')
+    assert len(hud_p1.player_event_log) == 1
+    assert hud_p1.player_event_log[0].time == 2000
+    assert hud_p1.player_event_log[0].desc == 'Activated rapid fire'
 
