@@ -741,10 +741,21 @@ TEST(UIEditorWindowTest, PlayerHudTemplateTypeAndDowntimeBarElement) {
         std::find(
             available.begin(), available.end(), "player_hud_downtime_bar"),
         available.end());
+    EXPECT_NE(
+        std::find(available.begin(), available.end(), "player_hud_border"),
+        available.end());
+
+    EXPECT_TRUE(editor.ConfirmAddElement("player_hud_border"));
+    ASSERT_EQ(ui.templates[0].elements.size(), 1u);
+    EXPECT_EQ(ui.templates[0].elements[0].type, "player_hud_border");
+    EXPECT_FLOAT_EQ(ui.templates[0].elements[0].rect[0], 0.0f);
+    EXPECT_FLOAT_EQ(ui.templates[0].elements[0].rect[1], 0.0f);
+    EXPECT_FLOAT_EQ(ui.templates[0].elements[0].rect[2], 1.0f);
+    EXPECT_FLOAT_EQ(ui.templates[0].elements[0].rect[3], 1.0f);
 
     EXPECT_TRUE(editor.ConfirmAddElement("player_hud_downtime_bar"));
-    ASSERT_EQ(ui.templates[0].elements.size(), 1u);
-    const auto& el = ui.templates[0].elements[0];
+    ASSERT_EQ(ui.templates[0].elements.size(), 2u);
+    const auto& el = ui.templates[0].elements[1];
     EXPECT_EQ(el.type, "player_hud_downtime_bar");
     EXPECT_FLOAT_EQ(el.rect[0], 0.30f);
     EXPECT_FLOAT_EQ(el.rect[1], 0.14f);

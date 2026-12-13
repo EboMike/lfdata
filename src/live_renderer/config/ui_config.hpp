@@ -150,6 +150,16 @@ struct ElementConfig {
     std::string momentum_scale = "linear";        // "linear" or "logarithmic"
     std::string map_definition_file;              // For map: path to map definition YAML file
     std::string map_image_name;                   // For map: name of referenced user_image element
+    // player_hud_border options
+    float border_duration_hp_s = 0.5f;
+    float border_duration_down_s = 1.0f;
+    float border_max_scale = 1.2f;
+    std::string border_color_zapped_hp = "#ffff00";
+    std::string border_color_resupplied = "#ffffff";
+    std::string border_color_other = "#ff0000";
+    std::string border_color_penalty = "#ffff00";
+    std::string border_color_ball_carrier = "#0000ff";
+    float border_ball_pulse_speed = 1.0f;
 
     bool operator==(const ElementConfig&) const = default;
 };

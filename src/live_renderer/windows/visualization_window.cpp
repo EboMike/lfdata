@@ -838,6 +838,19 @@ void VisualizationWindow::GenerateElementCommands(
             batch.commands.resize(cmd_start_idx);
             return;
         }
+    } else if (resolved_el.type == "player_hud_border") {
+        const PlayerSnapshot hud_player =
+            ResolvePlayerHudPreviewPlayer(state);
+        if (!GeneratePlayerHudBorderCommands(
+                resolved_el,
+                hud_player,
+                content_px_rect,
+                state,
+                current_time_ms,
+                batch)) {
+            batch.commands.resize(cmd_start_idx);
+            return;
+        }
     } else {
         // Player elements: player_name, player_role, player_score, etc.
         PlayerSnapshot sample_player{
@@ -2053,6 +2066,82 @@ bool VisualizationWindow::GeneratePlayerHudDowntimeBarCommands(
     return true;
 }
 
+bool VisualizationWindow::GeneratePlayerHudBorderCommands(
+    const ElementConfig& element,
+    const PlayerSnapshot& player,
+    const std::array<float, 4>& pixel_rect,
+    const GameStateSnapshot& state,
+    int64_t current_time_ms,
+    RenderBatch& batch) const {
+    if (pixel_rect[2] <= 0.0f || pixel_rect[3] <= 0.0f) {
+        return false;
+    }
+
+    const std::string aliasing =
+        element.aliasing.empty() ? "trilinear" : element.aliasing;
+    bool drew_any = false;
+
+    auto emit_border = [&](const std::string& tint_hex,
+                           float scale,
+                           float fade_alpha) {
+        const float w = pixel_rect[2];
+        const float h = pixel_rect[3];
+        const float scaled_w = w * scale;
+        const float scaled_h = h * scale;
+        const float scaled_x = pixel_rect[0] - (scaled_w - w) * 0.5f;
+        const float scaled_y = pixel_rect[1] - (scaled_h - h) * 0.5f;
+
+        RenderCommand cmd;
+        cmd.type = RenderCommand::Type::TexturedQuad;
+        cmd.pixel_rect = {scaled_x, scaled_y, scaled_w, scaled_h};
+        cmd.texture_asset = kDefaultHitBorderAsset;
+        cmd.fit = "stretch";
+        cmd.aliasing = aliasing;
+        cmd.color_rgba = ScorecardHelper::ComputeTeamTint(tint_hex, 1.0f);
+        cmd.opacity = std::clamp(element.opacity * fade_alpha, 0.0f, 1.0f);
+        batch.commands.push_back(std::move(cmd));
+        drew_any = true;
+    };
+
+    if (player.id > 0 && state.ball_carrier_player_id == player.id) {
+        constexpr float kPi = 3.14159265358979323846f;
+        const float phase =
+            2.0f * kPi * element.border_ball_pulse_speed *
+            (static_cast<float>(current_time_ms) / 1000.0f);
+        const float pulse = 0.5f + 0.5f * std::sin(phase);
+        const float ball_scale =
+            1.0f + (element.border_max_scale - 1.0f) * 0.5f * pulse;
+        const float ball_alpha = 0.3f + 0.7f * pulse;
+        emit_border(element.border_color_ball_carrier, ball_scale, ball_alpha);
+    }
+
+    for (const auto& flash : player.hit_border_flashes) {
+        const float dur_s = flash.is_down
+            ? element.border_duration_down_s
+            : element.border_duration_hp_s;
+        const int64_t duration_ms = static_cast<int64_t>(
+            std::max(0.01f, dur_s) * 1000.0f);
+        if (flash.start_ms <= current_time_ms &&
+            current_time_ms < flash.start_ms + duration_ms) {
+            const float elapsed =
+                static_cast<float>(current_time_ms - flash.start_ms);
+            const float p = elapsed / static_cast<float>(duration_ms);
+            const float fade_alpha = 1.0f - p;
+            const float scale =
+                1.0f + (element.border_max_scale - 1.0f) * p;
+            std::string tint_hex = element.border_color_other;
+            if (flash.category == HitBorderCategory::ZappedHp) {
+                tint_hex = element.border_color_zapped_hp;
+            } else if (flash.category == HitBorderCategory::Resupplied) {
+                tint_hex = element.border_color_resupplied;
+            }
+            emit_border(tint_hex, scale, fade_alpha);
+        }
+    }
+
+    return drew_any;
+}
+
 void VisualizationWindow::RenderPlayerHud(
     const TemplateConfig& hud_tmpl,
     const PlayerSnapshot& player,
@@ -2114,6 +2203,18 @@ void VisualizationWindow::RenderPlayerHud(
         bool drew_element = true;
         if (hel.type == "player_hud_downtime_bar") {
             drew_element = GeneratePlayerHudDowntimeBarCommands(
+                hel,
+                player,
+                hel_rect,
+                state,
+                current_time_ms,
+                batch);
+            if (!drew_element) {
+                batch.commands.resize(el_cmd_start);
+                continue;
+            }
+        } else if (hel.type == "player_hud_border") {
+            drew_element = GeneratePlayerHudBorderCommands(
                 hel,
                 player,
                 hel_rect,

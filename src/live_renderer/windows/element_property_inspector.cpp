@@ -171,6 +171,7 @@ void ElementPropertyInspector::Render(
     RenderImageControls(element);
     ImGui::Spacing();
     RenderDowntimeBarControls(element);
+    RenderPlayerHudBorderControls(element);
     ImGui::Spacing();
     RenderMovieControls(element);
     ImGui::Spacing();
@@ -859,6 +860,65 @@ void ElementPropertyInspector::RenderDowntimeBarControls(
         int current_aliasing = AliasingIndex(element.aliasing);
         if (ImGui::Combo(
                 "Aliasing",
+                &current_aliasing,
+                kAliasingLabels,
+                IM_ARRAYSIZE(kAliasingLabels))) {
+            element.aliasing = kAliasingModes[current_aliasing];
+        }
+    }
+}
+
+void ElementPropertyInspector::RenderPlayerHudBorderControls(
+    ElementConfig& element) {
+    if (element.type != "player_hud_border") {
+        return;
+    }
+
+    if (ImGui::CollapsingHeader(
+            "Hit Border", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::SliderFloat(
+            "Opacity##hb", &element.opacity, 0.0f, 1.0f, "%.2f");
+        if (ImGui::InputFloat(
+                "HP Flash Duration (s)", &element.border_duration_hp_s,
+                0.05f, 0.25f, "%.2f")) {
+            element.border_duration_hp_s =
+                std::max(0.01f, element.border_duration_hp_s);
+        }
+        if (ImGui::InputFloat(
+                "Down Flash Duration (s)", &element.border_duration_down_s,
+                0.05f, 0.25f, "%.2f")) {
+            element.border_duration_down_s =
+                std::max(0.01f, element.border_duration_down_s);
+        }
+        if (ImGui::InputFloat(
+                "Max Scale", &element.border_max_scale, 0.05f, 0.2f, "%.2f")) {
+            element.border_max_scale = std::max(1.0f, element.border_max_scale);
+        }
+        if (ImGui::InputFloat(
+                "Ball Pulse Speed", &element.border_ball_pulse_speed,
+                0.1f, 0.5f, "%.2f")) {
+            element.border_ball_pulse_speed =
+                std::max(0.0f, element.border_ball_pulse_speed);
+        }
+        RenderColorControl(
+            "Zapped (HP)", "##hb_zapped_hp",
+            element.border_color_zapped_hp, false);
+        RenderColorControl(
+            "Resupplied", "##hb_resupplied",
+            element.border_color_resupplied, false);
+        RenderColorControl(
+            "Other / Down", "##hb_other",
+            element.border_color_other, false);
+        RenderColorControl(
+            "Penalty", "##hb_penalty",
+            element.border_color_penalty, false);
+        RenderColorControl(
+            "Ball Carrier", "##hb_ball_carrier",
+            element.border_color_ball_carrier, false);
+
+        int current_aliasing = AliasingIndex(element.aliasing);
+        if (ImGui::Combo(
+                "Aliasing##hb",
                 &current_aliasing,
                 kAliasingLabels,
                 IM_ARRAYSIZE(kAliasingLabels))) {

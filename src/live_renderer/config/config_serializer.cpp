@@ -445,6 +445,37 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
     if (node["map_image_name"]) {
         el.map_image_name = node["map_image_name"].as<std::string>();
     }
+    if (node["duration_hp_s"]) {
+        el.border_duration_hp_s = std::max(
+            0.01f, node["duration_hp_s"].as<float>());
+    }
+    if (node["duration_down_s"]) {
+        el.border_duration_down_s = std::max(
+            0.01f, node["duration_down_s"].as<float>());
+    }
+    if (node["max_scale"]) {
+        el.border_max_scale = std::max(1.0f, node["max_scale"].as<float>());
+    }
+    if (node["color_zapped_hp"]) {
+        el.border_color_zapped_hp = node["color_zapped_hp"].as<std::string>();
+    }
+    if (node["color_resupplied"]) {
+        el.border_color_resupplied = node["color_resupplied"].as<std::string>();
+    }
+    if (node["color_other"]) {
+        el.border_color_other = node["color_other"].as<std::string>();
+    }
+    if (node["color_penalty"]) {
+        el.border_color_penalty = node["color_penalty"].as<std::string>();
+    }
+    if (node["color_ball_carrier"]) {
+        el.border_color_ball_carrier =
+            node["color_ball_carrier"].as<std::string>();
+    }
+    if (node["ball_pulse_speed"]) {
+        el.border_ball_pulse_speed = std::max(
+            0.0f, node["ball_pulse_speed"].as<float>());
+    }
     return el;
 }
 
@@ -719,6 +750,41 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     if (!el.map_image_name.empty()) {
         out << YAML::Key << "map_image_name" << YAML::Value
             << el.map_image_name;
+    }
+    if (el.border_duration_hp_s != 0.5f) {
+        out << YAML::Key << "duration_hp_s" << YAML::Value
+            << el.border_duration_hp_s;
+    }
+    if (el.border_duration_down_s != 1.0f) {
+        out << YAML::Key << "duration_down_s" << YAML::Value
+            << el.border_duration_down_s;
+    }
+    if (el.border_max_scale != 1.2f) {
+        out << YAML::Key << "max_scale" << YAML::Value << el.border_max_scale;
+    }
+    if (el.border_color_zapped_hp != "#ffff00") {
+        out << YAML::Key << "color_zapped_hp" << YAML::Value
+            << el.border_color_zapped_hp;
+    }
+    if (el.border_color_resupplied != "#ffffff") {
+        out << YAML::Key << "color_resupplied" << YAML::Value
+            << el.border_color_resupplied;
+    }
+    if (el.border_color_other != "#ff0000") {
+        out << YAML::Key << "color_other" << YAML::Value
+            << el.border_color_other;
+    }
+    if (el.border_color_penalty != "#ffff00") {
+        out << YAML::Key << "color_penalty" << YAML::Value
+            << el.border_color_penalty;
+    }
+    if (el.border_color_ball_carrier != "#0000ff") {
+        out << YAML::Key << "color_ball_carrier" << YAML::Value
+            << el.border_color_ball_carrier;
+    }
+    if (el.border_ball_pulse_speed != 1.0f) {
+        out << YAML::Key << "ball_pulse_speed" << YAML::Value
+            << el.border_ball_pulse_speed;
     }
     EmitShakeConfigNode(out, "shake_on_down", el.shake_on_down);
     if (el.dim_while_down > 0.0f) {

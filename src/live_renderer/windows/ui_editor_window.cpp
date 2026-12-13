@@ -240,7 +240,7 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
     el.type = type_name;
     if (type_name == "player_hud_downtime_bar") {
         el.rect = {0.30f, 0.14f, 0.40f, 0.03f};
-    } else if (type_name == "player_hud") {
+    } else if (type_name == "player_hud" || type_name == "player_hud_border") {
         el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     } else {
         el.rect = {0.05f, 0.05f, 0.40f, 0.10f};

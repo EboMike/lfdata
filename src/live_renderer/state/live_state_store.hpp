@@ -138,6 +138,11 @@ public:
 
 private:
     void BumpVersionLocked();
+    static void RecordHitBorderFlashLocked(
+        PlayerSnapshot& player,
+        int64_t start_ms,
+        HitBorderCategory category,
+        bool is_down);
     void AttachCachedCompetitionRoleStatsLocked(PlayerSnapshot& player) const;
     void RefreshAllPlayersCompetitionRoleStatsLocked();
     void RecomputeCompetitionValuesLocked();

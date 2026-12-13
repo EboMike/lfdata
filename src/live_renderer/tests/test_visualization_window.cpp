@@ -3462,3 +3462,101 @@ TEST(
         batch_feeds_only.commands[1].texture_asset, kDefaultDowntimeEmptyAsset);
 }
 
+TEST(VisualizationWindowTest, PlayerHudBorderFlashesAndBallCarrier) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 50;
+    hud_tmpl.name = "Border HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig border_el;
+    border_el.type = "player_hud_border";
+    border_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    border_el.border_duration_hp_s = 0.5f;
+    border_el.border_duration_down_s = 1.0f;
+    border_el.border_max_scale = 1.2f;
+    border_el.border_color_zapped_hp = "#ffff00";
+    border_el.border_color_resupplied = "#ffffff";
+    border_el.border_color_other = "#ff0000";
+    border_el.border_color_ball_carrier = "#0000ff";
+    border_el.border_ball_pulse_speed = 1.0f;
+    hud_tmpl.elements.push_back(border_el);
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.rect = {0, 0, 1600, 900};
+    ElementConfig hud_top;
+    hud_top.type = "player_hud";
+    hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_top.player_hud_template_id = 50;
+    hud_top.focus_player_index = 0;
+    wcfg.elements.push_back(hud_top);
+
+    LiveStateStore store;
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
+    store.UpdatePlayerDescription(11, "Heavy1", "#P1", 1, "heavy");
+    store.UpdatePlayerHitpoints(11, 3);
+    store.UpdatePlayerLives(11, 10);
+    store.SetFocusPlayer(0, 11);
+
+    VisualizationWindow win(wcfg, ui);
+
+    // 1. No flashes yet -> no border commands emitted
+    {
+        const auto snap = store.GetSnapshot();
+        const auto batch = win.GenerateBatch(snap, 1000);
+        EXPECT_TRUE(batch.commands.empty());
+    }
+
+    // 2. HP drops 3 -> 2 at t=2000ms -> ZappedHp flash (#ffff00, duration 500ms)
+    store.SetLatestEventTimeMs(2000);
+    store.UpdatePlayerHitpoints(11, 2);
+    {
+        const auto snap = store.GetSnapshot();
+        // At t=2250ms (50% progress): fade_alpha=0.5, scale=1.1
+        const auto batch = win.GenerateBatch(snap, 2250);
+        ASSERT_EQ(batch.commands.size(), 1u);
+        const auto& cmd = batch.commands[0];
+        EXPECT_EQ(cmd.type, RenderCommand::Type::TexturedQuad);
+        EXPECT_EQ(cmd.texture_asset, kDefaultHitBorderAsset);
+        EXPECT_NEAR(cmd.opacity, 0.5f, 1e-4f);
+        EXPECT_NEAR(cmd.color_rgba[0], 1.0f, 1e-4f);
+        EXPECT_NEAR(cmd.color_rgba[1], 1.0f, 1e-4f);
+        EXPECT_NEAR(cmd.color_rgba[2], 0.0f, 1e-4f);
+        // 1600 * 1.1 = 1760 wide, centered -> x = -80
+        EXPECT_NEAR(cmd.pixel_rect[0], -80.0f, 1e-3f);
+        EXPECT_NEAR(cmd.pixel_rect[2], 1760.0f, 1e-3f);
+
+        // After 500ms (t=2500ms), HP flash has expired
+        const auto expired = win.GenerateBatch(snap, 2500);
+        EXPECT_TRUE(expired.commands.empty());
+    }
+
+    // 3. Downed by resupply at t=3000ms -> Resupplied flash (#ffffff, 1000ms)
+    store.SetLatestEventTimeMs(3000);
+    store.UpdatePlayerState(11, 3, true, 3000);
+    {
+        const auto snap = store.GetSnapshot();
+        const auto batch = win.GenerateBatch(snap, 3500);
+        ASSERT_EQ(batch.commands.size(), 1u);
+        EXPECT_NEAR(batch.commands[0].color_rgba[0], 1.0f, 1e-4f);
+        EXPECT_NEAR(batch.commands[0].color_rgba[1], 1.0f, 1e-4f);
+        EXPECT_NEAR(batch.commands[0].color_rgba[2], 1.0f, 1e-4f);
+        EXPECT_NEAR(batch.commands[0].opacity, 0.5f, 1e-4f);
+    }
+
+    // 4. Laserball ball carrier pulsing (#0000ff)
+    store.SetBallCarrier(11);
+    {
+        const auto snap = store.GetSnapshot();
+        // At t=5000ms (past earlier flashes): phase=10*pi -> sin=0 -> pulse=0.5
+        const auto batch = win.GenerateBatch(snap, 5000);
+        ASSERT_EQ(batch.commands.size(), 1u);
+        EXPECT_NEAR(batch.commands[0].color_rgba[0], 0.0f, 1e-4f);
+        EXPECT_NEAR(batch.commands[0].color_rgba[1], 0.0f, 1e-4f);
+        EXPECT_NEAR(batch.commands[0].color_rgba[2], 1.0f, 1e-4f);
+        EXPECT_NEAR(batch.commands[0].opacity, 0.65f, 1e-4f);
+    }
+}
+

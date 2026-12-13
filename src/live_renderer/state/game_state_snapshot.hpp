@@ -14,6 +14,26 @@
 namespace live_renderer {
 
 /**
+ * @brief Category of a hit border flash event for a player.
+ */
+enum class HitBorderCategory {
+    ZappedHp,
+    Resupplied,
+    Other
+};
+
+/**
+ * @brief Transient border flash event recorded on a player's state.
+ */
+struct HitBorderFlash {
+    int64_t start_ms = 0;
+    HitBorderCategory category = HitBorderCategory::Other;
+    bool is_down = false;
+
+    bool operator==(const HitBorderFlash&) const = default;
+};
+
+/**
  * @brief Representation of an individual player's live status and stats.
  */
 struct PlayerSnapshot {
@@ -55,6 +75,7 @@ struct PlayerSnapshot {
     std::optional<PlayerCompetitionRoleStats> competition_role_stats;
     int64_t downtime_start_ms = -1;
     int64_t downtime_duration_ms = 8000;
+    std::vector<HitBorderFlash> hit_border_flashes;
 };
 
 /**

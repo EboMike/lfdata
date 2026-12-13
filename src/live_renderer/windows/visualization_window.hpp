@@ -144,6 +144,13 @@ private:
         const GameStateSnapshot& state,
         int64_t current_time_ms,
         RenderBatch& batch) const;
+    bool GeneratePlayerHudBorderCommands(
+        const ElementConfig& element,
+        const PlayerSnapshot& player,
+        const std::array<float, 4>& pixel_rect,
+        const GameStateSnapshot& state,
+        int64_t current_time_ms,
+        RenderBatch& batch) const;
     void GenerateElementCommands(
         const ElementConfig& element,
         const GameStateSnapshot& state,

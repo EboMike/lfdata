@@ -820,6 +820,54 @@ TEST(ConfigSerializerTest, RoundTripTopLevelPlayerHudElement) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripPlayerHudBorderConfig) {
+    const std::string ui_path = "test_player_hud_border_ui.yaml";
+    UIConfig ui;
+
+    TemplateConfig tmpl;
+    tmpl.id = 15;
+    tmpl.name = "HUD Border Tmpl";
+    tmpl.type = "player_hud";
+
+    ElementConfig border_el;
+    border_el.type = "player_hud_border";
+    border_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    border_el.opacity = 0.9f;
+    border_el.border_duration_hp_s = 0.75f;
+    border_el.border_duration_down_s = 1.5f;
+    border_el.border_max_scale = 1.35f;
+    border_el.border_color_zapped_hp = "#112233";
+    border_el.border_color_resupplied = "#445566";
+    border_el.border_color_other = "#778899";
+    border_el.border_color_penalty = "#aabbcc";
+    border_el.border_color_ball_carrier = "#ddeeff";
+    border_el.border_ball_pulse_speed = 2.5f;
+    tmpl.elements.push_back(border_el);
+    ui.templates.push_back(tmpl);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.templates.size(), 1u);
+    ASSERT_EQ(loaded.templates[0].elements.size(), 1u);
+    const auto& l = loaded.templates[0].elements[0];
+    EXPECT_EQ(l.type, "player_hud_border");
+    EXPECT_FLOAT_EQ(l.opacity, 0.9f);
+    EXPECT_FLOAT_EQ(l.border_duration_hp_s, 0.75f);
+    EXPECT_FLOAT_EQ(l.border_duration_down_s, 1.5f);
+    EXPECT_FLOAT_EQ(l.border_max_scale, 1.35f);
+    EXPECT_EQ(l.border_color_zapped_hp, "#112233");
+    EXPECT_EQ(l.border_color_resupplied, "#445566");
+    EXPECT_EQ(l.border_color_other, "#778899");
+    EXPECT_EQ(l.border_color_penalty, "#aabbcc");
+    EXPECT_EQ(l.border_color_ball_carrier, "#ddeeff");
+    EXPECT_FLOAT_EQ(l.border_ball_pulse_speed, 2.5f);
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

@@ -147,6 +147,7 @@ private:
     void RenderTextControls(ElementConfig& element, const UIConfig& ui_config);
     void RenderImageControls(ElementConfig& element);
     void RenderDowntimeBarControls(ElementConfig& element);
+    void RenderPlayerHudBorderControls(ElementConfig& element);
     void RenderMovieControls(ElementConfig& element);
     void RenderFeedControls(
         ElementConfig& element, const std::vector<FeedConfig>& feeds);

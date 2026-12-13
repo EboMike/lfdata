@@ -400,7 +400,20 @@ void LiveStateStore::UpdatePlayerScore(int player_id, int score) {
 
 void LiveStateStore::UpdatePlayerLives(int player_id, int lives) {
     std::lock_guard<std::mutex> lock(mutex_);
-    state_.players[player_id].lives = lives;
+    auto& p = state_.players[player_id];
+    const int prev_lives = p.lives;
+    p.lives = lives;
+    if (prev_lives > 0 && lives != prev_lives) {
+        const int64_t eff_time_ms = state_.latest_event_time_ms;
+        const bool is_down = (p.state != 0);
+        if (lives < prev_lives) {
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Other, is_down);
+        } else {
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Resupplied, is_down);
+        }
+    }
     BumpVersionLocked();
 }
 
@@ -465,7 +478,16 @@ void LiveStateStore::UpdatePlayerSpecialPoints(int player_id, int sp) {
 void LiveStateStore::UpdatePlayerHitpoints(int player_id, int hp) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto& p = state_.players[player_id];
-    p.hitpoints = (p.state != 0) ? 0 : hp;
+    const int prev_hp = p.hitpoints;
+    const int new_hp = (p.state != 0) ? 0 : hp;
+    p.hitpoints = new_hp;
+    if (p.state == 0 && prev_hp > 0 && new_hp < prev_hp) {
+        RecordHitBorderFlashLocked(
+            p,
+            state_.latest_event_time_ms,
+            HitBorderCategory::ZappedHp,
+            false);
+    }
     BumpVersionLocked();
 }
 
@@ -493,17 +515,56 @@ void LiveStateStore::UpdatePlayerState(
         if (prev_state != 3 || prev_down_by_resupply ||
             p.downtime_start_ms < 0) {
             p.downtime_start_ms = eff_time_ms;
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Other, true);
         }
     } else if (pstate == 2 && !p.down_by_resupply) {
         if (prev_state == 0 || prev_state == 4 || prev_down_by_resupply ||
             p.downtime_start_ms < 0 ||
             (prev_state == 2 && event_time_ms >= 0)) {
             p.downtime_start_ms = eff_time_ms;
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Other, true);
         }
     } else {
         p.downtime_start_ms = -1;
+        if ((pstate == 2 || pstate == 3) && p.down_by_resupply &&
+            (!prev_down_by_resupply || prev_state != pstate)) {
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Resupplied, true);
+        } else if (pstate == 4 && prev_state != 4) {
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Other, true);
+        }
     }
     BumpVersionLocked();
+}
+
+void LiveStateStore::RecordHitBorderFlashLocked(
+    PlayerSnapshot& player,
+    int64_t start_ms,
+    HitBorderCategory category,
+    bool is_down) {
+    if (start_ms < 0) {
+        return;
+    }
+    auto& flashes = player.hit_border_flashes;
+    constexpr int64_t kPruneAgeMs = 60000;
+    flashes.erase(
+        std::remove_if(
+            flashes.begin(),
+            flashes.end(),
+            [start_ms](const HitBorderFlash& f) {
+                return (start_ms - f.start_ms) > kPruneAgeMs;
+            }),
+        flashes.end());
+    for (auto& existing : flashes) {
+        if (existing.start_ms == start_ms && existing.category == category) {
+            existing.is_down = existing.is_down || is_down;
+            return;
+        }
+    }
+    flashes.push_back(HitBorderFlash{start_ms, category, is_down});
 }
 
 void LiveStateStore::UpdatePlayerRapidFire(int player_id, bool has_rapid_fire) {
