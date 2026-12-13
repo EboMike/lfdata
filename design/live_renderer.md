@@ -651,6 +651,15 @@ default 16:9 aspect ratio), evaluated in the context of a single player:
   and `assets/downtime-full.png` on the right (`[progress, 1]`) whenever the
   player is down (`state` 2 or 3, not `down_by_resupply`, alive, and within
   `downtime_duration_ms` from `downtime_start_ms`).
+- Player and team elements (same behavior as in `scorecard_row` /
+  `player_profile`): `player_name`, `player_role`, `player_profile_picture`,
+  `team_name`, `team_logo`, `player_score`, `player_lives`, `player_ammo`,
+  `player_missiles`, `player_hitpoints`, `player_special_points`,
+  `player_goals`, `player_assists`, `player_clears`, `player_steals`,
+  `player_zaps`, `player_medic_hits`, `player_shots_fired`,
+  `player_shots_landed`, `player_accuracy`, `player_accuracy_string`,
+  `missiles_fired`, `missiles_landed`, `missile_accuracy_string`,
+  `nukes_activated`, and `nukes_detonated`.
 
 ## Effect controls
 

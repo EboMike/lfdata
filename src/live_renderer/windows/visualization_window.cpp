@@ -114,6 +114,90 @@ void EmitTeamNameElementCommands(
         ScorecardHelper::ResolveTeamName(state, team_id));
 }
 
+void EmitPlayerContextElementCommands(
+    const ElementConfig& resolved_el,
+    const PlayerSnapshot& player,
+    const GameStateSnapshot& state,
+    const std::string& team_rgb,
+    const std::string& resolved_team_name,
+    const std::array<float, 4>& pixel_rect,
+    float ref_height_px,
+    bool skip_media_for_dummy,
+    RenderBatch& batch) {
+    if (resolved_el.type == "player_profile_picture") {
+        if (skip_media_for_dummy && player.is_dummy) return;
+        RenderCommand cmd;
+        cmd.type = RenderCommand::Type::TexturedQuad;
+        cmd.pixel_rect = pixel_rect;
+        cmd.texture_asset = !player.picture_url.empty()
+            ? player.picture_url
+            : (!resolved_el.image_file.empty()
+                   ? resolved_el.image_file
+                   : kDefaultProfilePictureAsset);
+        cmd.opacity = resolved_el.opacity;
+        ApplyFitSettings(cmd, resolved_el);
+        cmd.aliasing = resolved_el.aliasing.empty()
+            ? "trilinear" : resolved_el.aliasing;
+        if (resolved_el.tint_team_color > 0.0f) {
+            cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
+                team_rgb, resolved_el.tint_team_color);
+        }
+        batch.commands.push_back(std::move(cmd));
+    } else if (resolved_el.type == "team_logo") {
+        if (skip_media_for_dummy && player.is_dummy) return;
+        std::string logo = player.team_logo_url;
+        if (logo.empty() && player.team_id > 0) {
+            for (const auto& [pid, p] : state.players) {
+                (void)pid;
+                if (!p.is_dummy && p.team_id == player.team_id &&
+                    !p.team_logo_url.empty()) {
+                    logo = p.team_logo_url;
+                    break;
+                }
+            }
+        }
+        if (logo.empty()) {
+            logo = !resolved_el.image_file.empty()
+                ? resolved_el.image_file
+                : "assets/ball.png";
+        }
+        RenderCommand cmd;
+        cmd.type = RenderCommand::Type::TexturedQuad;
+        cmd.pixel_rect = pixel_rect;
+        cmd.texture_asset = logo;
+        cmd.opacity = resolved_el.opacity;
+        ApplyFitSettings(cmd, resolved_el);
+        cmd.aliasing = resolved_el.aliasing.empty()
+            ? "trilinear" : resolved_el.aliasing;
+        if (resolved_el.tint_team_color > 0.0f) {
+            cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
+                team_rgb, resolved_el.tint_team_color);
+        }
+        batch.commands.push_back(std::move(cmd));
+    } else if (resolved_el.type == "team_name") {
+        ElementConfig text_el = resolved_el;
+        if (text_el.text.empty()) {
+            text_el.text = "{team_name}";
+        }
+        TextComponent::GenerateUserTextCommands(
+            text_el,
+            state,
+            pixel_rect,
+            ref_height_px,
+            batch,
+            team_rgb,
+            resolved_team_name);
+    } else {
+        TextComponent::GeneratePlayerElementCommands(
+            resolved_el,
+            player,
+            team_rgb,
+            pixel_rect,
+            ref_height_px,
+            batch);
+    }
+}
+
 std::vector<size_t> GetZSortedElementIndices(
     const std::vector<ElementConfig>& elements) {
     std::vector<size_t> indices(elements.size());
@@ -2192,12 +2276,32 @@ void VisualizationWindow::RenderPlayerHud(
             batch);
     }
 
+    const std::string resolved_team_name = !player.team_name.empty()
+        ? player.team_name
+        : ScorecardHelper::ResolveTeamName(state, player.team_id);
+    const bool should_shake = ShouldShakeOnDown(player);
+
     const auto hud_order = GetZSortedElementIndices(hud_tmpl.elements);
     for (size_t el_idx : hud_order) {
         const ElementConfig hel = ResolveElementFont(hud_tmpl.elements[el_idx]);
+        std::pair<float, float> el_shake{0.0f, 0.0f};
+        if (hel.shake_on_down.IsEnabled()) {
+            const std::string el_key = std::to_string(config_.id) +
+                "_hud_tmpl_" + std::to_string(hud_tmpl.id) +
+                "_p_" + std::to_string(player.id) +
+                "_el_" + std::to_string(el_idx);
+            el_shake = ComputeShakeOffset(
+                shake_tracker_,
+                el_key,
+                should_shake,
+                hel.shake_on_down,
+                current_time_ms);
+        }
         const std::array<float, 4> hel_rect{
-            inner_hud_rect[0] + (hel.rect[0] * inner_hud_rect[2]),
-            inner_hud_rect[1] + (hel.rect[1] * inner_hud_rect[3]),
+            inner_hud_rect[0] + (hel.rect[0] * inner_hud_rect[2]) +
+                el_shake.first,
+            inner_hud_rect[1] + (hel.rect[1] * inner_hud_rect[3]) +
+                el_shake.second,
             hel.rect[2] * inner_hud_rect[2],
             hel.rect[3] * inner_hud_rect[3]
         };
@@ -2242,6 +2346,17 @@ void VisualizationWindow::RenderPlayerHud(
                 hel_rect,
                 inner_hud_rect[3],
                 current_time_ms,
+                batch);
+        } else {
+            EmitPlayerContextElementCommands(
+                hel,
+                player,
+                state,
+                team_rgb,
+                resolved_team_name,
+                hel_rect,
+                inner_hud_rect[3],
+                false,
                 batch);
         }
 

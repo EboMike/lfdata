@@ -173,9 +173,9 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   attached focus player provides the player context), and player down effects
   (**Shake on Down** for
   all elements with a player context—including `team_scorecard` /
-  `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`
-  and `player_profile` templates, and standalone player elements—and **Dim
-  While Down** for `player_profile`).
+  `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`,
+  `player_profile`, and `player_hud` templates, and standalone player
+  elements—and **Dim While Down** for `player_profile`).
 
 ## Feed Manager
 

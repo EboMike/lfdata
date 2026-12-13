@@ -748,6 +748,38 @@ TEST(UIEditorWindowTest, PlayerHudTemplateTypeAndDowntimeBarElement) {
         std::find(
             available.begin(), available.end(), "player_hud_player_events"),
         available.end());
+    for (const char* expected_type : {
+             "player_name",
+             "player_role",
+             "player_profile_picture",
+             "team_name",
+             "team_logo",
+             "player_score",
+             "player_lives",
+             "player_ammo",
+             "player_missiles",
+             "player_hitpoints",
+             "player_special_points",
+             "player_goals",
+             "player_assists",
+             "player_clears",
+             "player_steals",
+             "player_zaps",
+             "player_medic_hits",
+             "player_shots_fired",
+             "player_shots_landed",
+             "player_accuracy",
+             "player_accuracy_string",
+             "missiles_fired",
+             "missiles_landed",
+             "missile_accuracy_string",
+             "nukes_activated",
+             "nukes_detonated"}) {
+        EXPECT_NE(
+            std::find(available.begin(), available.end(), expected_type),
+            available.end())
+            << "Missing player_hud element type: " << expected_type;
+    }
 
     EXPECT_TRUE(editor.ConfirmAddElement("player_hud_player_events"));
     EXPECT_TRUE(editor.ConfirmAddElement("player_hud_border"));

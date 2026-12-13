@@ -93,7 +93,33 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
 inline constexpr const char* const kPlayerHudElementTypes[] = {
     "player_hud_downtime_bar",
     "player_hud_border",
-    "player_hud_player_events"
+    "player_hud_player_events",
+    "player_name",
+    "player_role",
+    "player_profile_picture",
+    "team_name",
+    "team_logo",
+    "player_score",
+    "player_lives",
+    "player_ammo",
+    "player_missiles",
+    "player_hitpoints",
+    "player_special_points",
+    "player_goals",
+    "player_assists",
+    "player_clears",
+    "player_steals",
+    "player_zaps",
+    "player_medic_hits",
+    "player_shots_fired",
+    "player_shots_landed",
+    "player_accuracy",
+    "player_accuracy_string",
+    "missiles_fired",
+    "missiles_landed",
+    "missile_accuracy_string",
+    "nukes_activated",
+    "nukes_detonated"
 };
 
 inline constexpr const char* const kTemplateTypes[] = {

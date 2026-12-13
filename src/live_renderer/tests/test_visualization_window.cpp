@@ -3630,3 +3630,131 @@ TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
     }
 }
 
+TEST(VisualizationWindowTest, PlayerHudRendersPlayerAndTeamElements) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 52;
+    hud_tmpl.name = "Full Player HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    const char* const kTypes[] = {
+        "player_name",
+        "player_role",
+        "player_profile_picture",
+        "team_name",
+        "team_logo",
+        "player_score",
+        "player_lives",
+        "player_ammo",
+        "player_missiles",
+        "player_hitpoints",
+        "player_special_points",
+        "player_goals",
+        "player_assists",
+        "player_clears",
+        "player_steals",
+        "player_zaps",
+        "player_medic_hits",
+        "player_shots_fired",
+        "player_shots_landed",
+        "player_accuracy",
+        "player_accuracy_string",
+        "missiles_fired",
+        "missiles_landed",
+        "missile_accuracy_string",
+        "nukes_activated",
+        "nukes_detonated"
+    };
+    for (const char* t : kTypes) {
+        ElementConfig el;
+        el.type = t;
+        el.rect = {0.05f, 0.05f, 0.20f, 0.08f};
+        hud_tmpl.elements.push_back(el);
+    }
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.rect = {0, 0, 1600, 900};
+    ElementConfig hud_top;
+    hud_top.type = "player_hud";
+    hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_top.player_hud_template_id = 52;
+    hud_top.focus_player_index = 0;
+    wcfg.elements.push_back(hud_top);
+
+    LiveStateStore store;
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
+    store.UpdatePlayerDescription(11, "FocusCmdr", "#P1", 1, "commander");
+    store.SetFocusPlayer(0, 11);
+
+    auto snap = store.GetSnapshot();
+    auto& p = snap.players.at(11);
+    p.score = 12345;
+    p.lives = 14;
+    p.shots = 29;
+    p.missiles = 4;
+    p.hitpoints = 2;
+    p.special_points = 45;
+    p.goals = 3;
+    p.assists = 2;
+    p.clears = 1;
+    p.steals = 6;
+    p.blocks = 7;
+    p.medic_hits = "4";
+    p.shots_fired = 40;
+    p.shots_hit = 10;
+    p.accuracy = "25%";
+    p.missiles_fired = 5;
+    p.missiles_landed = 3;
+    p.nukes_activated = 2;
+    p.nukes_detonated = 1;
+    p.picture_url = "https://example.com/focus.png";
+    p.team_logo_url = "https://example.com/team_logo.png";
+    p.team_name = "Fire Squad";
+
+    VisualizationWindow win(wcfg, ui);
+    const auto batch = win.GenerateBatch(snap, 1000);
+
+    auto has_text = [&](const std::string& needle) {
+        return std::any_of(
+            batch.commands.begin(),
+            batch.commands.end(),
+            [&](const RenderCommand& cmd) {
+                return cmd.type == RenderCommand::Type::Text &&
+                    cmd.text == needle;
+            });
+    };
+    auto has_texture = [&](const std::string& asset) {
+        return std::any_of(
+            batch.commands.begin(),
+            batch.commands.end(),
+            [&](const RenderCommand& cmd) {
+                return cmd.type == RenderCommand::Type::TexturedQuad &&
+                    cmd.texture_asset == asset;
+            });
+    };
+
+    EXPECT_TRUE(has_text("FocusCmdr"));
+    EXPECT_TRUE(has_texture("assets/sm5/commander.png"));
+    EXPECT_TRUE(has_texture("https://example.com/focus.png"));
+    EXPECT_TRUE(has_text("Fire Squad"));
+    EXPECT_TRUE(has_texture("https://example.com/team_logo.png"));
+    EXPECT_TRUE(has_text("12345"));
+    EXPECT_TRUE(has_text("14"));
+    EXPECT_TRUE(has_text("29"));
+    EXPECT_TRUE(has_text("4"));
+    EXPECT_TRUE(has_text("2"));
+    EXPECT_TRUE(has_text("45"));
+    EXPECT_TRUE(has_text("3"));
+    EXPECT_TRUE(has_text("6"));
+    EXPECT_TRUE(has_text("7"));
+    EXPECT_TRUE(has_text("40"));
+    EXPECT_TRUE(has_text("10"));
+    EXPECT_TRUE(has_text("25%"));
+    EXPECT_TRUE(has_text("10/40 (25%)"));
+    EXPECT_TRUE(has_text("5"));
+    EXPECT_TRUE(has_text("3/5"));
+    EXPECT_TRUE(has_text("1"));
+}
+
