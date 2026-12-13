@@ -140,6 +140,42 @@ class LFNukeInterval:
 
 
 @dataclass
+class LFMomentumPoint:
+    """Represents a score difference sample at a point in game time.
+
+    Attributes:
+        time_ms: Millisecond timestamp offset from start of game.
+        score_diff: Team 1 score minus Team 2 score at this timestamp.
+    """
+
+    time_ms: int
+    score_diff: int
+
+
+@dataclass
+class LFMomentumData:
+    """Data required to render a team score momentum graph.
+
+    Attributes:
+        history: Chronological list of LFMomentumPoint samples for the game.
+        max_abs_diff: Maximum absolute score difference observed in the game.
+        elapsed_ms: Current elapsed game time in milliseconds.
+        total_game_ms: Total scheduled game duration in milliseconds.
+        team1_color_rgb: CSS hex RGB color string for Team 1.
+        team2_color_rgb: CSS hex RGB color string for Team 2.
+        scale: Scaling mode string ('linear' or 'logarithmic').
+    """
+
+    history: list[LFMomentumPoint]
+    max_abs_diff: int
+    elapsed_ms: int
+    total_game_ms: int
+    team1_color_rgb: str = '#ff0000'
+    team2_color_rgb: str = '#0000ff'
+    scale: str = 'linear'
+
+
+@dataclass
 class LFScoreboardPlayerData:
     """Represents a player's scoreboard statistics.
 
@@ -373,6 +409,7 @@ class UIElement:
         formatted_text: Optional preformatted text content string.
         text_segments: Optional list of (text, hex_color) segment tuples.
         total_downtime_ms: Optional total downtime duration in milliseconds.
+        momentum_data: Optional LFMomentumData object for score momentum graph.
     """
 
     element_type: str
@@ -400,3 +437,4 @@ class UIElement:
     formatted_text: str | None = None
     text_segments: list[tuple[str, str | None]] | None = None
     total_downtime_ms: int | None = None
+    momentum_data: LFMomentumData | None = None

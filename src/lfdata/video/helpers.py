@@ -20,7 +20,9 @@ from lfdata.video.constants import (
     DEFAULT_FPS,
     DEFAULT_FRAME_HEIGHT,
     DEFAULT_FRAME_WIDTH,
+    DEFAULT_MOMENTUM_EXTENTS,
     DEFAULT_PREGAME_DELAY_MS,
+    MOMENTUM_SCALE_LINEAR,
 )
 
 
@@ -342,6 +344,15 @@ DEFAULT_CONFIG: dict[str, object] = {
             'y': 0.1,
             'align': 'center',
             'style': {'size': 24},
+        },
+        'team_score_momentum': {
+            'enabled': False,
+            'x': 0.3,
+            'y': 0.85,
+            'extents': list(DEFAULT_MOMENTUM_EXTENTS),
+            'align': 'left',
+            'scale': MOMENTUM_SCALE_LINEAR,
+            'opacity': 1.0,
         },
         'team_scores': {
             'enabled': True,

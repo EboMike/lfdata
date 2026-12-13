@@ -286,3 +286,20 @@ def test_default_config_ball_indicator_2() -> None:
     assert indicator_cfg['align'] == 'center'
     assert indicator_cfg['style'] == {'size': 72}
     assert indicator_cfg['speed'] == 3.0
+
+
+def test_default_config_team_score_momentum() -> None:
+    from lfdata.video.helpers import DEFAULT_CONFIG
+
+    elements = DEFAULT_CONFIG['elements']
+    assert isinstance(elements, dict)
+    assert 'team_score_momentum' in elements
+    mom_cfg = elements['team_score_momentum']
+    assert isinstance(mom_cfg, dict)
+    assert mom_cfg['enabled'] is False
+    assert mom_cfg['x'] == 0.3
+    assert mom_cfg['y'] == 0.85
+    assert mom_cfg['extents'] == [0.4, 0.08]
+    assert mom_cfg['align'] == 'left'
+    assert mom_cfg['scale'] == 'linear'
+    assert mom_cfg['opacity'] == 1.0

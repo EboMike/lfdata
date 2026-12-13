@@ -506,3 +506,40 @@ def test_properties_scoreboard_advanced_stats(
     assert panel.sb_draw_borders_var.get() is False
     assert panel.sb_fade_ms_var.get() == ''
 
+
+def test_properties_team_score_momentum(manager: UIConfigManager) -> None:
+    parent = MagicMock()
+    panel = PropertiesPanel(parent, manager, lambda: None)
+
+    # Hidden for non-momentum elements
+    panel.load_element('time')
+    assert panel.momentum_frame.winfo_ismapped() is False
+    assert panel.momentum_scale_var.get() == ''
+    assert panel.momentum_opacity_var.get() == ''
+
+    # Shown for team_score_momentum
+    manager.update_element('team_score_momentum', 'enabled', True)
+    panel.load_element('team_score_momentum')
+    assert panel.momentum_frame.winfo_ismapped() is True
+    assert panel.momentum_scale_var.get() == 'linear'
+    assert panel.momentum_opacity_var.get() == '1.0'
+
+    # Immediate scale selection updates config
+    panel.momentum_scale_var.set('logarithmic')
+    panel._on_momentum_scale_select(MagicMock())
+    el = manager.get_element('team_score_momentum')
+    assert el is not None
+    assert el.get('scale') == 'logarithmic'
+
+    # Apply properties updates opacity and scale
+    panel.momentum_scale_var.set('linear')
+    panel.momentum_opacity_var.set('0.6')
+    panel._apply_properties()
+    assert el.get('scale') == 'linear'
+    assert el.get('opacity') == 0.6
+
+    # Clear hides and resets
+    panel.clear()
+    assert panel.momentum_frame.winfo_ismapped() is False
+    assert panel.momentum_scale_var.get() == ''
+    assert panel.momentum_opacity_var.get() == ''

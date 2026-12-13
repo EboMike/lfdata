@@ -23,6 +23,10 @@ from lfdata.model.constants.scoreboard import (
 )
 from lfdata.ui.animation_overview import AnimationOverviewPanel
 from lfdata.ui.config_manager import UIConfigManager
+from lfdata.video.constants import (
+    MOMENTUM_SCALE_LINEAR,
+    MOMENTUM_SCALE_LOGARITHMIC,
+)
 
 
 class PropertiesPanel(ttk.LabelFrame):
@@ -119,6 +123,11 @@ class PropertiesPanel(ttk.LabelFrame):
         )
         self.hit_border_frame.grid_columnconfigure(1, weight=1)
 
+        self.momentum_frame = ttk.LabelFrame(
+            self.container, text=' Momentum Options '
+        )
+        self.momentum_frame.grid_columnconfigure(1, weight=1)
+
         # Variables
         self.x_var = tk.StringVar()
         self.y_var = tk.StringVar()
@@ -150,6 +159,10 @@ class PropertiesPanel(ttk.LabelFrame):
         self.hb_col_resup_var = tk.StringVar()
         self.hb_col_other_var = tk.StringVar()
         self.hb_col_penalty_var = tk.StringVar()
+
+        # Momentum specific variables
+        self.momentum_scale_var = tk.StringVar()
+        self.momentum_opacity_var = tk.StringVar()
 
         # Animation states checkboxes variables
         self.x_anim_var = tk.BooleanVar()
@@ -349,18 +362,10 @@ class PropertiesPanel(ttk.LabelFrame):
         self.entry_sb_fade_ms = ttk.Entry(
             self.scoreboard_frame, textvariable=self.sb_fade_ms_var
         )
-        self.entry_sb_fade_ms.bind(
-            '<FocusOut>', self._on_sb_fade_ms_change
-        )
-        self.entry_sb_fade_ms.bind(
-            '<Return>', self._on_sb_fade_ms_change
-        )
-        self.lbl_sb_fade_ms.grid(
-            row=3, column=0, sticky='w', padx=5, pady=3
-        )
-        self.entry_sb_fade_ms.grid(
-            row=3, column=1, sticky='ew', padx=5, pady=3
-        )
+        self.entry_sb_fade_ms.bind('<FocusOut>', self._on_sb_fade_ms_change)
+        self.entry_sb_fade_ms.bind('<Return>', self._on_sb_fade_ms_change)
+        self.lbl_sb_fade_ms.grid(row=3, column=0, sticky='w', padx=5, pady=3)
+        self.entry_sb_fade_ms.grid(row=3, column=1, sticky='ew', padx=5, pady=3)
 
         self.scoreboard_frame.grid_remove()
         self.lbl_advanced_stats.grid_remove()
@@ -381,6 +386,44 @@ class PropertiesPanel(ttk.LabelFrame):
         self._add_hb_row(hb_row, 'Tint Other:', self.hb_col_other_var)
         hb_row += 1
         self._add_hb_row(hb_row, 'Tint Penalized:', self.hb_col_penalty_var)
+
+        # Momentum specific rows (in momentum_frame)
+        self._create_momentum_widgets()
+
+    def _create_momentum_widgets(self) -> None:
+        """Creates widgets for team_score_momentum specific options."""
+        ttk.Label(self.momentum_frame, text='Scale:').grid(
+            row=0, column=0, sticky='w', padx=5, pady=3
+        )
+        self.cmb_momentum_scale = ttk.Combobox(
+            self.momentum_frame,
+            textvariable=self.momentum_scale_var,
+            values=[MOMENTUM_SCALE_LINEAR, MOMENTUM_SCALE_LOGARITHMIC],
+            state='readonly',
+        )
+        self.cmb_momentum_scale.grid(
+            row=0, column=1, sticky='ew', padx=5, pady=3
+        )
+        self.cmb_momentum_scale.bind(
+            '<<ComboboxSelected>>', self._on_momentum_scale_select
+        )
+
+        ttk.Label(self.momentum_frame, text='Opacity (0-1):').grid(
+            row=1, column=0, sticky='w', padx=5, pady=3
+        )
+        self.entry_momentum_opacity = ttk.Entry(
+            self.momentum_frame, textvariable=self.momentum_opacity_var
+        )
+        self.entry_momentum_opacity.grid(
+            row=1, column=1, sticky='ew', padx=5, pady=3
+        )
+        self.entry_momentum_opacity.bind(
+            '<FocusOut>', lambda e: self._apply_properties()
+        )
+        self.entry_momentum_opacity.bind(
+            '<Return>', lambda e: self._apply_properties()
+        )
+        self.momentum_frame.grid_remove()
 
     def _add_row(
         self,
@@ -465,10 +508,15 @@ class PropertiesPanel(ttk.LabelFrame):
         is_scoreboard = name == 'scoreboard' or (
             isinstance(el, dict) and el.get('element_type') == 'scoreboard'
         )
+        is_momentum = name == 'team_score_momentum' or (
+            isinstance(el, dict)
+            and el.get('element_type') == 'team_score_momentum'
+        )
 
         if name == 'hit_border':
             self.default_frame.grid_remove()
             self.scoreboard_frame.grid_remove()
+            self.momentum_frame.grid_remove()
             self.lbl_advanced_stats.grid_remove()
             self.cmb_advanced_stats.grid_remove()
             self.hit_border_frame.grid(
@@ -493,6 +541,9 @@ class PropertiesPanel(ttk.LabelFrame):
         else:
             self.hit_border_frame.grid_remove()
             if is_scoreboard:
+                self.momentum_frame.grid_remove()
+                self.momentum_scale_var.set('')
+                self.momentum_opacity_var.set('')
                 self.scoreboard_frame.grid(
                     row=1,
                     column=0,
@@ -535,9 +586,42 @@ class PropertiesPanel(ttk.LabelFrame):
                 self.sb_draw_bg_var.set(False)
                 self.sb_draw_borders_var.set(False)
                 self.sb_fade_ms_var.set('')
-                self.default_frame.grid(
-                    row=1, column=0, columnspan=3, sticky='nsew'
-                )
+                if is_momentum:
+                    self.momentum_frame.grid(
+                        row=1,
+                        column=0,
+                        columnspan=3,
+                        sticky='nsew',
+                        padx=5,
+                        pady=5,
+                    )
+                    self.default_frame.grid(
+                        row=2, column=0, columnspan=3, sticky='nsew'
+                    )
+                    scale_val = self.config_manager.resolve_val(
+                        el.get(
+                            'scale',
+                            el.get('momentum_scale', MOMENTUM_SCALE_LINEAR),
+                        )
+                    )
+                    opacity_val = self.config_manager.resolve_val(
+                        el.get('opacity', 1.0)
+                    )
+                    self.momentum_scale_var.set(
+                        str(scale_val)
+                        if scale_val is not None
+                        else MOMENTUM_SCALE_LINEAR
+                    )
+                    self.momentum_opacity_var.set(
+                        str(opacity_val) if opacity_val is not None else '1.0'
+                    )
+                else:
+                    self.momentum_frame.grid_remove()
+                    self.momentum_scale_var.set('')
+                    self.momentum_opacity_var.set('')
+                    self.default_frame.grid(
+                        row=1, column=0, columnspan=3, sticky='nsew'
+                    )
 
             x_val = self.config_manager.resolve_val(el.get('x', 0.0))
             y_val = self.config_manager.resolve_val(el.get('y', 0.0))
@@ -630,6 +714,7 @@ class PropertiesPanel(ttk.LabelFrame):
         """Clears all input values and disables forms."""
         self.enabled_var.set(False)
         self.scoreboard_frame.grid_remove()
+        self.momentum_frame.grid_remove()
         self.lbl_advanced_stats.grid_remove()
         self.cmb_advanced_stats.grid_remove()
         self.advanced_stats_var.set('')
@@ -659,6 +744,8 @@ class PropertiesPanel(ttk.LabelFrame):
         self.hb_col_resup_var.set('')
         self.hb_col_other_var.set('')
         self.hb_col_penalty_var.set('')
+        self.momentum_scale_var.set('')
+        self.momentum_opacity_var.set('')
 
         self.x_anim_var.set(False)
         self.y_anim_var.set(False)
@@ -679,6 +766,7 @@ class PropertiesPanel(ttk.LabelFrame):
         for frame in (
             self.container,
             self.scoreboard_frame,
+            self.momentum_frame,
             self.default_frame,
             self.hit_border_frame,
         ):
@@ -797,6 +885,19 @@ class PropertiesPanel(ttk.LabelFrame):
             self.selected_element,
             'additional_stats_fade_ms',
             fade_ms,
+        )
+        self.on_update()
+
+    def _on_momentum_scale_select(self, event: tk.Event) -> None:
+        """Handles momentum scale combobox selection immediately.
+
+        Args:
+            event: The combobox select event.
+        """
+        if not self.selected_element:
+            return
+        self.config_manager.update_element(
+            self.selected_element, 'scale', self.momentum_scale_var.get()
         )
         self.on_update()
 
@@ -925,6 +1026,29 @@ class PropertiesPanel(ttk.LabelFrame):
                     fade_ms,
                 )
 
+        is_momentum = self.selected_element == 'team_score_momentum' or (
+            self.selected_element
+            and self.config_manager.get_element(self.selected_element).get(
+                'element_type'
+            )
+            == 'team_score_momentum'
+        )
+        if is_momentum:
+            scale_str = self.momentum_scale_var.get().strip()
+            if scale_str:
+                self.config_manager.update_element(
+                    self.selected_element, 'scale', scale_str
+                )
+            op_str = self.momentum_opacity_var.get().strip()
+            if op_str:
+                try:
+                    op_val = max(0.0, min(1.0, float(op_str)))
+                    self.config_manager.update_element(
+                        self.selected_element, 'opacity', op_val
+                    )
+                except ValueError:
+                    pass
+
         self.on_update()
 
     def _apply_float(self, var: tk.StringVar, key: str) -> None:
@@ -993,10 +1117,7 @@ class PropertiesPanel(ttk.LabelFrame):
         Args:
             key: The property key focused.
         """
-        if (
-            self._is_any_prop_animated()
-            and self.anim_overview.winfo_ismapped()
-        ):
+        if self._is_any_prop_animated() and self.anim_overview.winfo_ismapped():
             self.anim_overview.select_property(key)
 
     def _is_any_prop_animated(self) -> bool:

@@ -363,10 +363,12 @@ def test_main_config_image_at(tmp_path: Path) -> None:
             mock_load_config.assert_called_with('test_config.yaml')
 
 
-def test_main_config_video_state_at() -> None:
+def test_main_config_video_state_at(capsys) -> None:
     real_path = Path(__file__).parent.parent / 'assets' / 'sm5_sanitized.tdf'
     with patch('lfdata.video.VideoGenerator._load_config') as mock_load_config:
-        mock_load_config.return_value = {}
+        mock_load_config.return_value = {
+            'elements': {'team_score_momentum': {'enabled': True}}
+        }
         with patch.object(
             sys,
             'argv',
@@ -382,6 +384,8 @@ def test_main_config_video_state_at() -> None:
         ):
             main()
             mock_load_config.assert_called_with('test_config.yaml')
+            captured = capsys.readouterr()
+            assert 'Team Score Momentum:' in captured.out
 
 
 def test_main_pregame_delay() -> None:

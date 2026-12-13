@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import pytest
 from lfdata.model import (
     GameEntity,
     GameEvent,
@@ -5983,7 +5984,9 @@ def test_important_event_elimination_includes_role() -> None:
 
     hud = VisualElementGenerator(game=game, player_name='Player1')
     elim_descs = [
-        ev.desc for ev in hud.event_log if ev.is_important and 'eliminated' in ev.desc
+        ev.desc
+        for ev in hud.event_log
+        if ev.is_important and 'eliminated' in ev.desc
     ]
     assert 'Scout Player2 eliminated' in elim_descs
 
@@ -6139,6 +6142,224 @@ def test_team_score_diff_element() -> None:
     assert lb_diff.text_segments is None
 
 
+def test_team_score_momentum_element(tmp_path) -> None:
+    from lfdata.video.cache import ReplaySnapshotCache
+
+    game = LFGame(
+        game_id='sm5_momentum_test',
+        game_type='SM5',
+        duration=10000,
+    )
+    game.entities = [
+        GameEntity(
+            game_id='sm5_momentum_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=LFRole.HEAVY.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_momentum_test',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+            category=LFRole.SCOUT.role_id,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='sm5_momentum_test',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='sm5_momentum_test',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    # t=2000: P1 zaps P2 (+100 to team 0, -20 to team 1 -> diff +120)
+    # t=5000: P2 zaps P1 x2 at same timestamp (+200 to team 1, -40 to team 0
+    #         -> net team0=60, team1=180, diff -120; then t=7000 P2 zaps P1
+    #         again -> team0=40, team1=280, diff -240 (peak abs diff 240))
+    game.events = [
+        GameEvent(
+            time=2000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        ),
+        GameEvent(
+            time=5000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+        GameEvent(
+            time=5000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+        GameEvent(
+            time=7000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+    ]
+
+    # Disabled by default
+    default_hud = VisualElementGenerator(
+        game=game, player_name='Player1', use_cache=False
+    )
+    default_els = default_hud.generate_at(3000)
+    assert not any(e.element_type == 'team_score_momentum' for e in default_els)
+
+    cfg = {
+        'pregame_delay_ms': 1000,
+        'elements': {
+            'team_score_momentum': {
+                'enabled': True,
+                'x': 0.2,
+                'y': 0.8,
+                'extents': [0.5, 0.1],
+                'align': 'center',
+                'scale': 'logarithmic',
+                'opacity': 0.75,
+            }
+        },
+    }
+    cache = ReplaySnapshotCache(cache_dir=tmp_path)
+    hud = VisualElementGenerator(
+        game=game, player_name='Player1', config=cfg, cache=cache
+    )
+
+    # Coalesced timestamps: 0, 2000, 5000, 7000
+    assert [(p.time_ms, p.score_diff) for p in hud.momentum_history] == [
+        (0, 0),
+        (2000, 120),
+        (5000, -120),
+        (7000, -240),
+    ]
+    assert hud.momentum_max_abs_diff == 240
+
+    # At video time 3500ms (with 1000ms pregame -> 2500ms game time),
+    # max_abs_diff still uses the whole-game maximum (240 from t=7000).
+    els = hud.generate_at(3500)
+    mom_el = next(
+        (e for e in els if e.element_type == 'team_score_momentum'), None
+    )
+    assert mom_el is not None
+    assert mom_el.x == 0.2
+    assert mom_el.y == 0.8
+    assert mom_el.extents == [0.5, 0.1]
+    assert mom_el.align == 'center'
+    assert mom_el.alpha == pytest.approx(0.75)
+    assert mom_el.momentum_data is not None
+    assert mom_el.momentum_data.max_abs_diff == 240
+    assert mom_el.momentum_data.elapsed_ms == 2500
+    assert mom_el.momentum_data.total_game_ms == 10000
+    assert mom_el.momentum_data.team1_color_rgb == '#FF5000'
+    assert mom_el.momentum_data.team2_color_rgb == '#00FF00'
+    assert mom_el.momentum_data.scale == 'logarithmic'
+
+    # Cache hit reloads snapshots and still computes momentum history
+    hud_cached = VisualElementGenerator(
+        game=game, player_name='Player1', config=cfg, cache=cache
+    )
+    assert hud_cached.momentum_max_abs_diff == 240
+    assert len(hud_cached.momentum_history) == 4
+
+    # Laserball game uses goal difference
+    lb_game = LFGame(
+        game_id='lb_momentum_test', game_type='Laserball', duration=60000
+    )
+    lb_game.entities = [
+        GameEntity(
+            game_id='lb_momentum_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+        ),
+        GameEntity(
+            game_id='lb_momentum_test',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+        ),
+    ]
+    lb_game.teams = [
+        GameTeam(
+            game_id='lb_momentum_test',
+            team_index=0,
+            desc='Red',
+            color_enum=1,
+            color_desc='Red',
+            color_rgb='#FF0000',
+        ),
+        GameTeam(
+            game_id='lb_momentum_test',
+            team_index=1,
+            desc='Blue',
+            color_enum=2,
+            color_desc='Blue',
+            color_rgb='#0000FF',
+        ),
+    ]
+    lb_game.events = [
+        GameEvent(
+            time=10000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P1',
+        ),
+        GameEvent(
+            time=20000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P2',
+        ),
+        GameEvent(
+            time=30000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P2',
+        ),
+    ]
+    lb_hud = VisualElementGenerator(
+        game=lb_game, player_name='Player1', config=cfg, use_cache=False
+    )
+    assert lb_hud.momentum_max_abs_diff == 1
+    assert [(p.time_ms, p.score_diff) for p in lb_hud.momentum_history] == [
+        (0, 0),
+        (10000, 1),
+        (20000, 0),
+        (30000, -1),
+    ]
+
+    # Single-team game does not emit momentum element
+    single_game = LFGame(
+        game_id='single_team_mom', game_type='SM5', duration=10000
+    )
+    single_game.entities = [game.entities[0]]
+    single_game.teams = [game.teams[0]]
+    single_hud = VisualElementGenerator(
+        game=single_game, player_name='Player1', config=cfg, use_cache=False
+    )
+    assert not any(
+        e.element_type == 'team_score_momentum'
+        for e in single_hud.generate_at(5000)
+    )
+
+
 def test_player_events_activate_rapid_fire() -> None:
     game = LFGame(game_id='sm5_rapid_fire_ev', game_type='SM5')
     game.entities = [
@@ -6194,4 +6415,3 @@ def test_player_events_activate_rapid_fire() -> None:
     assert len(hud_p1.player_event_log) == 1
     assert hud_p1.player_event_log[0].time == 2000
     assert hud_p1.player_event_log[0].desc == 'Activated rapid fire'
-

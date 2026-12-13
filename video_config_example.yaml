@@ -366,6 +366,16 @@ elements:
     style:
       size: 20
 
+  # Team score momentum graph (disabled by default)
+  team_score_momentum:
+    enabled: false
+    x: 0.3
+    y: 0.85
+    extents: [0.4, 0.08]
+    align: left
+    scale: linear
+    opacity: 1.0
+
   # Team scores (Laserball only)
   team_scores:
     enabled: true

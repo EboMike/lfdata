@@ -3350,3 +3350,230 @@ def test_scoreboard_split_stat_cell_drawing() -> None:
     assert calls[1]['anchor'] == 'lm'
     assert calls[1]['pos'] == (676, 100)
     assert calls[1]['text'] == '(0.50)'
+
+
+def test_compute_momentum_normalized_height() -> None:
+    from lfdata.video.renderer import compute_momentum_normalized_height
+
+    assert compute_momentum_normalized_height(
+        score_diff=0, max_diff=30000, scale='linear'
+    ) == pytest.approx(0.0)
+    assert compute_momentum_normalized_height(
+        score_diff=15000, max_diff=30000, scale='linear'
+    ) == pytest.approx(0.5)
+    assert compute_momentum_normalized_height(
+        score_diff=-45000, max_diff=30000, scale='linear'
+    ) == pytest.approx(1.0)
+
+    assert compute_momentum_normalized_height(
+        score_diff=0, max_diff=30000, scale='logarithmic'
+    ) == pytest.approx(0.0)
+    assert compute_momentum_normalized_height(
+        score_diff=30000, max_diff=30000, scale='logarithmic'
+    ) == pytest.approx(1.0)
+    log_mid = compute_momentum_normalized_height(
+        score_diff=1000, max_diff=30000, scale='logarithmic'
+    )
+    lin_mid = compute_momentum_normalized_height(
+        score_diff=1000, max_diff=30000, scale='linear'
+    )
+    assert lin_mid < log_mid < 1.0
+
+
+def test_draw_team_score_momentum_bars_and_max_limit() -> None:
+    from lfdata.video.element import (
+        LFMomentumData,
+        LFMomentumPoint,
+        UIElement,
+    )
+
+    game = LFGame(game_id='test_mom_render', game_type='SM5')
+    vg = VideoGenerator(game)
+
+    # Box: x=0..99 (100px wide), y=100..299 (200px tall), center_px=100 -> y=200
+    # 0-25s: tied (0)
+    # 25-50s: Team 1 ahead by max_abs_diff (10000) -> reaches top (y=100)
+    # 50-75s: Team 2 ahead by 5000 (half max) -> down halfway (~250)
+    # 75-100s (beyond elapsed 75s): not drawn yet
+    history = [
+        LFMomentumPoint(time_ms=0, score_diff=0),
+        LFMomentumPoint(time_ms=25000, score_diff=10000),
+        LFMomentumPoint(time_ms=50000, score_diff=-5000),
+    ]
+    data = LFMomentumData(
+        history=history,
+        max_abs_diff=10000,
+        elapsed_ms=75000,
+        total_game_ms=100000,
+        team1_color_rgb='#ff0000',
+        team2_color_rgb='#0000ff',
+        scale='linear',
+    )
+    el = UIElement(
+        element_type='team_score_momentum',
+        x=0.0,
+        y=0.25,
+        extents=[0.5, 0.5],
+        align='left',
+        alpha=1.0,
+        momentum_data=data,
+    )
+    img = Image.new('RGBA', (200, 400), (0, 0, 0, 0))
+    vg._draw_team_score_momentum(img, el)
+
+    # Tied segment (x=10): only center pixel y=200 is gray #808080
+    assert img.getpixel((10, 199))[3] == 0
+    assert img.getpixel((10, 200)) == (128, 128, 128, 255)
+    assert img.getpixel((10, 201))[3] == 0
+
+    # Team 1 max segment (x=35): spans top (y=100) down to center (y=200)
+    assert img.getpixel((35, 99))[3] == 0
+    assert img.getpixel((35, 100)) == (255, 0, 0, 255)
+    assert img.getpixel((35, 150)) == (255, 0, 0, 255)
+    assert img.getpixel((35, 200)) == (255, 0, 0, 255)
+    assert img.getpixel((35, 201))[3] == 0
+
+    # Team 2 half segment (x=60): spans center (y=200) down to y=250
+    assert img.getpixel((60, 199))[3] == 0
+    assert img.getpixel((60, 200)) == (0, 0, 255, 255)
+    assert img.getpixel((60, 250)) == (0, 0, 255, 255)
+    assert img.getpixel((60, 251))[3] == 0
+
+    # Unplayed portion (x=80, past 75%) is transparent
+    assert img.getpixel((80, 200))[3] == 0
+
+    # Team 2 at full max_abs_diff reaches bottom edge (y=299)
+    data_full = LFMomentumData(
+        history=[LFMomentumPoint(time_ms=0, score_diff=-10000)],
+        max_abs_diff=10000,
+        elapsed_ms=100000,
+        total_game_ms=100000,
+        team1_color_rgb='#ff0000',
+        team2_color_rgb='#0000ff',
+        scale='linear',
+    )
+    el_full = UIElement(
+        element_type='team_score_momentum',
+        x=0.5,
+        y=0.25,
+        extents=[0.5, 0.5],
+        align='center',
+        alpha=0.4,
+        momentum_data=data_full,
+    )
+    img2 = Image.new('RGBA', (200, 400), (0, 0, 0, 0))
+    vg._draw_team_score_momentum(img2, el_full)
+    # align='center' at x=0.5 (100px) with width=100px -> x=[50, 149]
+    assert img2.getpixel((49, 250))[3] == 0
+    assert img2.getpixel((50, 200)) == (0, 0, 255, int(round(255 * 0.4)))
+    assert img2.getpixel((100, 299)) == (0, 0, 255, int(round(255 * 0.4)))
+    assert img2.getpixel((100, 300))[3] == 0
+    assert img2.getpixel((150, 250))[3] == 0
+
+    # Small non-zero values keep center pixel in team color
+    data_small = LFMomentumData(
+        history=[
+            LFMomentumPoint(time_ms=0, score_diff=0),
+            LFMomentumPoint(time_ms=25000, score_diff=10),
+            LFMomentumPoint(time_ms=50000, score_diff=-10),
+        ],
+        max_abs_diff=30000,
+        elapsed_ms=75000,
+        total_game_ms=100000,
+        team1_color_rgb='#ff0000',
+        team2_color_rgb='#0000ff',
+        scale='linear',
+    )
+    el_small = UIElement(
+        element_type='team_score_momentum',
+        x=0.0,
+        y=0.25,
+        extents=[0.5, 0.5],
+        align='left',
+        alpha=1.0,
+        momentum_data=data_small,
+    )
+    img3 = Image.new('RGBA', (200, 400), (0, 0, 0, 0))
+    vg._draw_team_score_momentum(img3, el_small)
+    assert img3.getpixel((10, 200)) == (128, 128, 128, 255)
+    assert img3.getpixel((35, 200)) == (255, 0, 0, 255)
+    assert img3.getpixel((60, 200)) == (0, 0, 255, 255)
+
+
+def test_render_frame_with_team_score_momentum() -> None:
+    from lfdata.model import GameEntity, GameEvent, GameTeam
+
+    game = LFGame(game_id='e2e_mom_render', game_type='SM5', duration=10000)
+    game.entities = [
+        GameEntity(
+            game_id='e2e_mom_render',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=1,
+        ),
+        GameEntity(
+            game_id='e2e_mom_render',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+            category=1,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='e2e_mom_render',
+            team_index=0,
+            desc='Fire',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF0000',
+        ),
+        GameTeam(
+            game_id='e2e_mom_render',
+            team_index=1,
+            desc='Blue',
+            color_enum=2,
+            color_desc='Blue',
+            color_rgb='#0000FF',
+        ),
+    ]
+    game.events = [
+        GameEvent(
+            time=2000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='P1',
+            target_entity_id='P2',
+        )
+    ]
+    vg = VideoGenerator(game)
+    cfg = vg._load_config(None)
+    cfg['resolution'] = [200, 100]
+    for el_name, el_cfg in cfg['elements'].items():
+        el_cfg['enabled'] = el_name == 'team_score_momentum'
+    cfg['elements']['team_score_momentum'].update(
+        {
+            'enabled': True,
+            'x': 0.0,
+            'y': 0.0,
+            'extents': [1.0, 1.0],
+            'align': 'left',
+            'scale': 'linear',
+            'opacity': 1.0,
+        }
+    )
+    hud = VisualElementGenerator(game=game, config=cfg, use_cache=False)
+    elements = hud.generate_at(5000)
+    frame = vg._render_frame(elements, 5000, cfg, hud)
+    try:
+        # First 20% (x=10) is tied gray at center y=50;
+        # 20%-50% (x=50) is red up to y=0.
+        assert frame.getpixel((10, 50)) == (128, 128, 128, 255)
+        assert frame.getpixel((50, 0)) == (255, 0, 0, 255)
+        assert frame.getpixel((50, 50)) == (255, 0, 0, 255)
+        # Past 50% (x=150) has not elapsed yet
+        assert frame.getpixel((150, 50))[3] == 0
+    finally:
+        frame.close()

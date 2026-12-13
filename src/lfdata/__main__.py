@@ -357,6 +357,20 @@ def main() -> None:
                     f'{coord_str} Downtime Bar: safe_ms={el.safe_ms}, '
                     f'resettable_ms={el.resettable_ms}'
                 )
+            elif el.element_type == 'team_score_momentum':
+                coord_str = (
+                    f'  [x={el.x}, y={el.y}, '
+                    f'extents={el.extents}, alpha={el.alpha:.2f}]'
+                )
+                m_data = el.momentum_data
+                if m_data is not None:
+                    print(
+                        f'{coord_str} Team Score Momentum: '
+                        f'max_abs_diff={m_data.max_abs_diff}, '
+                        f'elapsed_ms={m_data.elapsed_ms}, '
+                        f'total_game_ms={m_data.total_game_ms}, '
+                        f'scale={m_data.scale}'
+                    )
             elif el.element_type == 'scoreboard':
                 coord_str = (
                     f'  [x={el.x}, y={el.y}, '

@@ -86,6 +86,8 @@ timeline.
   durations (`Duration (Active HP)`, `Duration (Down)`), `Max Scale`, and tint
   colors (`Tint Zapped (Active)`, `Tint Resupplied`, `Tint Other`, `Tint
   Penalized`).
+* **Momentum Options**: Shown when `team_score_momentum` is selected.
+  Configures `Scale` (`linear` or `logarithmic`) and `Opacity (0-1)`.
 
 ### 4. Global Settings (Bottom Right)
 

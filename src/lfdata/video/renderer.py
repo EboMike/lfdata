@@ -35,7 +35,11 @@ from lfdata.video.constants import (
     DEFAULT_FPS,
     DEFAULT_FRAME_HEIGHT,
     DEFAULT_FRAME_WIDTH,
+    DEFAULT_MOMENTUM_EXTENTS,
     DEFAULT_PREGAME_DELAY_MS,
+    MOMENTUM_SCALE_LINEAR,
+    MOMENTUM_SCALE_LOGARITHMIC,
+    MOMENTUM_TIED_COLOR_HEX,
 )
 from lfdata.video.downtime import (
     DowntimeAnalyzer,
@@ -61,15 +65,17 @@ from lfdata.video.helpers import (
 
 IMAGE_TAG_PATTERN = re.compile(r'\[img:([^\]]+)\]')
 
-ADDITIONAL_SCOREBOARD_COLUMNS: frozenset[str] = frozenset({
-    'Nukes',
-    'Misl Acc',
-    'Missile Acc',
-    'Accuracy',
-    'Hit Ratio',
-    'Medic Hits',
-    'Nuke Cancels',
-})
+ADDITIONAL_SCOREBOARD_COLUMNS: frozenset[str] = frozenset(
+    {
+        'Nukes',
+        'Misl Acc',
+        'Missile Acc',
+        'Accuracy',
+        'Hit Ratio',
+        'Medic Hits',
+        'Nuke Cancels',
+    }
+)
 
 _local_vg: 'VideoGenerator | None' = None
 _local_hud_gen: VisualElementGenerator | None = None
@@ -152,6 +158,77 @@ from lfdata.video.encoder import (
 
 _get_best_h264_encoder = get_best_h264_encoder
 _get_encoder_details = get_encoder_details
+
+
+def compute_momentum_normalized_height(
+    score_diff: int,
+    max_diff: int,
+    scale: str = MOMENTUM_SCALE_LINEAR,
+) -> float:
+    """Computes normalized bar height in [0.0, 1.0] for a score difference.
+
+    Args:
+        score_diff: Signed team score difference (Team 1 minus Team 2).
+        max_diff: Positive maximum absolute score difference limit.
+        scale: Scaling mode string ('linear' or 'logarithmic').
+
+    Returns:
+        float: Normalized bar length fraction between 0.0 and 1.0.
+    """
+    abs_diff = abs(float(score_diff))
+    denom = max(1.0, float(max_diff))
+    if scale == MOMENTUM_SCALE_LOGARITHMIC:
+        val = math.log1p(abs_diff) / math.log1p(denom)
+    else:
+        val = abs_diff / denom
+    return max(0.0, min(1.0, val))
+
+
+def _compute_momentum_bar_span(
+    diff: int,
+    max_diff: int,
+    scale: str,
+    center_px: int,
+    max_up: int,
+    max_down: int,
+    rect_h: int,
+    team1_rgba: tuple[int, int, int, int],
+    team2_rgba: tuple[int, int, int, int],
+    tied_rgba: tuple[int, int, int, int],
+) -> tuple[int, int, tuple[int, int, int, int]]:
+    """Computes vertical pixel span and RGBA color for a momentum column.
+
+    Args:
+        diff: Signed score difference (Team 1 minus Team 2).
+        max_diff: Maximum absolute score difference limit.
+        scale: Scaling mode ('linear' or 'logarithmic').
+        center_px: Local Y pixel index of the center line.
+        max_up: Maximum upward pixel distance from center.
+        max_down: Maximum downward pixel distance from center.
+        rect_h: Total pixel height of the momentum box.
+        team1_rgba: RGBA color tuple for Team 1.
+        team2_rgba: RGBA color tuple for Team 2.
+        tied_rgba: RGBA color tuple for tied state.
+
+    Returns:
+        tuple: (y_top, y_bot, rgba_color) for the column.
+    """
+    if diff > 0:
+        norm = compute_momentum_normalized_height(
+            score_diff=diff, max_diff=max_diff, scale=scale
+        )
+        y_top = max(0, min(center_px, int(round(center_px - norm * max_up))))
+        return y_top, center_px, team1_rgba
+    if diff < 0:
+        norm = compute_momentum_normalized_height(
+            score_diff=diff, max_diff=max_diff, scale=scale
+        )
+        y_bot = min(
+            rect_h - 1,
+            max(center_px, int(round(center_px + norm * max_down))),
+        )
+        return center_px, y_bot, team2_rgba
+    return center_px, center_px, tied_rgba
 
 
 class VideoGenerator:
@@ -1218,6 +1295,8 @@ class VideoGenerator:
                 self._draw_event_scroller(
                     img, el, game_time_ms, resolved_config
                 )
+            elif el.element_type == 'team_score_momentum':
+                self._draw_team_score_momentum(img, el)
 
         self._draw_text_elements(img, elements, resolved_config)
 
@@ -1361,13 +1440,9 @@ class VideoGenerator:
         )
         if is_laserball and hasattr(hud_gen, 'player_has_ball_at'):
             if hud_gen.player_has_ball_at(time_ms):
-                color_ball = str(
-                    hb_config.get('color_ball_carrier', '#0000ff')
-                )
+                color_ball = str(hb_config.get('color_ball_carrier', '#0000ff'))
                 try:
-                    pulse_speed = float(
-                        hb_config.get('ball_pulse_speed', 1.0)
-                    )
+                    pulse_speed = float(hb_config.get('ball_pulse_speed', 1.0))
                 except (ValueError, TypeError):
                     pulse_speed = 1.0
                 try:
@@ -2404,10 +2479,7 @@ class VideoGenerator:
                     p_color[0],
                     p_color[1],
                     p_color[2],
-                    int(
-                        (p_color[3] if len(p_color) > 3 else 255)
-                        * col_alpha
-                    ),
+                    int((p_color[3] if len(p_color) > 3 else 255) * col_alpha),
                 )
                 draw_stroke = (
                     0,
@@ -2421,9 +2493,7 @@ class VideoGenerator:
 
                 if col in ('Accuracy', 'Hit Ratio', 'Ratio'):
                     scale = row_h / 28
-                    img_w = (
-                        overlay.width if overlay is not None else 1920
-                    )
+                    img_w = overlay.width if overlay is not None else 1920
                     scale_factor = scale * img_w / 1920
                     self._draw_split_stat_cell(
                         draw=draw,
@@ -2771,9 +2841,7 @@ class VideoGenerator:
             except (TypeError, ValueError):
                 kf_time_ms = 0
 
-            ref = kf.get(
-                'reference', kf.get('time_reference', 'start_of_game')
-            )
+            ref = kf.get('reference', kf.get('time_reference', 'start_of_game'))
             if not isinstance(ref, str):
                 ref = 'start_of_game'
             ref_clean = ref.strip().lower().replace(' ', '_')
@@ -2819,9 +2887,7 @@ class VideoGenerator:
                 break
 
         curr_t, curr_target = resolved_kfs[active_idx]
-        prev_target = (
-            resolved_kfs[active_idx - 1][1] if active_idx > 0 else 0.0
-        )
+        prev_target = resolved_kfs[active_idx - 1][1] if active_idx > 0 else 0.0
 
         if curr_target == prev_target or fade_ms <= 0:
             return curr_target
@@ -3344,9 +3410,7 @@ class VideoGenerator:
                 'Missile Hits',
                 'Missiles Landed',
             ):
-                vals.append(
-                    f'{totals.missiles_landed}/{totals.missiles_fired}'
-                )
+                vals.append(f'{totals.missiles_landed}/{totals.missiles_fired}')
             elif col == 'Accuracy':
                 vals.append(
                     self._format_accuracy(
@@ -4332,3 +4396,144 @@ class VideoGenerator:
             image.paste(temp_img, (x_coord, y_coord), temp_img)
         finally:
             temp_img.close()
+
+    def _draw_team_score_momentum(
+        self, image: Image.Image, el: UIElement
+    ) -> None:
+        """Draws the team score momentum time-series bar graph.
+
+        Args:
+            image: The Image canvas to draw on.
+            el: The momentum UIElement containing LFMomentumData.
+        """
+        data = el.momentum_data
+        if data is None:
+            return
+
+        opacity = max(
+            0.0, min(1.0, float(el.alpha if el.alpha is not None else 1.0))
+        )
+        alpha_byte = int(round(255 * opacity))
+        if alpha_byte <= 0:
+            return
+
+        width, height = image.size
+        ext = (
+            el.extents
+            if el.extents is not None and len(el.extents) >= 2
+            else list(DEFAULT_MOMENTUM_EXTENTS)
+        )
+        rect_w = int(round(width * ext[0]))
+        rect_h = int(round(height * ext[1]))
+        if rect_w <= 0 or rect_h <= 0:
+            return
+
+        x_norm = el.x if el.x is not None else 0.3
+        y_norm = el.y if el.y is not None else 0.85
+        anchor_x = int(round(width * x_norm))
+        rect_y = int(round(height * y_norm))
+        align = el.align or 'left'
+        if align == 'center':
+            rect_x = anchor_x - rect_w // 2
+        elif align == 'right':
+            rect_x = anchor_x - rect_w
+        else:
+            rect_x = anchor_x
+
+        total_game_ms = max(1, data.total_game_ms)
+        elapsed_ms = max(0, min(total_game_ms, data.elapsed_ms))
+        num_cols = max(
+            0,
+            min(
+                rect_w,
+                int(math.floor((elapsed_ms / float(total_game_ms)) * rect_w)),
+            ),
+        )
+        if num_cols <= 0:
+            return
+
+        team1_rgba = hex_to_rgb(data.team1_color_rgb) + (alpha_byte,)
+        team2_rgba = hex_to_rgb(data.team2_color_rgb) + (alpha_byte,)
+        tied_rgba = hex_to_rgb(MOMENTUM_TIED_COLOR_HEX) + (alpha_byte,)
+
+        center_px = min(rect_h - 1, rect_h // 2)
+        max_up = center_px
+        max_down = (rect_h - 1) - center_px
+        max_diff = max(1, data.max_abs_diff)
+        history = data.history
+
+        overlay = Image.new('RGBA', (rect_w, rect_h), (0, 0, 0, 0))
+        try:
+            draw = ImageDraw.Draw(overlay)
+            hist_idx = 0
+            pending_start_px = 0
+            pending_end_px = -1
+            pending_y_top = 0
+            pending_y_bot = 0
+            pending_color: tuple[int, int, int, int] | None = None
+
+            for px in range(num_cols):
+                frac = (px + 0.5) / float(rect_w)
+                t_ms = int(frac * total_game_ms)
+
+                while (
+                    hist_idx + 1 < len(history)
+                    and history[hist_idx + 1].time_ms <= t_ms
+                ):
+                    hist_idx += 1
+
+                diff = 0
+                if history and history[hist_idx].time_ms <= t_ms:
+                    diff = history[hist_idx].score_diff
+
+                y_top, y_bot, bar_color = _compute_momentum_bar_span(
+                    diff=diff,
+                    max_diff=max_diff,
+                    scale=data.scale,
+                    center_px=center_px,
+                    max_up=max_up,
+                    max_down=max_down,
+                    rect_h=rect_h,
+                    team1_rgba=team1_rgba,
+                    team2_rgba=team2_rgba,
+                    tied_rgba=tied_rgba,
+                )
+
+                if (
+                    pending_color is not None
+                    and y_top == pending_y_top
+                    and y_bot == pending_y_bot
+                    and bar_color == pending_color
+                ):
+                    pending_end_px = px
+                else:
+                    if pending_color is not None:
+                        draw.rectangle(
+                            [
+                                pending_start_px,
+                                pending_y_top,
+                                pending_end_px,
+                                pending_y_bot,
+                            ],
+                            fill=pending_color,
+                        )
+                    pending_start_px = px
+                    pending_end_px = px
+                    pending_y_top = y_top
+                    pending_y_bot = y_bot
+                    pending_color = bar_color
+
+            if pending_color is not None:
+                draw.rectangle(
+                    [
+                        pending_start_px,
+                        pending_y_top,
+                        pending_end_px,
+                        pending_y_bot,
+                    ],
+                    fill=pending_color,
+                )
+
+            image.alpha_composite(overlay, dest=(rect_x, rect_y))
+        finally:
+            overlay.close()

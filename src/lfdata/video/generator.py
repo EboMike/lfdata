@@ -74,12 +74,18 @@ from lfdata.video.constants import (
     DEFAULT_EXTRA_FOOTAGE_MS,
     DEFAULT_FADE_DURATION_S,
     DEFAULT_PREGAME_DELAY_MS,
+    MOMENTUM_DEFAULT_TEAM1_COLOR_HEX,
+    MOMENTUM_DEFAULT_TEAM2_COLOR_HEX,
+    MOMENTUM_SCALE_LINEAR,
+    MOMENTUM_SCALE_LOGARITHMIC,
 )
 from lfdata.video.downtime import DowntimeAnalyzer, DowntimeParameters
 from lfdata.video.element import (
     LFCameraShake,
     LFEventLogEntry,
     LFHitBorderInstance,
+    LFMomentumData,
+    LFMomentumPoint,
     LFMultilineSlot,
     LFNukeInterval,
     LFPlayerEventLogEntry,
@@ -232,6 +238,8 @@ class VisualElementGenerator:
         self.missile_flashes_ms: list[int] = []
         self.hit_borders: list[LFHitBorderInstance] = []
         self.downtime_params: DowntimeParameters = DowntimeParameters()
+        self.momentum_history: list[LFMomentumPoint] = []
+        self.momentum_max_abs_diff: int = 0
         self._precompute_replay()
 
     def _find_player_entity_id(self) -> str | None:
@@ -575,6 +583,7 @@ class VisualElementGenerator:
                 self.missile_flashes_ms = payload.missile_flashes_ms
                 self.hit_borders = payload.hit_borders
                 self.downtime_params = payload.downtime_params
+                self._compute_momentum_history()
                 return
 
         replay = LFReplaySystem(self.game)
@@ -597,6 +606,7 @@ class VisualElementGenerator:
 
         self.game_ended_at_ms = replay.game_ended_at_ms
         self._snapshot_times = [snap[0] for snap in self.snapshots]
+        self._compute_momentum_history()
         self._precompute_nuke_intervals(sorted_events)
         self._detect_camera_shakes()
         self._detect_hit_borders()
@@ -2436,8 +2446,126 @@ class VisualElementGenerator:
         if el_diff:
             elements.append(el_diff)
 
+        el_momentum = self._create_team_score_momentum_element(
+            teams=teams, time_ms=time_ms
+        )
+        if el_momentum:
+            elements.append(el_momentum)
+
         self._add_laserball_global_hud_elements(
             elements=elements, teams=teams, players=players
+        )
+
+    def _compute_momentum_history(self) -> None:
+        """Computes team score difference history and max absolute diff."""
+        history: list[LFMomentumPoint] = []
+        for snap_time_ms, _, teams in self.snapshots:
+            if len(teams) < 2:
+                continue
+            sorted_teams = sorted(teams.values(), key=lambda t: t.team_index)
+            team_1, team_2 = sorted_teams[0], sorted_teams[1]
+            diff = team_1.score - team_2.score
+            t_ms = max(0, int(snap_time_ms))
+
+            if not history and t_ms > 0:
+                history.append(LFMomentumPoint(time_ms=0, score_diff=0))
+
+            if history and history[-1].time_ms == t_ms:
+                history[-1].score_diff = diff
+            else:
+                history.append(LFMomentumPoint(time_ms=t_ms, score_diff=diff))
+
+        max_abs_diff = 0
+        for pt in history:
+            abs_diff = abs(pt.score_diff)
+            if abs_diff > max_abs_diff:
+                max_abs_diff = abs_diff
+
+        self.momentum_history = history
+        self.momentum_max_abs_diff = max_abs_diff
+
+    def _get_momentum_total_game_ms(self) -> int:
+        """Returns the scheduled or effective total game length in ms.
+
+        Returns:
+            int: Total game length in milliseconds (at least 1).
+        """
+        if self.game.duration is not None and self.game.duration > 0:
+            return int(self.game.duration)
+        if self.game_ended_at_ms is not None and self.game_ended_at_ms > 0:
+            return int(self.game_ended_at_ms)
+        if self._snapshot_times and self._snapshot_times[-1] > 0:
+            return int(self._snapshot_times[-1])
+        return 1
+
+    def _create_team_score_momentum_element(
+        self,
+        teams: dict[int, LFReplayTeamState],
+        time_ms: int,
+    ) -> UIElement | None:
+        """Creates the team score momentum element when enabled.
+
+        Args:
+            teams: Current team states mapping.
+            time_ms: Current game time in milliseconds.
+
+        Returns:
+            UIElement | None: The momentum element, or None if disabled or
+                fewer than two teams exist.
+        """
+        if len(teams) < 2:
+            return None
+
+        el_config = self.config.get('elements', {}).get(
+            'team_score_momentum', {}
+        )
+        if not el_config.get('enabled', True):
+            return None
+
+        sorted_teams = sorted(teams.values(), key=lambda t: t.team_index)
+        team_1, team_2 = sorted_teams[0], sorted_teams[1]
+        team1_color = team_1.color_rgb or MOMENTUM_DEFAULT_TEAM1_COLOR_HEX
+        team2_color = team_2.color_rgb or MOMENTUM_DEFAULT_TEAM2_COLOR_HEX
+
+        raw_scale = (
+            str(
+                el_config.get(
+                    'scale',
+                    el_config.get('momentum_scale', MOMENTUM_SCALE_LINEAR),
+                )
+            )
+            .strip()
+            .lower()
+        )
+        scale = (
+            MOMENTUM_SCALE_LOGARITHMIC
+            if raw_scale == MOMENTUM_SCALE_LOGARITHMIC
+            else MOMENTUM_SCALE_LINEAR
+        )
+
+        raw_opacity = el_config.get('opacity', 1.0)
+        try:
+            opacity = max(0.0, min(1.0, float(raw_opacity)))
+        except (TypeError, ValueError):
+            opacity = 1.0
+
+        total_game_ms = self._get_momentum_total_game_ms()
+        elapsed_ms = max(0, min(total_game_ms, int(time_ms)))
+
+        momentum_data = LFMomentumData(
+            history=self.momentum_history,
+            max_abs_diff=self.momentum_max_abs_diff,
+            elapsed_ms=elapsed_ms,
+            total_game_ms=total_game_ms,
+            team1_color_rgb=team1_color,
+            team2_color_rgb=team2_color,
+            scale=scale,
+        )
+        return self._create_ui_element(
+            'team_score_momentum',
+            element_type='team_score_momentum',
+            alpha=opacity,
+            momentum_data=momentum_data,
         )
 
     def _compute_team_score_diff(

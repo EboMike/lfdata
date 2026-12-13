@@ -150,6 +150,15 @@ center, or right of the element.
   scroller, with a configurable tilt (defaults to 10 degrees). The name of a
   player will be shown in their team's color. Do NOT include "miss" events (like
   `(Player) misses`).
+- **Team score momentum**: A time-series graph (`team_score_momentum`, disabled
+  by default) whose X axis spans from `0` (left) to the scheduled end of the
+  game (right). For each X position up to the current game time, a vertical bar
+  is drawn from the vertical center pixel: extending upward in Team 1's color
+  when Team 1 is ahead, extending downward in Team 2's color when Team 2 is
+  ahead, or drawn at the center pixel in gray (`#808080`) when tied. The limit
+  (top and bottom edges) is automatically set to the maximum absolute score
+  difference reached at any point in the game. Supports `scale` (`linear` or
+  `logarithmic`, default `linear`) and `opacity` (default `1.0`).
 
 ### UI Element options
 
@@ -184,6 +193,7 @@ width as X, Y using the same units.
 | Ball Carrier (Laserball only)                                                       | Text            | 0.16, 0.23       |            | left   |          | 24        |
 | Ball Indicator (Laserball only)                                                     | Text            | 0.35, 0.025      |            | center |          | 72        |
 | Ball Indicator 2 (Laserball only)                                                   | Text            | 0.65, 0.025      |            | center |          | 72        |
+| Team score momentum (disabled by default)                                           | Momentum graph  | 0.3, 0.85        | 0.4, 0.08  | left   |          |           |
 
 Special considerations:
 
