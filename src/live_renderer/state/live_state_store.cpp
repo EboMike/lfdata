@@ -623,27 +623,48 @@ void LiveStateStore::AddEventScrollerItem(int64_t timestamp_ms, const std::strin
     BumpVersionLocked();
 }
 
+void LiveStateStore::AddTrackedEventItemLocked(
+    std::vector<ImportantEventItem>& target,
+    int id,
+    int64_t timestamp_ms,
+    const std::string& formatted_message
+) {
+    for (auto& item : target) {
+        if (item.id == id) {
+            item.timestamp_ms = timestamp_ms;
+            item.formatted_message = formatted_message;
+            return;
+        }
+    }
+    target.push_back({id, timestamp_ms, formatted_message});
+    if (target.size() > 50) {
+        target.erase(target.begin(), target.begin() + 10);
+    }
+}
+
 void LiveStateStore::AddImportantEventItem(
     int id,
     int64_t timestamp_ms,
     const std::string& formatted_message
 ) {
     std::lock_guard<std::mutex> lock(mutex_);
-    for (auto& item : state_.important_events) {
-        if (item.id == id) {
-            item.timestamp_ms = timestamp_ms;
-            item.formatted_message = formatted_message;
-            BumpVersionLocked();
-            return;
-        }
-    }
-    state_.important_events.push_back({id, timestamp_ms, formatted_message});
-    if (state_.important_events.size() > 50) {
-        state_.important_events.erase(
-            state_.important_events.begin(),
-            state_.important_events.begin() + 10
-        );
-    }
+    AddTrackedEventItemLocked(
+        state_.important_events, id, timestamp_ms, formatted_message);
+    BumpVersionLocked();
+}
+
+void LiveStateStore::AddPlayerEventItem(
+    int player_id,
+    int id,
+    int64_t timestamp_ms,
+    const std::string& formatted_message
+) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    AddTrackedEventItemLocked(
+        state_.players[player_id].player_events,
+        id,
+        timestamp_ms,
+        formatted_message);
     BumpVersionLocked();
 }
 

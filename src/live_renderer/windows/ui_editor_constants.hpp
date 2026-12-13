@@ -92,7 +92,8 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
 
 inline constexpr const char* const kPlayerHudElementTypes[] = {
     "player_hud_downtime_bar",
-    "player_hud_border"
+    "player_hud_border",
+    "player_hud_player_events"
 };
 
 inline constexpr const char* const kTemplateTypes[] = {

@@ -689,7 +689,8 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     EmitBackgroundConfigNode(out, "background", el.background);
     EmitBackgroundConfigNode(out, "team_background", el.team_background);
     if (el.type == "important_game_messages" ||
-        el.type == "messages_display") {
+        el.type == "messages_display" ||
+        el.type == "player_hud_player_events") {
         out << YAML::Key << "lines" << YAML::Value << el.lines;
         if (el.display_time != 4.0f) {
             out << YAML::Key << "display_time" << YAML::Value

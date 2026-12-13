@@ -233,6 +233,22 @@ bool ProtocolParser::ParseLine(std::string_view line) {
                 ParseInt(tokens[2]), std::string(tokens[3]));
             return true;
         }
+        case 32: { // Player event: type, time, player_id, event_id, message
+            if (tokens.size() < 5) return false;
+            int pid = ParseInt(tokens[2]);
+            int event_id = ParseInt(tokens[3]);
+            std::string msg;
+            if (tokens.size() == 5) {
+                msg = std::string(tokens[4]);
+            } else {
+                for (size_t i = 4; i < tokens.size(); ++i) {
+                    if (i > 4) msg.push_back('\t');
+                    msg.append(tokens[i]);
+                }
+            }
+            store_.AddPlayerEventItem(pid, event_id, time_ms, msg);
+            return true;
+        }
         case 98: { // New game start: type, time
             store_.ResetSession();
             return true;

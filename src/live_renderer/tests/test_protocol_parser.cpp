@@ -336,3 +336,26 @@ TEST(ProtocolParserTest, PlayerStateTracksDowntimeStartAcrossTransitions) {
     EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, -1);
 }
 
+TEST(ProtocolParserTest, ParsesPlayerEventsWithReplacementAndIsolation) {
+    LiveStateStore store;
+    ProtocolParser parser(store);
+
+    EXPECT_TRUE(parser.ParseLine("32\t1000\t11\t1\tZapped Player2\r\n"));
+    EXPECT_TRUE(parser.ParseLine("32\t1500\t11\t1\tZapped x2 Player2\r\n"));
+    EXPECT_TRUE(parser.ParseLine("32\t2000\t12\t2\tActivated rapid fire\r\n"));
+    EXPECT_FALSE(parser.ParseLine("32\t2000\t12\t2\r\n"));
+
+    const auto snap = store.GetSnapshot();
+    ASSERT_EQ(snap.players.at(11).player_events.size(), 1u);
+    EXPECT_EQ(snap.players.at(11).player_events[0].id, 1);
+    EXPECT_EQ(snap.players.at(11).player_events[0].timestamp_ms, 1500);
+    EXPECT_EQ(
+        snap.players.at(11).player_events[0].formatted_message,
+        "Zapped x2 Player2");
+
+    ASSERT_EQ(snap.players.at(12).player_events.size(), 1u);
+    EXPECT_EQ(
+        snap.players.at(12).player_events[0].formatted_message,
+        "Activated rapid fire");
+}
+

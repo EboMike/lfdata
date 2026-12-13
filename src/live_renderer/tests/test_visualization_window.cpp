@@ -3560,3 +3560,73 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesAndBallCarrier) {
     }
 }
 
+TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 51;
+    hud_tmpl.name = "Events HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig ev_el;
+    ev_el.type = "player_hud_player_events";
+    ev_el.rect = {0.05f, 0.25f, 0.50f, 0.30f};
+    ev_el.lines = 3;
+    ev_el.display_time = 2.0f;
+    ev_el.fadeout_time = 1.0f;
+    hud_tmpl.elements.push_back(ev_el);
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.rect = {0, 0, 1600, 900};
+    ElementConfig hud_top;
+    hud_top.type = "player_hud";
+    hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_top.player_hud_template_id = 51;
+    hud_top.focus_player_index = 0;
+    wcfg.elements.push_back(hud_top);
+
+    LiveStateStore store;
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
+    store.UpdatePlayerDescription(11, "FocusOne", "#P1", 1, "scout");
+    store.UpdatePlayerDescription(12, "OtherTwo", "#P2", 1, "heavy");
+    store.SetFocusPlayer(0, 11);
+
+    // Events for player 11 and player 12
+    store.AddPlayerEventItem(11, 1, 1000, "Zapped Player2");
+    store.AddPlayerEventItem(12, 2, 1100, "Other player event");
+    store.AddPlayerEventItem(11, 1, 1500, "Zapped x2 Player2");
+    store.AddPlayerEventItem(11, 3, 2000, "Activated rapid fire");
+
+    VisualizationWindow win(wcfg, ui);
+    const auto snap = store.GetSnapshot();
+
+    // At t=2500ms, focus player 11 sees both of their events, not player 12's
+    const auto batch = win.GenerateBatch(snap, 2500);
+    bool found_zapped_x2 = false;
+    bool found_rapid_fire = false;
+    bool found_other_player = false;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::Text) {
+            if (cmd.text.find("Zapped x2 Player2") != std::string::npos) {
+                found_zapped_x2 = true;
+            }
+            if (cmd.text.find("Activated rapid fire") != std::string::npos) {
+                found_rapid_fire = true;
+            }
+            if (cmd.text.find("Other player event") != std::string::npos) {
+                found_other_player = true;
+            }
+        }
+    }
+    EXPECT_TRUE(found_zapped_x2);
+    EXPECT_TRUE(found_rapid_fire);
+    EXPECT_FALSE(found_other_player);
+
+    // After display_time (2.0s) + fadeout_time (1.0s) from t=2000ms -> expired
+    const auto expired = win.GenerateBatch(snap, 5500);
+    for (const auto& cmd : expired.commands) {
+        EXPECT_NE(cmd.type, RenderCommand::Type::Text);
+    }
+}
+

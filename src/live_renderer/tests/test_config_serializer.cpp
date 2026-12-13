@@ -868,6 +868,44 @@ TEST(ConfigSerializerTest, RoundTripPlayerHudBorderConfig) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripPlayerHudPlayerEventsConfig) {
+    const std::string ui_path = "test_player_hud_events_ui.yaml";
+    UIConfig ui;
+
+    TemplateConfig tmpl;
+    tmpl.id = 16;
+    tmpl.name = "HUD Events Tmpl";
+    tmpl.type = "player_hud";
+
+    ElementConfig ev_el;
+    ev_el.type = "player_hud_player_events";
+    ev_el.rect = {0.05f, 0.25f, 0.40f, 0.25f};
+    ev_el.lines = 5;
+    ev_el.display_time = 3.5f;
+    ev_el.fadeout_time = 0.75f;
+    ev_el.vertical_spacing = 0.01f;
+    ev_el.alignment = "right";
+    tmpl.elements.push_back(ev_el);
+    ui.templates.push_back(tmpl);
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.templates.size(), 1u);
+    ASSERT_EQ(loaded.templates[0].elements.size(), 1u);
+    const auto& l = loaded.templates[0].elements[0];
+    EXPECT_EQ(l.type, "player_hud_player_events");
+    EXPECT_EQ(l.lines, 5);
+    EXPECT_FLOAT_EQ(l.display_time, 3.5f);
+    EXPECT_FLOAT_EQ(l.fadeout_time, 0.75f);
+    EXPECT_FLOAT_EQ(l.vertical_spacing, 0.01f);
+    EXPECT_EQ(l.alignment, "right");
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

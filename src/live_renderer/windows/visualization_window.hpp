@@ -151,6 +151,13 @@ private:
         const GameStateSnapshot& state,
         int64_t current_time_ms,
         RenderBatch& batch) const;
+    void GeneratePlayerHudPlayerEventsCommands(
+        const ElementConfig& element,
+        const PlayerSnapshot& player,
+        const std::array<float, 4>& pixel_rect,
+        float hud_ref_height_px,
+        int64_t current_time_ms,
+        RenderBatch& batch) const;
     void GenerateElementCommands(
         const ElementConfig& element,
         const GameStateSnapshot& state,
@@ -203,6 +210,16 @@ private:
     void GenerateImportantMessagesCommands(
         const ElementConfig& element,
         const GameStateSnapshot& state,
+        int64_t current_time_ms,
+        RenderBatch& batch) const;
+
+    void RenderTrackedMessagesCommands(
+        const ElementConfig& element,
+        const std::vector<ImportantEventItem>& events,
+        const std::string& display_key,
+        const std::array<float, 4>& base_px_rect,
+        float ref_height_px,
+        const std::string& default_alignment,
         int64_t current_time_ms,
         RenderBatch& batch) const;
 

@@ -554,7 +554,8 @@ void ElementPropertyInspector::RenderTextControls(
             "Text & Typography", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (element.type != "event_scroller" &&
             element.type != "important_game_messages" &&
-            element.type != "messages_display") {
+            element.type != "messages_display" &&
+            element.type != "player_hud_player_events") {
             if (last_text_element_ != &element) {
                 last_text_element_ = &element;
                 text_cursor_pos_ = element.text.size();
@@ -1620,12 +1621,17 @@ void ElementPropertyInspector::RenderMessagesDisplayControls(
     ElementConfig& element
 ) {
     if (element.type != "important_game_messages" &&
-        element.type != "messages_display") {
+        element.type != "messages_display" &&
+        element.type != "player_hud_player_events") {
         return;
     }
 
+    const char* header_label =
+        (element.type == "player_hud_player_events")
+            ? "Player Events Settings"
+            : "Important Messages Settings";
     if (ImGui::CollapsingHeader(
-            "Important Messages Settings", ImGuiTreeNodeFlags_DefaultOpen)) {
+            header_label, ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::InputInt("Number of Lines", &element.lines);
         if (element.lines < 1) {
             element.lines = 1;

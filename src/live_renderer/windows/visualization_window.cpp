@@ -851,6 +851,16 @@ void VisualizationWindow::GenerateElementCommands(
             batch.commands.resize(cmd_start_idx);
             return;
         }
+    } else if (resolved_el.type == "player_hud_player_events") {
+        const PlayerSnapshot hud_player =
+            ResolvePlayerHudPreviewPlayer(state);
+        GeneratePlayerHudPlayerEventsCommands(
+            resolved_el,
+            hud_player,
+            content_px_rect,
+            static_cast<float>(GetHeight()),
+            current_time_ms,
+            batch);
     } else {
         // Player elements: player_name, player_role, player_score, etc.
         PlayerSnapshot sample_player{
@@ -2225,6 +2235,14 @@ void VisualizationWindow::RenderPlayerHud(
                 batch.commands.resize(el_cmd_start);
                 continue;
             }
+        } else if (hel.type == "player_hud_player_events") {
+            GeneratePlayerHudPlayerEventsCommands(
+                hel,
+                player,
+                hel_rect,
+                inner_hud_rect[3],
+                current_time_ms,
+                batch);
         }
 
         if (drew_element && hel.border.IsEnabled()) {
@@ -2454,6 +2472,30 @@ void VisualizationWindow::GenerateEventScrollerCommands(
     }
 }
 
+void VisualizationWindow::GeneratePlayerHudPlayerEventsCommands(
+    const ElementConfig& element,
+    const PlayerSnapshot& player,
+    const std::array<float, 4>& pixel_rect,
+    float hud_ref_height_px,
+    int64_t current_time_ms,
+    RenderBatch& batch
+) const {
+    const std::string display_key =
+        "player_hud_events_" + std::to_string(player.id) + "_" +
+        std::to_string(element.z_position) + "_" +
+        std::to_string(element.rect[0]) + "_" +
+        std::to_string(element.rect[1]);
+    RenderTrackedMessagesCommands(
+        element,
+        player.player_events,
+        display_key,
+        pixel_rect,
+        hud_ref_height_px,
+        "left",
+        current_time_ms,
+        batch);
+}
+
 void VisualizationWindow::GenerateImportantMessagesCommands(
     const ElementConfig& element,
     const GameStateSnapshot& state,
@@ -2461,33 +2503,52 @@ void VisualizationWindow::GenerateImportantMessagesCommands(
     RenderBatch& batch
 ) const {
     const auto base_px_rect = RelativeToPixelRect(element.rect);
+    const std::string display_key =
+        std::to_string(element.z_position) + "_" +
+        std::to_string(element.rect[0]) + "_" +
+        std::to_string(element.rect[1]);
+    RenderTrackedMessagesCommands(
+        element,
+        state.important_events,
+        display_key,
+        base_px_rect,
+        static_cast<float>(GetHeight()),
+        "center",
+        current_time_ms,
+        batch);
+}
+
+void VisualizationWindow::RenderTrackedMessagesCommands(
+    const ElementConfig& element,
+    const std::vector<ImportantEventItem>& events,
+    const std::string& display_key,
+    const std::array<float, 4>& base_px_rect,
+    float ref_height_px,
+    const std::string& default_alignment,
+    int64_t current_time_ms,
+    RenderBatch& batch
+) const {
     const int num_lines = std::max(1, element.lines);
     const float display_time_s =
         element.display_time > 0.0f ? element.display_time : 4.0f;
     const float fadeout_time_s =
         element.fadeout_time >= 0.0f ? element.fadeout_time : 1.0f;
 
-    std::string display_key =
-        std::to_string(element.z_position) + "_" +
-        std::to_string(element.rect[0]) + "_" +
-        std::to_string(element.rect[1]);
-
     messages_display_tracker_.Update(
         display_key,
-        state.important_events,
+        events,
         num_lines,
         display_time_s,
         fadeout_time_s,
         current_time_ms);
 
     const auto& slots = messages_display_tracker_.GetSlots(display_key);
-    const float win_h = static_cast<float>(GetHeight());
     const float font_size_px = RichTextLayout::ComputePixelFontSize(
-        element.font_size > 0.0f ? element.font_size : 20.0f, win_h);
+        element.font_size > 0.0f ? element.font_size : 20.0f, ref_height_px);
     const float line_h = font_size_px * 1.4f;
     const float scaled_spacing =
         RichTextLayout::ComputePixelVerticalSpacing(
-            element.vertical_spacing, win_h);
+            element.vertical_spacing, ref_height_px);
 
     float step_y = line_h + scaled_spacing;
     if (element.vertical_spacing == 0.0f && num_lines > 0) {
@@ -2503,15 +2564,13 @@ void VisualizationWindow::GenerateImportantMessagesCommands(
         : element.font;
     line_el.font_size = element.font_size > 0.0f ? element.font_size : 20.0f;
     line_el.alignment =
-        element.alignment.empty() ? "center" : element.alignment;
+        element.alignment.empty() ? default_alignment : element.alignment;
     line_el.color = element.color.empty() ? "#ffffff" : element.color;
 
-    bool any_active = false;
     for (size_t i = 0; i < slots.size(); ++i) {
         if (!slots[i].active || slots[i].opacity <= 0.0f) {
             continue;
         }
-        any_active = true;
         float y = base_px_rect[1] + static_cast<float>(i) * step_y;
         if (y + line_h < base_px_rect[1] ||
             y > base_px_rect[1] + base_px_rect[3]) {
@@ -2525,7 +2584,7 @@ void VisualizationWindow::GenerateImportantMessagesCommands(
             {base_px_rect[0], y, base_px_rect[2], line_h},
             line_el.color,
             false,
-            win_h,
+            ref_height_px,
             batch,
             0.0f,
             base_px_rect,

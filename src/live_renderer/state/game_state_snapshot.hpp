@@ -34,6 +34,16 @@ struct HitBorderFlash {
 };
 
 /**
+ * @brief Representation of an individual important game or player event with
+ * sequential ID.
+ */
+struct ImportantEventItem {
+    int id = 0;
+    int64_t timestamp_ms = 0;
+    std::string formatted_message;
+};
+
+/**
  * @brief Representation of an individual player's live status and stats.
  */
 struct PlayerSnapshot {
@@ -76,6 +86,7 @@ struct PlayerSnapshot {
     int64_t downtime_start_ms = -1;
     int64_t downtime_duration_ms = 8000;
     std::vector<HitBorderFlash> hit_border_flashes;
+    std::vector<ImportantEventItem> player_events;
 };
 
 /**
@@ -106,16 +117,6 @@ struct TargetSnapshot {
  * @brief Representation of an individual event log item.
  */
 struct EventItem {
-    int64_t timestamp_ms = 0;
-    std::string formatted_message;
-};
-
-/**
- * @brief Representation of an individual important game event with
- * sequential ID.
- */
-struct ImportantEventItem {
-    int id = 0;
     int64_t timestamp_ms = 0;
     std::string formatted_message;
 };

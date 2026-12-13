@@ -108,6 +108,12 @@ public:
         int64_t timestamp_ms,
         const std::string& formatted_message
     );
+    void AddPlayerEventItem(
+        int player_id,
+        int id,
+        int64_t timestamp_ms,
+        const std::string& formatted_message
+    );
 
     void SetLatestEventTimeMs(int64_t time_ms);
 
@@ -143,6 +149,11 @@ private:
         int64_t start_ms,
         HitBorderCategory category,
         bool is_down);
+    static void AddTrackedEventItemLocked(
+        std::vector<ImportantEventItem>& target,
+        int id,
+        int64_t timestamp_ms,
+        const std::string& formatted_message);
     void AttachCachedCompetitionRoleStatsLocked(PlayerSnapshot& player) const;
     void RefreshAllPlayersCompetitionRoleStatsLocked();
     void RecomputeCompetitionValuesLocked();
