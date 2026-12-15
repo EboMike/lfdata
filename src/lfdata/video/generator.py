@@ -106,6 +106,7 @@ from lfdata.video.helpers import (
     get_visual_rank,
     resolve_animated_value,
     resolve_config_dict,
+    resolve_event_segments,
 )
 
 
@@ -364,6 +365,7 @@ class VisualElementGenerator:
                             is_important=False,
                             actor_id=None,
                             target_id=None,
+                            segments=[(f'Team {team_name} Eliminated', None)],
                         )
                     )
 
@@ -1138,6 +1140,11 @@ class VisualElementGenerator:
                         if player.role is not None
                         else ''
                     )
+                    elim_segments: list[tuple[str, str | None]] = []
+                    if role_prefix:
+                        elim_segments.append((role_prefix, None))
+                    elim_segments.append((p_name, p_name))
+                    elim_segments.append((' eliminated', None))
                     self.event_log.append(
                         LFEventLogEntry(
                             time=event.time,
@@ -1145,6 +1152,7 @@ class VisualElementGenerator:
                             is_important=True,
                             actor_id=None,
                             target_id=pid,
+                            segments=elim_segments,
                         )
                     )
 
@@ -1158,7 +1166,8 @@ class VisualElementGenerator:
                     )
                 ):
                     p_name = self.entity_names.get(pid, pid)
-                    desc = f'Medic {p_name} has {player.lives} lives left'
+                    lives_suffix = f' has {player.lives} lives left'
+                    desc = f'Medic {p_name}{lives_suffix}'
                     self.event_log.append(
                         LFEventLogEntry(
                             time=event.time,
@@ -1166,6 +1175,11 @@ class VisualElementGenerator:
                             is_important=True,
                             actor_id=None,
                             target_id=pid,
+                            segments=[
+                                ('Medic ', None),
+                                (p_name, p_name),
+                                (lives_suffix, None),
+                            ],
                         )
                     )
 
@@ -1183,10 +1197,10 @@ class VisualElementGenerator:
                 ):
                     p_name = self.entity_names.get(pid, pid)
                     nukes = player.special_points // SM5_SPECIAL_POINTS_NUKE
-                    if nukes == 1:
-                        desc = f'{p_name} has a nuke'
-                    else:
-                        desc = f'{p_name} has {nukes} nukes'
+                    nuke_suffix = (
+                        ' has a nuke' if nukes == 1 else f' has {nukes} nukes'
+                    )
+                    desc = f'{p_name}{nuke_suffix}'
                     self.event_log.append(
                         LFEventLogEntry(
                             time=event.time,
@@ -1194,6 +1208,7 @@ class VisualElementGenerator:
                             is_important=True,
                             actor_id=pid,
                             target_id=None,
+                            segments=[(p_name, p_name), (nuke_suffix, None)],
                         )
                     )
 
@@ -3042,6 +3057,9 @@ class VisualElementGenerator:
                                         update.target_color_override
                                     )
 
+                segments = (
+                    ev.segments if isinstance(ev, LFEventLogEntry) else None
+                )
                 slots[slot_idx] = LFMultilineSlot(
                     text=text,
                     start=ev_time,
@@ -3049,6 +3067,7 @@ class VisualElementGenerator:
                     is_nuke_act=is_nuke_act,
                     duration=duration,
                     target_color_override=target_color_override,
+                    segments=segments,
                 )
 
         for i in range(max_lines):
@@ -3186,12 +3205,20 @@ class VisualElementGenerator:
                     )
 
                 y_offset = base_y + line_idx * line_height
+                text_segments = None
+                line_color_map = player_to_color
+                if slot.segments is not None and player_to_color is not None:
+                    text_segments = resolve_event_segments(
+                        slot.segments, player_to_color
+                    )
+                    line_color_map = None
                 el = self._create_ui_element(
                     'game_events',
                     text=slot.text,
                     element_type='text',
                     alpha=alpha,
-                    player_to_color=player_to_color,
+                    player_to_color=line_color_map,
+                    text_segments=text_segments,
                 )
                 if el:
                     el.y = y_offset

@@ -762,3 +762,25 @@ def resolve_config_dict(
         else:
             resolved[k] = v
     return resolved
+
+
+def resolve_event_segments(
+    segments: list[tuple[str, str | None]],
+    player_to_color: dict[str, str],
+) -> list[tuple[str, str | None]]:
+    """Resolves event text segments into (text, hex_color_or_none) pairs.
+
+    Args:
+        segments: List of (text, player_name_or_none) tuples.
+        player_to_color: Mapping of player names to their hex colors.
+
+    Returns:
+        list[tuple[str, str | None]]: Segments with resolved hex colors or None.
+    """
+    return [
+        (
+            seg_text,
+            player_to_color.get(color_key) if color_key is not None else None,
+        )
+        for seg_text, color_key in segments
+    ]

@@ -5991,6 +5991,98 @@ def test_important_event_elimination_includes_role() -> None:
     assert 'Scout Player2 eliminated' in elim_descs
 
 
+def test_game_event_role_prefix_stays_uncolored() -> None:
+    game = LFGame(
+        game_id='sm5_role_color_test', game_type='SM5', duration=300000
+    )
+    game.entities = [
+        GameEntity(
+            game_id='sm5_role_color_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=LFRole.MEDIC.role_id,
+        ),
+        GameEntity(
+            game_id='sm5_role_color_test',
+            entity_id='P2',
+            desc='Medic',
+            type='player',
+            team_index=1,
+            category=LFRole.SCOUT.role_id,
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='sm5_role_color_test',
+            team_index=0,
+            desc='Fire Team',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='sm5_role_color_test',
+            team_index=1,
+            desc='Earth Team',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    # Medic (P1) starts with 20 lives; 20 downs eliminate P1.
+    game.events = [
+        GameEvent(
+            time=1000 + i * 10000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        )
+        for i in range(20)
+    ]
+
+    hud = VisualElementGenerator(game=game, player_name='Player1')
+    elim_events = [
+        ev
+        for ev in hud.event_log
+        if ev.is_important and 'eliminated' in ev.desc
+    ]
+    assert len(elim_events) == 1
+    assert elim_events[0].desc == 'Medic Player1 eliminated'
+    assert elim_events[0].segments == [
+        ('Medic ', None),
+        ('Player1', 'Player1'),
+        (' eliminated', None),
+    ]
+
+    elim_time = elim_events[0].time
+    elements = hud.generate_at(elim_time)
+    game_event_els = [
+        el for el in elements if el.text == 'Medic Player1 eliminated'
+    ]
+    assert len(game_event_els) == 1
+    assert game_event_els[0].text_segments == [
+        ('Medic ', None),
+        ('Player1', '#FF5000'),
+        (' eliminated', None),
+    ]
+    assert game_event_els[0].player_to_color is None
+
+    hud_no_color = VisualElementGenerator(
+        game=game,
+        player_name='Player1',
+        config={'player_events_in_color': False},
+    )
+    elements_no_color = hud_no_color.generate_at(elim_time)
+    no_color_els = [
+        el for el in elements_no_color if el.text == 'Medic Player1 eliminated'
+    ]
+    assert len(no_color_els) == 1
+    assert no_color_els[0].text_segments is None
+    assert no_color_els[0].player_to_color is None
+
+
 def test_team_score_diff_element() -> None:
     game = LFGame(game_id='sm5_score_diff_test', game_type='SM5')
     game.entities = [

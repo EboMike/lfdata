@@ -61,6 +61,7 @@ from lfdata.video.helpers import (
     parse_color_with_alpha,
     resolve_animated_value,
     resolve_config_dict,
+    resolve_event_segments,
 )
 
 IMAGE_TAG_PATTERN = re.compile(r'\[img:([^\]]+)\]')
@@ -4303,7 +4304,14 @@ class VideoGenerator:
                     continue
 
                 desc = ev.desc
-                segments = self._split_by_player_names(desc, player_to_color)
+                if ev.segments is not None:
+                    segments = resolve_event_segments(
+                        ev.segments, player_to_color
+                    )
+                else:
+                    segments = self._split_by_player_names(
+                        desc, player_to_color
+                    )
                 x_cursor = 10
 
                 for text_part, color_hex in segments:

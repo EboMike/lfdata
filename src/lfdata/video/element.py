@@ -30,6 +30,8 @@ class LFEventLogEntry:
         is_important: True if event is highlighted as high priority.
         actor_id: Optional entity ID string of event actor.
         target_id: Optional entity ID string of event target.
+        segments: Optional list of (text, player_name_or_none) tuples for
+            explicit segment coloring.
     """
 
     time: int
@@ -37,6 +39,7 @@ class LFEventLogEntry:
     is_important: bool
     actor_id: str | None = None
     target_id: str | None = None
+    segments: list[tuple[str, str | None]] | None = None
 
 
 @dataclass
@@ -350,6 +353,8 @@ class LFMultilineSlot:
         is_nuke_act: True if slot displays a nuke activation.
         duration: Slot display duration in milliseconds.
         target_color_override: Optional target color mapping dict.
+        segments: Optional list of (text, player_name_or_none) tuples for
+            explicit segment coloring.
     """
 
     text: str
@@ -358,6 +363,7 @@ class LFMultilineSlot:
     is_nuke_act: bool
     duration: int
     target_color_override: dict[str, str] | None = None
+    segments: list[tuple[str, str | None]] | None = None
 
 
 @dataclass

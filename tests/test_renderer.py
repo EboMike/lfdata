@@ -19,6 +19,7 @@ from lfdata.model.gametypes.sm5_events import (
 )
 from lfdata.video import VideoGenerator
 from lfdata.video.generator import VisualElementGenerator
+from lfdata.video.helpers import resolve_event_segments
 
 
 def test_video_generator_generate(tmp_path) -> None:
@@ -246,6 +247,38 @@ def test_new_hud_features_rendering() -> None:
         style=UIElementStyle(size=14),
     )
     vg._draw_event_scroller(img, el, 300, {'animation': 'linear'})
+
+    # 5. Test _draw_event_scroller with explicit segments where an opponent
+    # shares a role name ('Medic')
+    role_segments = [
+        ('Medic ', None),
+        ('PlayerOne', 'PlayerOne'),
+        (' eliminated', None),
+    ]
+    conflict_colors = {'PlayerOne': '#FF0000', 'Medic': '#00FF00'}
+    assert resolve_event_segments(role_segments, conflict_colors) == [
+        ('Medic ', None),
+        ('PlayerOne', '#FF0000'),
+        (' eliminated', None),
+    ]
+    el_role = UIElement(
+        element_type='event_scroller',
+        x=0.1,
+        y=0.1,
+        extents=[0.8, 0.8],
+        events_data=[
+            LFEventLogEntry(
+                time=100,
+                desc='Medic PlayerOne eliminated',
+                is_important=True,
+                segments=role_segments,
+            ),
+        ],
+        player_to_color=conflict_colors,
+        style=UIElementStyle(size=14),
+    )
+    img_role = Image.new('RGBA', (400, 400), (0, 0, 0, 0))
+    vg._draw_event_scroller(img_role, el_role, 200, {'animation': 'linear'})
 
 
 def test_sm5_event_generation() -> None:
