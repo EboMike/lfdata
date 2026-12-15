@@ -293,8 +293,8 @@ def test_build_filter_complex_different_resolution_with_audio():
         fade_start_ms=55000,
     )
 
-    assert '[1:v]scale=3840:2160[hud_sc]' in filter_str
-    assert '[2:v]scale=3840:2160[alpha_sc]' in filter_str
+    assert '[1:v]scale=3840:2160:flags=lanczos[hud_sc]' in filter_str
+    assert '[2:v]scale=3840:2160:flags=lanczos[alpha_sc]' in filter_str
     assert '[hud_sc][alpha_sc]alphamerge[ovr]' in filter_str
     assert (
         '[0:a]atrim=duration=60.000,afade=t=out:st=55.000:d=5.000[outa]'
@@ -426,9 +426,8 @@ def test_build_filter_complex_with_lut():
     )
 
     assert (
-        "[0:v]lut3d=file='luts/grade.cube',"
-        'trim=duration=50.000,fade=t=out:st=45.000:d=5.000[gopro_v]'
-        in filter_str
+        "[0:v]trim=duration=50.000,lut3d=file='luts/grade.cube',"
+        'fade=t=out:st=45.000:d=5.000[gopro_v]' in filter_str
     )
     assert '[1:v][2:v]alphamerge[ovr]' in filter_str
 
@@ -702,7 +701,7 @@ def test_build_ffmpeg_command_with_empty_ffmpeg_parameters():
         hud_meta=hud,
     )
 
-    assert cmd[-2:] == ['yuv420p', 'out.mp4']
+    assert cmd[-4:] == ['yuv420p', '-movflags', '+faststart', 'out.mp4']
 
 
 def test_merge_with_ffmpeg_parameters():
@@ -972,8 +971,9 @@ def test_build_ffmpeg_command_folds_vf_into_filter_complex():
     assert '15M' in cmd
     fc_idx = cmd.index('-filter_complex')
     fc = cmd[fc_idx + 1]
-    assert '[pre_outv]' in fc
-    assert '[pre_outv]hqdn3d=4.0:3.0:6.0:4.5[outv]' in fc
+    assert 'hqdn3d=4.0:3.0:6.0:4.5' in fc
+    assert fc.index('hqdn3d=4.0:3.0:6.0:4.5') < fc.index('[gopro_v]')
+    assert fc.index('[gopro_v]') < fc.index('overlay=')
 
 
 def test_build_ffmpeg_command_folds_af_and_filter_v_into_filter_complex():
@@ -1012,7 +1012,8 @@ def test_build_ffmpeg_command_folds_af_and_filter_v_into_filter_complex():
     assert '-filter:v' not in cmd
     assert '-af' not in cmd
     fc = cmd[cmd.index('-filter_complex') + 1]
-    assert '[pre_outv]eq=brightness=0.05[outv]' in fc
+    assert 'eq=brightness=0.05' in fc
+    assert fc.index('eq=brightness=0.05') < fc.index('[gopro_v]')
     assert '[pre_outa]volume=0.8[outa]' in fc
 
 
@@ -1047,5 +1048,109 @@ def test_build_ffmpeg_command_ignores_af_when_no_audio_stream():
     assert '-af' not in cmd
     assert '-filter' not in cmd
     fc = cmd[cmd.index('-filter_complex') + 1]
-    assert '[pre_outv]hqdn3d=4.0:3.0:6.0:4.5[outv]' in fc
+    assert 'hqdn3d=4.0:3.0:6.0:4.5' in fc
+    assert fc.index('hqdn3d=4.0:3.0:6.0:4.5') < fc.index('[gopro_v]')
     assert '[outa]' not in fc
+
+
+def test_video_metadata_10bit_detection_and_probe():
+    assert VideoMetadata(1920, 1080, 1000, True, 'yuv420p').is_10bit is False
+    assert VideoMetadata(1920, 1080, 1000, True, 'yuv420p10le').is_10bit is True
+    assert VideoMetadata(1920, 1080, 1000, True, 'p010le').is_10bit is True
+
+    raw_json = """
+    {
+        "streams": [
+            {
+                "codec_type": "video",
+                "width": 3840,
+                "height": 2160,
+                "duration": "60.000",
+                "pix_fmt": "yuv420p10le"
+            }
+        ],
+        "format": {"duration": "60.000"}
+    }
+    """
+    merger = HudMerger()
+    meta = merger._parse_probe_json(raw_json=raw_json)
+    assert meta.pix_fmt == 'yuv420p10le'
+    assert meta.is_10bit is True
+
+
+def test_build_ffmpeg_command_10bit_gopro_preserves_10bit_and_audio_bitrate():
+    merger = HudMerger()
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        lut_path=Path('grade.cube'),
+        ffmpeg_parameters='-vf "hqdn3d=4.0:3.0:6.0:4.5"',
+    )
+    gopro = VideoMetadata(
+        width=3840,
+        height=2160,
+        duration_ms=40000,
+        has_audio=True,
+        pix_fmt='yuv420p10le',
+    )
+    hud = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=50000,
+        has_audio=False,
+    )
+
+    with patch.object(
+        merger, 'get_best_10bit_encoder', return_value='hevc_nvenc'
+    ):
+        cmd = merger.build_ffmpeg_command(
+            options=options,
+            gopro_meta=gopro,
+            hud_meta=hud,
+        )
+
+    assert cmd[cmd.index('-c:v') + 1] == 'hevc_nvenc'
+    assert cmd[cmd.index('-pix_fmt') + 1] == 'p010le'
+    assert cmd[cmd.index('-b:a') + 1] == '320k'
+    fc = cmd[cmd.index('-filter_complex') + 1]
+    assert 'overlay=shortest=0:format=yuv420p10' in fc
+    assert fc.index('hqdn3d=4.0:3.0:6.0:4.5') < fc.index('lut3d=')
+    assert fc.index('lut3d=') < fc.index('[gopro_v]')
+
+
+def test_build_ffmpeg_command_respects_codec_override_in_ffmpeg_parameters():
+    merger = HudMerger()
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        ffmpeg_parameters='-c:v libx265 -crf 16 -pix_fmt yuv420p10le',
+    )
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=40000,
+        has_audio=False,
+        pix_fmt='yuv420p10le',
+    )
+    hud = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=50000,
+        has_audio=False,
+    )
+
+    cmd = merger.build_ffmpeg_command(
+        options=options,
+        gopro_meta=gopro,
+        hud_meta=hud,
+    )
+
+    assert cmd.count('-c:v') == 1
+    assert cmd[cmd.index('-c:v') + 1] == 'libx265'
+    assert cmd.count('-pix_fmt') == 1
+    assert cmd[cmd.index('-pix_fmt') + 1] == 'yuv420p10le'
+    assert '-multipass' not in cmd

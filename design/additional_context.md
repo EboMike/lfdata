@@ -145,11 +145,21 @@ If none apply, the fallback is: `{blocks}/{blocked_by_others} blocks`.
 
 * `hudmerge` and `HudMergeOptions` support an optional `ffmpeg_parameters`
   parameter (string or list of strings).
-* When specified, the additional parameters are parsed and appended to the
-  FFmpeg command after default video encoding options and before the
+* Video filters extracted from `-vf`/`-filter:v`/`-filter` (such as
+  `hqdn3d=4.0:3.0:6.0:4.5`) are applied directly to the trimmed GoPro base
+  stream before LUT grading and HUD compositing so the HUD overlay remains
+  sharp.
+* When `-c:v`/`-vcodec` or `-pix_fmt` is specified in `ffmpeg_parameters`,
+  default encoder quality or pixel-format flags are omitted to prevent option
+  conflicts.
+* Other parameters are appended after default encoding options and before the
   output file path.
-* This allows overriding default encoder settings (e.g. `-c:v libx265`, `-crf`,
-  etc.) or specifying additional options (such as `-threads` or bitrate).
+* For 10-bit base footage, `HudMerger` preserves 10-bit precision through the
+  filtergraph (`overlay=...:format=yuv420p10`), auto-selects a 10-bit HEVC
+  encoder (`hevc_nvenc` with `p010le` or `libx265` with `yuv420p10le`), and
+  uses Pascal-compatible NVENC quality flags (`-preset p7 -tune hq -rc vbr
+  -b:v 0 -multipass fullres -spatial_aq 1 -rc-lookahead 32`, adding
+  `-temporal_aq 1 -b_ref_mode middle` for `h264_nvenc` only).
 
 ## HUD Video Merger Multi-GoPro Support
 

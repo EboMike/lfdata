@@ -20,6 +20,8 @@ Usage example:
     merger.merge(options)
 """
 
+from __future__ import annotations
+
 import json
 import shlex
 import subprocess
@@ -28,15 +30,34 @@ from pathlib import Path
 
 from lfdata.model.constants.time import MS_PER_SECOND
 from lfdata.video.constants import (
+    DEFAULT_HUD_MERGE_AUDIO_BITRATE,
     DEFAULT_HUD_MERGE_CRF,
     DEFAULT_HUD_MERGE_FADE_DURATION_MS,
     DEFAULT_HUD_MERGE_PRESET,
+    PIX_FMT_8BIT,
 )
 from lfdata.video.encoder import (
     build_encoder_quality_args,
+    get_best_10bit_encoder,
     get_best_h264_encoder,
     get_encoder_details,
+    select_output_pix_fmt,
 )
+
+_HIGH_BIT_DEPTH_MARKERS: tuple[str, ...] = (
+    '10le',
+    '10be',
+    'p010',
+    'p210',
+    'p410',
+    '12le',
+    '12be',
+    '16le',
+    '16be',
+    'p016',
+)
+
+_FASTSTART_EXTENSIONS: tuple[str, ...] = ('.mp4', '.mov', '.m4v')
 
 
 @dataclass
@@ -48,12 +69,24 @@ class VideoMetadata:
         height: Video height in pixels.
         duration_ms: Duration in milliseconds.
         has_audio: True if the file contains an audio stream.
+        pix_fmt: Pixel format of the primary video stream.
     """
 
     width: int
     height: int
     duration_ms: int
     has_audio: bool
+    pix_fmt: str = PIX_FMT_8BIT
+
+    @property
+    def is_10bit(self) -> bool:
+        """Return True if the video stream uses a 10-bit or deeper format.
+
+        Returns:
+            True when pix_fmt indicates >8-bit color depth, False otherwise.
+        """
+        fmt = self.pix_fmt.lower()
+        return any(marker in fmt for marker in _HIGH_BIT_DEPTH_MARKERS)
 
 
 @dataclass
@@ -123,6 +156,7 @@ class HudMerger:
     ffprobe_bin: str
     ffmpeg_bin: str
     _best_encoder: str | None
+    _best_10bit_encoder: str | None
 
     def __init__(
         self,
@@ -138,6 +172,7 @@ class HudMerger:
         self.ffprobe_bin = ffprobe_bin
         self.ffmpeg_bin = ffmpeg_bin
         self._best_encoder = None
+        self._best_10bit_encoder = None
 
     def probe_video(self, file_path: Path) -> VideoMetadata:
         """Probe a video file to retrieve dimensions, duration, and audio.
@@ -160,7 +195,7 @@ class HudMerger:
             '-v',
             'error',
             '-show_entries',
-            'stream=codec_type,width,height,duration',
+            'stream=codec_type,width,height,duration,pix_fmt',
             '-show_entries',
             'format=duration',
             '-of',
@@ -217,6 +252,7 @@ class HudMerger:
 
         width = int(video_stream.get('width', 0))
         height = int(video_stream.get('height', 0))
+        pix_fmt = str(video_stream.get('pix_fmt') or PIX_FMT_8BIT)
         duration_ms = self._extract_duration_ms(
             stream_info=video_stream,
             format_info=format_info,
@@ -227,6 +263,7 @@ class HudMerger:
             height=height,
             duration_ms=duration_ms,
             has_audio=has_audio,
+            pix_fmt=pix_fmt,
         )
 
     def _extract_duration_ms(
@@ -343,8 +380,13 @@ class HudMerger:
         effective_duration_ms: int,
         final_duration_ms: int,
         lut_path: Path | None = None,
+        video_filters: list[str] | None = None,
     ) -> list[str]:
         """Build filter operations to apply to the base GoPro video stream.
+
+        Applies trimming first, followed by any user video filters (such as
+        denoising), optional 3D LUT color grading, fade-out, and black padding.
+        Applying user video filters here keeps the HUD overlay crisp.
 
         Args:
             start_ms: Start offset in milliseconds.
@@ -353,15 +395,12 @@ class HudMerger:
             effective_duration_ms: Duration of active base video in ms.
             final_duration_ms: Total duration of final output in ms.
             lut_path: Optional path to a 3D LUT (.cube) file.
+            video_filters: Optional video filters to apply to the GoPro stream.
 
         Returns:
             List of filter strings to apply to the video stream.
         """
         filters: list[str] = []
-        if lut_path:
-            escaped_lut = self._escape_filter_path(path=lut_path)
-            filters.append(f"lut3d=file='{escaped_lut}'")
-
         fade_dur_s = fade_duration_ms / MS_PER_SECOND
         fade_st_s = fade_start_ms / MS_PER_SECOND
         gopro_active_s = (fade_start_ms + fade_duration_ms) / MS_PER_SECOND
@@ -374,6 +413,13 @@ class HudMerger:
             )
         else:
             filters.append(f'trim=duration={gopro_active_s:.3f}')
+
+        if video_filters:
+            filters.extend(video_filters)
+
+        if lut_path:
+            escaped_lut = self._escape_filter_path(path=lut_path)
+            filters.append(f"lut3d=file='{escaped_lut}'")
 
         filters.append(f'fade=t=out:st={fade_st_s:.3f}:d={fade_dur_s:.3f}')
 
@@ -391,6 +437,7 @@ class HudMerger:
         hud_idx: int,
         alpha_idx: int,
         final_duration_ms: int,
+        is_10bit: bool = False,
     ) -> list[str]:
         """Build scaling and alphamerge overlay filters for HUD streams.
 
@@ -400,6 +447,8 @@ class HudMerger:
             hud_idx: Stream index for the HUD color video input.
             alpha_idx: Stream index for the HUD alpha mask video input.
             final_duration_ms: Final total video duration in milliseconds.
+            is_10bit: Whether the base video is 10-bit (preserves 10-bit
+                precision through the overlay filter).
 
         Returns:
             List of filter strings for HUD overlay and final video trimming.
@@ -413,17 +462,20 @@ class HudMerger:
         if diff_res:
             filters.append(
                 f'[{hud_idx}:v]scale={primary_meta.width}:'
-                f'{primary_meta.height}[hud_sc]'
+                f'{primary_meta.height}:flags=lanczos[hud_sc]'
             )
             filters.append(
                 f'[{alpha_idx}:v]scale={primary_meta.width}:'
-                f'{primary_meta.height}[alpha_sc]'
+                f'{primary_meta.height}:flags=lanczos[alpha_sc]'
             )
             filters.append('[hud_sc][alpha_sc]alphamerge[ovr]')
         else:
             filters.append(f'[{hud_idx}:v][{alpha_idx}:v]alphamerge[ovr]')
 
-        filters.append('[gopro_v][ovr]overlay=shortest=0[merged_v]')
+        overlay_opts = (
+            'shortest=0:format=yuv420p10' if is_10bit else 'shortest=0'
+        )
+        filters.append(f'[gopro_v][ovr]overlay={overlay_opts}[merged_v]')
         final_s = final_duration_ms / MS_PER_SECOND
         filters.append(f'[merged_v]trim=duration={final_s:.3f}[outv]')
         return filters
@@ -472,6 +524,7 @@ class HudMerger:
         fade_start_ms: int,
         lut_path: Path | None = None,
         start_ms: int = 0,
+        video_filters: list[str] | None = None,
     ) -> str:
         """Build the FFmpeg filter_complex graph string.
 
@@ -483,6 +536,7 @@ class HudMerger:
             fade_start_ms: Start time for fade out in ms.
             lut_path: Optional path to a 3D LUT (.cube) file for GoPro video.
             start_ms: Start offset in milliseconds for the GoPro video.
+            video_filters: Optional video filters to apply to the GoPro stream.
 
         Returns:
             FFmpeg filter complex string.
@@ -490,6 +544,7 @@ class HudMerger:
         metas = gopro_meta if isinstance(gopro_meta, list) else [gopro_meta]
         total_gopro_ms = sum(m.duration_ms for m in metas)
         effective_gopro_ms = max(0, total_gopro_ms - start_ms)
+        is_10bit = any(m.is_10bit for m in metas)
 
         filters: list[str] = []
         concat_lines, base_v, base_a, has_audio = self._build_concat_filter(
@@ -504,6 +559,7 @@ class HudMerger:
             effective_duration_ms=effective_gopro_ms,
             final_duration_ms=final_duration_ms,
             lut_path=lut_path,
+            video_filters=video_filters,
         )
         filters.append(f'{base_v}{",".join(gopro_ops)}[gopro_v]')
 
@@ -515,6 +571,7 @@ class HudMerger:
             hud_idx=hud_idx,
             alpha_idx=alpha_idx,
             final_duration_ms=final_duration_ms,
+            is_10bit=is_10bit,
         )
         filters.extend(hud_ops)
 
@@ -611,6 +668,18 @@ class HudMerger:
 
         return result
 
+    def _has_flag(self, args: list[str], flags: tuple[str, ...]) -> bool:
+        """Return True if any of the given CLI flags appear in args.
+
+        Args:
+            args: List of FFmpeg CLI argument tokens.
+            flags: Flag names to check for.
+
+        Returns:
+            True if any flag is present in args.
+        """
+        return any(token in flags for token in args)
+
     def build_ffmpeg_command(
         self,
         options: HudMergeOptions,
@@ -629,6 +698,7 @@ class HudMerger:
         """
         metas = gopro_meta if isinstance(gopro_meta, list) else [gopro_meta]
         total_duration_ms = sum(m.duration_ms for m in metas)
+        is_10bit = any(m.is_10bit for m in metas)
         all_have_audio = (
             all(m.has_audio for m in metas)
             if len(metas) > 1
@@ -656,10 +726,11 @@ class HudMerger:
             fade_start_ms=fade_st_ms,
             lut_path=options.lut_path,
             start_ms=options.start_ms,
+            video_filters=video_filters,
         )
         filter_complex = self._append_output_filters(
             filter_complex=filter_complex,
-            video_filters=video_filters,
+            video_filters=[],
             audio_filters=audio_filters,
             has_audio=all_have_audio,
         )
@@ -684,21 +755,51 @@ class HudMerger:
         )
 
         if all_have_audio:
-            cmd.extend(['-map', '[outa]', '-c:a', 'aac'])
+            cmd.extend(
+                [
+                    '-map',
+                    '[outa]',
+                    '-c:a',
+                    'aac',
+                    '-b:a',
+                    DEFAULT_HUD_MERGE_AUDIO_BITRATE,
+                ]
+            )
 
-        codec = options.codec or self.get_best_h264_encoder()
-        codec_args = build_encoder_quality_args(
-            codec=codec,
-            crf=options.crf,
-            preset=options.preset,
+        has_codec_override = self._has_flag(
+            args=extra_args, flags=('-c:v', '-vcodec')
         )
-        cmd.extend(codec_args)
-        cmd.extend(
-            [
-                '-pix_fmt',
-                'yuv420p',
-            ]
+        has_pix_fmt_override = self._has_flag(
+            args=extra_args, flags=('-pix_fmt',)
         )
+        has_movflags_override = self._has_flag(
+            args=extra_args, flags=('-movflags',)
+        )
+
+        if not has_codec_override:
+            codec = options.codec or (
+                self.get_best_10bit_encoder()
+                if is_10bit
+                else self.get_best_h264_encoder()
+            )
+            codec_args = build_encoder_quality_args(
+                codec=codec,
+                crf=options.crf,
+                preset=options.preset,
+                is_10bit=is_10bit,
+            )
+            cmd.extend(codec_args)
+            if not has_pix_fmt_override:
+                pix_fmt = select_output_pix_fmt(codec=codec, is_10bit=is_10bit)
+                cmd.extend(['-pix_fmt', pix_fmt])
+        elif not has_pix_fmt_override and not is_10bit:
+            cmd.extend(['-pix_fmt', PIX_FMT_8BIT])
+
+        if (
+            not has_movflags_override
+            and options.output_path.suffix.lower() in _FASTSTART_EXTENSIONS
+        ):
+            cmd.extend(['-movflags', '+faststart'])
 
         if extra_args:
             cmd.extend(extra_args)
@@ -710,13 +811,25 @@ class HudMerger:
         """Detects and returns the best available H.264 encoder on the system.
 
         Returns:
-            str: Detected encoder codec name.
+            Detected encoder codec name.
         """
         if self._best_encoder is None:
             self._best_encoder = get_best_h264_encoder(
                 ffmpeg_bin=self.ffmpeg_bin
             )
         return self._best_encoder
+
+    def get_best_10bit_encoder(self) -> str:
+        """Detects and returns the best available 10-bit HEVC encoder.
+
+        Returns:
+            Detected 10-bit encoder codec name.
+        """
+        if self._best_10bit_encoder is None:
+            self._best_10bit_encoder = get_best_10bit_encoder(
+                ffmpeg_bin=self.ffmpeg_bin
+            )
+        return self._best_10bit_encoder
 
     def merge(self, options: HudMergeOptions) -> None:
         """Perform the complete HUD and base video merge process.
@@ -735,14 +848,20 @@ class HudMerger:
         if options.lut_path and not options.lut_path.is_file():
             raise FileNotFoundError(f'LUT file not found: {options.lut_path}')
 
-        codec = options.codec or self.get_best_h264_encoder()
-        details = get_encoder_details(codec)
-        print(f'Using video encoder: {codec} ({details})')
-
         gopro_metas = [
             self.probe_video(file_path=p) for p in options.gopro_paths
         ]
         hud_meta = self.probe_video(file_path=options.hud_path)
+        is_10bit = any(m.is_10bit for m in gopro_metas)
+
+        codec = options.codec or (
+            self.get_best_10bit_encoder()
+            if is_10bit
+            else self.get_best_h264_encoder()
+        )
+        details = get_encoder_details(codec)
+        bit_depth = '10-bit' if is_10bit else '8-bit'
+        print(f'Using video encoder: {codec} ({details}, {bit_depth})')
 
         cmd = self.build_ffmpeg_command(
             options=options,

@@ -18,8 +18,11 @@ hudmerge gopro.mp4 hud.mp4 hud-alpha.mp4 -o final.mp4
 
 ## Features
 
-* **Automatic Resolution Scaling**: Scales the HUD overlay and alpha mask to
-  match the base video resolution when they differ.
+* **Automatic Resolution Scaling**: Scales the HUD overlay and alpha mask
+  using Lanczos resampling to match the base video resolution when they differ.
+* **10-bit Preservation**: Automatically detects 10-bit base footage,
+  composites the HUD overlay in 10-bit (`yuv420p10`), and selects a 10-bit
+  HEVC encoder (`hevc_nvenc` / `libx265`) unless overridden with `--codec`.
 * **Automatic Duration Synchronization**: Truncates output to the shorter of
   the base video and HUD overlay durations.
 * **Fade-Out**: Smoothly fades both video and audio out at the end of the
@@ -29,8 +32,9 @@ hudmerge gopro.mp4 hud.mp4 hud-alpha.mp4 -o final.mp4
   concatenation.
 * **3D LUT Support**: Optionally applies a `.cube` color-correction LUT to the
   base footage during the merge.
-* **Hardware Acceleration**: Automatically selects an available GPU H.264
-  encoder (or falls back to `libx264`), unless overridden with `--codec`.
+* **Hardware Acceleration**: Automatically selects an available GPU encoder
+  (`h264_nvenc` for 8-bit, `hevc_nvenc` for 10-bit, or falls back to
+  `libx264`/`libx265`), unless overridden with `--codec`.
 
 ## Command-Line Arguments
 
