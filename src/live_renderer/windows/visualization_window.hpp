@@ -199,7 +199,8 @@ private:
         RenderBatch& batch,
         int64_t current_time_ms = 0,
         const ShakeConfig& container_shake = ShakeConfig{},
-        const std::string& resolved_team_name = "") const;
+        const std::string& resolved_team_name = "",
+        int team_score = 0) const;
 
     void GenerateEventScrollerCommands(
         const ElementConfig& element,

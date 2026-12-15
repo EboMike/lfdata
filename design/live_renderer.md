@@ -412,6 +412,17 @@ global placeholders. Supports `Team Index (0-based, -1 for all)` (`team_index`,
 defaulting to the first team when `< 0`, matching `team_scorecard`),
 typography, borders, backgrounds, and **Tint Team Color** in team color.
 
+### Team Score
+
+A text component (`team_score`, behaving like `user_text` with a team context)
+displaying a team's live score (`TeamSnapshot::score`). When `text` is empty,
+it defaults to `{team_score}`; custom text patterns also expand `{team_score}`,
+`{team_name}`, and global placeholders. Supports `Team Index (0-based, -1 for
+all)` (`team_index`, defaulting to the first team when `< 0`), **Tint Team
+Color**, and team-tinted backgrounds and borders. Available at top-level, in
+`scorecard_header_row`, `scorecard_row`, `player_profile`, and `player_hud`
+contexts.
+
 ### Team Logo
 
 An image component displaying a team's logo (loaded from the team's `lfstats`
@@ -544,6 +555,17 @@ A text component (`team_name`) displaying the team's name (`{team_name}` or a
 custom `user_text` pattern) with a team context (so **Tint Team Color**,
 background tint, and border tint use the team color).
 
+### Team Score
+
+A text component (`team_score`, behaving like `user_text` with a team context)
+displaying a team's live score (`TeamSnapshot::score`). When `text` is empty,
+it defaults to `{team_score}`; custom text patterns also expand `{team_score}`,
+`{team_name}`, and global placeholders. Supports `Team Index (0-based, -1 for
+all)` (`team_index`, defaulting to the first team when `< 0`), **Tint Team
+Color**, and team-tinted backgrounds and borders. Available at top-level, in
+`scorecard_header_row`, `scorecard_row`, `player_profile`, and `player_hud`
+contexts.
+
 ### Team Logo
 
 An image component with a team logo, loaded from the lfstats page.
@@ -653,7 +675,7 @@ default 16:9 aspect ratio), evaluated in the context of a single player:
   `downtime_duration_ms` from `downtime_start_ms`).
 - Player and team elements (same behavior as in `scorecard_row` /
   `player_profile`): `player_name`, `player_role`, `player_profile_picture`,
-  `team_name`, `team_logo`, `player_score`, `player_lives`, `player_ammo`,
+  `team_name`, `team_score`, `team_logo`, `player_score`, `player_lives`, `player_ammo`,
   `player_missiles`, `player_hitpoints`, `player_special_points`,
   `player_goals`, `player_assists`, `player_clears`, `player_steals`,
   `player_zaps`, `player_medic_hits`, `player_shots_fired`,

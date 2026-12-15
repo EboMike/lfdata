@@ -120,12 +120,15 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
 
     bool has_team_logo_top = false;
     bool has_team_name_top = false;
+    bool has_team_score_top = false;
     for (const auto& t : top_types) {
         if (t == "team_logo") has_team_logo_top = true;
         if (t == "team_name") has_team_name_top = true;
+        if (t == "team_score") has_team_score_top = true;
     }
     EXPECT_TRUE(has_team_logo_top);
     EXPECT_TRUE(has_team_name_top);
+    EXPECT_TRUE(has_team_score_top);
 
     editor.ClickAddElement();
     EXPECT_TRUE(editor.IsAddElementModalOpen());
@@ -141,16 +144,19 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
     bool has_player_hitpoints = false;
     bool has_team_logo = false;
     bool has_team_name = false;
+    bool has_team_score = false;
     for (const auto& t : tmpl_types) {
         if (t == "player_lives") has_player_lives = true;
         if (t == "player_hitpoints") has_player_hitpoints = true;
         if (t == "team_logo") has_team_logo = true;
         if (t == "team_name") has_team_name = true;
+        if (t == "team_score") has_team_score = true;
     }
     EXPECT_TRUE(has_player_lives);
     EXPECT_TRUE(has_player_hitpoints);
     EXPECT_TRUE(has_team_logo);
     EXPECT_TRUE(has_team_name);
+    EXPECT_TRUE(has_team_score);
 
     editor.ClickAddElement();
     EXPECT_TRUE(editor.ConfirmAddElement("player_lives"));

@@ -3758,3 +3758,56 @@ TEST(VisualizationWindowTest, PlayerHudRendersPlayerAndTeamElements) {
     EXPECT_TRUE(has_text("1"));
 }
 
+TEST(VisualizationWindowTest, TeamScoreElementRendersWithTeamIndexAndCustomText) {
+    UIConfig ui;
+    WindowConfig wcfg;
+    wcfg.id = 82;
+    wcfg.rect = {0, 0, 1000, 1000};
+
+    ElementConfig score0;
+    score0.type = "team_score";
+    score0.team_index = 0;
+    score0.rect = {0.0f, 0.0f, 0.3f, 0.1f};
+    wcfg.elements.push_back(score0);
+
+    ElementConfig score1;
+    score1.type = "team_score";
+    score1.team_index = 1;
+    score1.text = "{team_name}: {team_score}";
+    score1.text_tint_team_color = 0.0f;
+    score1.rect = {0.0f, 0.2f, 0.3f, 0.1f};
+    wcfg.elements.push_back(score1);
+
+    ElementConfig score_default;
+    score_default.type = "team_score";
+    score_default.team_index = -1;
+    score_default.rect = {0.0f, 0.4f, 0.3f, 0.1f};
+    wcfg.elements.push_back(score_default);
+
+    ElementConfig score_missing;
+    score_missing.type = "team_score";
+    score_missing.team_index = 4;
+    score_missing.rect = {0.0f, 0.6f, 0.3f, 0.1f};
+    wcfg.elements.push_back(score_missing);
+
+    GameStateSnapshot state;
+    state.teams[1] = TeamSnapshot{1, "Fire", "#ff0000", 12340, 0, {11}};
+    state.teams[2] = TeamSnapshot{2, "Ice", "#0000ff", 9870, 0, {21}};
+
+    VisualizationWindow win(wcfg, ui);
+    const auto batch = win.GenerateBatch(state);
+
+    ASSERT_EQ(batch.commands.size(), 3u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[0].text, "12340");
+    EXPECT_EQ(batch.commands[0].hex_color, "#ff0000");
+
+    EXPECT_EQ(batch.commands[1].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[1].text, "Ice: 9870");
+    EXPECT_EQ(batch.commands[1].hex_color, "#ffffff");
+
+    EXPECT_EQ(batch.commands[2].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[2].text, "12340");
+    EXPECT_EQ(batch.commands[2].hex_color, "#ff0000");
+}
+
