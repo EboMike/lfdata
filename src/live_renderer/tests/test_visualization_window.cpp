@@ -3811,3 +3811,81 @@ TEST(VisualizationWindowTest, TeamScoreElementRendersWithTeamIndexAndCustomText)
     EXPECT_EQ(batch.commands[2].hex_color, "#ff0000");
 }
 
+TEST(
+    VisualizationWindowTest,
+    DowntimeBarSimpleLineInScorecardRowRendersYellowAndRedProgress) {
+    UIConfig ui;
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 91;
+    row_tmpl.name = "Row With Downtime";
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.aspect_ratio = {10.0f, 1.0f};
+
+    ElementConfig bar;
+    bar.type = "player_hud_downtime_bar";
+    bar.render_mode = "simple_line";
+    bar.opacity = 0.8f;
+    bar.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    row_tmpl.elements.push_back(bar);
+    ui.templates.push_back(row_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.id = 92;
+    wcfg.rect = {0, 0, 1000, 100};
+
+    ElementConfig sc;
+    sc.type = "team_scorecard";
+    sc.team_index = 0;
+    sc.row_template_id = 91;
+    sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    wcfg.elements.push_back(sc);
+
+    GameStateSnapshot state;
+    state.game_type = "SM5";
+    state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {11}};
+
+    PlayerSnapshot p;
+    p.id = 11;
+    p.name = "Alpha";
+    p.team_id = 1;
+    p.state = 2;
+    p.lives = 1;
+    p.down_by_resupply = false;
+    p.downtime_start_ms = 10000;
+    state.players[11] = p;
+
+    VisualizationWindow win(wcfg, ui);
+
+    // At 25% progress (2000ms of 8000ms), visible region is [0.25*W, W]:
+    // yellow [0.25*W, 0.50*W] and red [0.50*W, W].
+    const auto batch_early = win.GenerateBatch(state, 12000);
+    ASSERT_EQ(batch_early.commands.size(), 2u);
+    const float row_w = batch_early.commands[1].pixel_rect[0] * 2.0f;
+    EXPECT_GT(row_w, 0.0f);
+    EXPECT_EQ(batch_early.commands[0].type, RenderCommand::Type::SolidQuad);
+    EXPECT_FLOAT_EQ(batch_early.commands[0].pixel_rect[0], row_w * 0.25f);
+    EXPECT_FLOAT_EQ(batch_early.commands[0].pixel_rect[2], row_w * 0.25f);
+    EXPECT_FLOAT_EQ(batch_early.commands[0].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(batch_early.commands[0].color_rgba[1], 1.0f);
+    EXPECT_FLOAT_EQ(batch_early.commands[0].color_rgba[2], 0.0f);
+    EXPECT_FLOAT_EQ(batch_early.commands[0].color_rgba[3], 0.8f);
+
+    EXPECT_EQ(batch_early.commands[1].type, RenderCommand::Type::SolidQuad);
+    EXPECT_FLOAT_EQ(batch_early.commands[1].pixel_rect[0], row_w * 0.50f);
+    EXPECT_FLOAT_EQ(batch_early.commands[1].pixel_rect[2], row_w * 0.50f);
+    EXPECT_FLOAT_EQ(batch_early.commands[1].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(batch_early.commands[1].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch_early.commands[1].color_rgba[2], 0.0f);
+    EXPECT_FLOAT_EQ(batch_early.commands[1].color_rgba[3], 0.8f);
+
+    // At 75% progress (6000ms of 8000ms), only rightmost red [0.75*W, W] remains.
+    const auto batch_late = win.GenerateBatch(state, 16000);
+    ASSERT_EQ(batch_late.commands.size(), 1u);
+    EXPECT_EQ(batch_late.commands[0].type, RenderCommand::Type::SolidQuad);
+    EXPECT_FLOAT_EQ(batch_late.commands[0].pixel_rect[0], row_w * 0.75f);
+    EXPECT_FLOAT_EQ(batch_late.commands[0].pixel_rect[2], row_w * 0.25f);
+    EXPECT_FLOAT_EQ(batch_late.commands[0].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(batch_late.commands[0].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch_late.commands[0].color_rgba[2], 0.0f);
+}
+

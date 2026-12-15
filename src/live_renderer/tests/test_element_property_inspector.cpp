@@ -444,6 +444,15 @@ TEST_F(
 
     EXPECT_FLOAT_EQ(el.opacity, 0.75f);
     EXPECT_EQ(el.aliasing, "bilinear");
+
+    el.render_mode = "simple_line";
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(el, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+    EXPECT_EQ(el.render_mode, "simple_line");
 }
 
 TEST_F(

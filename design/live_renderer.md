@@ -668,11 +668,18 @@ elements:
 Render elements used for a player's HUD overlay (`player_hud` template type,
 default 16:9 aspect ratio), evaluated in the context of a single player:
 
-- `player_hud_downtime_bar`: Horizontal downtime progress bar rendered using
-  `assets/downtime-empty.png` on the left (elapsed fraction `[0, progress]`)
-  and `assets/downtime-full.png` on the right (`[progress, 1]`) whenever the
-  player is down (`state` 2 or 3, not `down_by_resupply`, alive, and within
-  `downtime_duration_ms` from `downtime_start_ms`).
+- `player_hud_downtime_bar`: Horizontal downtime progress bar (available in
+  `player_hud` and `scorecard_row` templates) whenever the player is down
+  (`state` 2 or 3, not `down_by_resupply`, alive, and within
+  `downtime_duration_ms` from `downtime_start_ms`). Supports two `render_mode`
+  options:
+  - `bar_image` (default): Renders `assets/downtime-empty.png` on the left
+    (elapsed fraction `[0, progress]`) and `assets/downtime-full.png` on the
+    right (`[progress, 1]`).
+  - `simple_line`: Renders a solid horizontal line filling the element extents,
+    with a yellow left half and red right half, shrinking from left to right
+    as `progress` advances so only the rightmost red portion remains near the
+    end.
 - Player and team elements (same behavior as in `scorecard_row` /
   `player_profile`): `player_name`, `player_role`, `player_profile_picture`,
   `team_name`, `team_score`, `team_logo`, `player_score`, `player_lives`, `player_ammo`,

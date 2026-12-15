@@ -167,8 +167,9 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   display timing, `game_momentum` (`Max Point Diff`, `Scale` [`Linear` or
   `Logarithmic`], and `Opacity`), `map` (`Map Definition YAML` file path and
   `Map Image Element` dropdown selecting a named `user_image` in the window),
-  `player_hud_downtime_bar` (`Opacity` and `Aliasing` for the `player_hud`
-  downtime bar), `player_hud` (**Player HUD Template** selecting a `player_hud`
+  `player_hud_downtime_bar` (`Render Mode` [`Bar Image` or `Simple Line`],
+  `Opacity`, and `Aliasing` for `Bar Image`, available in `player_hud` and
+  `scorecard_row` templates), `player_hud` (**Player HUD Template** selecting a `player_hud`
   template and **Player Source** selecting `(None)`, a Stream Control focus
   player such as `Focus Player 1` / `Focus Player 2`, or a live feed whose
   attached focus player provides the player context), and player down effects

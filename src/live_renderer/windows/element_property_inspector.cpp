@@ -858,15 +858,28 @@ void ElementPropertyInspector::RenderDowntimeBarControls(
 
     if (ImGui::CollapsingHeader(
             "Downtime Bar", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const char* mode_labels[] = {"Bar Image", "Simple Line"};
+        const char* mode_values[] = {"bar_image", "simple_line"};
+        int mode_idx = (element.render_mode == "simple_line") ? 1 : 0;
+        if (ImGui::Combo(
+                "Render Mode##dt_mode",
+                &mode_idx,
+                mode_labels,
+                IM_ARRAYSIZE(mode_labels))) {
+            element.render_mode = mode_values[mode_idx];
+        }
+
         ImGui::SliderFloat("Opacity", &element.opacity, 0.0f, 1.0f, "%.2f");
 
-        int current_aliasing = AliasingIndex(element.aliasing);
-        if (ImGui::Combo(
-                "Aliasing",
-                &current_aliasing,
-                kAliasingLabels,
-                IM_ARRAYSIZE(kAliasingLabels))) {
-            element.aliasing = kAliasingModes[current_aliasing];
+        if (mode_idx == 0) {
+            int current_aliasing = AliasingIndex(element.aliasing);
+            if (ImGui::Combo(
+                    "Aliasing",
+                    &current_aliasing,
+                    kAliasingLabels,
+                    IM_ARRAYSIZE(kAliasingLabels))) {
+                element.aliasing = kAliasingModes[current_aliasing];
+            }
         }
     }
 }

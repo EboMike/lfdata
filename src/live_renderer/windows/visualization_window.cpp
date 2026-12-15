@@ -1640,6 +1640,16 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         rpx_rect,
                         row_height_px,
                         batch);
+                } else if (rel.type == "player_hud_downtime_bar") {
+                    if (!player.is_dummy) {
+                        GeneratePlayerHudDowntimeBarCommands(
+                            rel,
+                            player,
+                            rpx_rect,
+                            state,
+                            current_time_ms,
+                            batch);
+                    }
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),
@@ -2234,6 +2244,33 @@ bool VisualizationWindow::GeneratePlayerHudDowntimeBarCommands(
     const float w = pixel_rect[2];
     const float h = pixel_rect[3];
     const float split_x = w * progress;
+
+    if (element.render_mode == "simple_line") {
+        if (progress < 1.0f && (w - split_x) > 0.0f) {
+            const float mid_x = w * 0.5f;
+            if (split_x < mid_x) {
+                RenderCommand yellow_cmd;
+                yellow_cmd.type = RenderCommand::Type::SolidQuad;
+                yellow_cmd.pixel_rect = {x + split_x, y, mid_x - split_x, h};
+                yellow_cmd.color_rgba = {1.0f, 1.0f, 0.0f, element.opacity};
+                batch.commands.push_back(std::move(yellow_cmd));
+
+                RenderCommand red_cmd;
+                red_cmd.type = RenderCommand::Type::SolidQuad;
+                red_cmd.pixel_rect = {x + mid_x, y, w - mid_x, h};
+                red_cmd.color_rgba = {1.0f, 0.0f, 0.0f, element.opacity};
+                batch.commands.push_back(std::move(red_cmd));
+            } else {
+                RenderCommand red_cmd;
+                red_cmd.type = RenderCommand::Type::SolidQuad;
+                red_cmd.pixel_rect = {x + split_x, y, w - split_x, h};
+                red_cmd.color_rgba = {1.0f, 0.0f, 0.0f, element.opacity};
+                batch.commands.push_back(std::move(red_cmd));
+            }
+        }
+        return true;
+    }
+
     const std::string aliasing =
         element.aliasing.empty() ? "trilinear" : element.aliasing;
 
