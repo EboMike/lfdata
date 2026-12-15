@@ -164,6 +164,66 @@ void ParseHex(const std::string& hex, float rgba[4]) {
 }
 
 #if defined(_WIN32)
+std::string FindFontInRegistry(
+    HKEY root_key,
+    const std::string& target_name,
+    const std::vector<std::string>& font_dirs) {
+    HKEY h_key = nullptr;
+    if (RegOpenKeyExA(
+            root_key,
+            "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts",
+            0, KEY_READ, &h_key) != ERROR_SUCCESS) {
+        return "";
+    }
+
+    char val_name[512]{};
+    BYTE val_data[512]{};
+    DWORD val_name_len = sizeof(val_name);
+    DWORD val_data_len = sizeof(val_data);
+    DWORD type = 0;
+    DWORD index = 0;
+
+    std::string matched_file;
+    while (RegEnumValueA(
+               h_key, index, val_name, &val_name_len,
+               nullptr, &type, val_data,
+               &val_data_len) == ERROR_SUCCESS) {
+        std::string entry_lower(val_name);
+        std::transform(
+            entry_lower.begin(), entry_lower.end(),
+            entry_lower.begin(), ::tolower);
+
+        if (entry_lower == target_name ||
+            (entry_lower.rfind(target_name, 0) == 0 &&
+             (entry_lower.size() == target_name.size() ||
+              entry_lower[target_name.size()] == ' ' ||
+              entry_lower[target_name.size()] == '(' ||
+              entry_lower[target_name.size()] == '&'))) {
+            matched_file = reinterpret_cast<char*>(val_data);
+            break;
+        }
+
+        index++;
+        val_name_len = sizeof(val_name);
+        val_data_len = sizeof(val_data);
+    }
+    RegCloseKey(h_key);
+
+    if (matched_file.empty()) {
+        return "";
+    }
+    if (std::filesystem::exists(matched_file)) {
+        return matched_file;
+    }
+    for (const auto& dir : font_dirs) {
+        std::string full_path = dir + matched_file;
+        if (std::filesystem::exists(full_path)) {
+            return full_path;
+        }
+    }
+    return "";
+}
+
 std::vector<uint8_t> LoadFontDataViaGDI(
     const std::string& font_name,
     bool bold = false,
@@ -284,6 +344,7 @@ std::string FontRenderer::ResolveFontPath(
     }
 
     const std::vector<std::string> font_dirs = {
+        "./",
         "fonts/",
         "../fonts/",
         "../../fonts/"
@@ -307,80 +368,54 @@ std::string FontRenderer::ResolveFontPath(
     }
 
 #if defined(_WIN32)
+    std::vector<std::string> sys_font_dirs;
     char win_dir[MAX_PATH]{};
     if (GetWindowsDirectoryA(win_dir, MAX_PATH) > 0) {
-        std::string win_fonts = std::string(win_dir) + "\\Fonts\\";
+        sys_font_dirs.push_back(std::string(win_dir) + "\\Fonts\\");
+    }
+    char local_app_data[MAX_PATH]{};
+    if (GetEnvironmentVariableA(
+            "LOCALAPPDATA", local_app_data, MAX_PATH) > 0) {
+        sys_font_dirs.push_back(
+            std::string(local_app_data) + "\\Microsoft\\Windows\\Fonts\\");
+    }
+
+    for (const auto& dir : sys_font_dirs) {
         for (const auto& cand : candidate_names) {
-            if (fs::exists(win_fonts + cand)) {
-                return win_fonts + cand;
+            if (fs::exists(dir + cand)) {
+                return dir + cand;
             }
-            if (fs::exists(win_fonts + cand + ".ttf")) {
-                return win_fonts + cand + ".ttf";
+            if (fs::exists(dir + cand + ".ttf")) {
+                return dir + cand + ".ttf";
             }
-            if (fs::exists(win_fonts + cand + ".otf")) {
-                return win_fonts + cand + ".otf";
+            if (fs::exists(dir + cand + ".otf")) {
+                return dir + cand + ".otf";
             }
         }
+    }
 
-        HKEY h_key = nullptr;
-        if (RegOpenKeyExA(
-                HKEY_LOCAL_MACHINE,
-                "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts",
-                0, KEY_READ, &h_key) == ERROR_SUCCESS) {
-            char val_name[512]{};
-            BYTE val_data[512]{};
-            DWORD val_name_len = sizeof(val_name);
-            DWORD val_data_len = sizeof(val_data);
-            DWORD type = 0;
-            DWORD index = 0;
+    if (!sys_font_dirs.empty()) {
+        std::string target_name = font_name;
+        if (bold && italic) {
+            target_name += " bold italic";
+        } else if (bold) {
+            target_name += " bold";
+        } else if (italic) {
+            target_name += " italic";
+        }
+        std::transform(
+            target_name.begin(), target_name.end(),
+            target_name.begin(), ::tolower);
 
-            std::string target_name = font_name;
-            if (bold && italic) {
-                target_name += " bold italic";
-            } else if (bold) {
-                target_name += " bold";
-            } else if (italic) {
-                target_name += " italic";
-            }
-            std::transform(
-                target_name.begin(), target_name.end(),
-                target_name.begin(), ::tolower);
-
-            std::string matched_file;
-            while (RegEnumValueA(
-                       h_key, index, val_name, &val_name_len,
-                       nullptr, &type, val_data,
-                       &val_data_len) == ERROR_SUCCESS) {
-                std::string entry_lower(val_name);
-                std::transform(
-                    entry_lower.begin(), entry_lower.end(),
-                    entry_lower.begin(), ::tolower);
-
-                if (entry_lower == target_name ||
-                    (entry_lower.rfind(target_name, 0) == 0 &&
-                     (entry_lower.size() == target_name.size() ||
-                      entry_lower[target_name.size()] == ' ' ||
-                      entry_lower[target_name.size()] == '(' ||
-                      entry_lower[target_name.size()] == '&'))) {
-                    matched_file = reinterpret_cast<char*>(val_data);
-                    break;
-                }
-
-                index++;
-                val_name_len = sizeof(val_name);
-                val_data_len = sizeof(val_data);
-            }
-            RegCloseKey(h_key);
-
-            if (!matched_file.empty()) {
-                if (fs::exists(matched_file)) {
-                    return matched_file;
-                }
-                std::string full_path = win_fonts + matched_file;
-                if (fs::exists(full_path)) {
-                    return full_path;
-                }
-            }
+        std::string reg_match = FindFontInRegistry(
+            HKEY_CURRENT_USER, target_name, sys_font_dirs);
+        if (!reg_match.empty()) {
+            return reg_match;
+        }
+        reg_match = FindFontInRegistry(
+            HKEY_LOCAL_MACHINE, target_name, sys_font_dirs);
+        if (!reg_match.empty()) {
+            return reg_match;
         }
     }
 #endif

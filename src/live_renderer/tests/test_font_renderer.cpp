@@ -292,5 +292,22 @@ TEST(FontRendererTest, HandlesFallbackFontOnUnicodeSafely) {
     EXPECT_GT(unicode_w, 0.0f);
 }
 
+TEST(FontRendererTest, ResolvesFontWithTtfExtensionInWorkingDirectory) {
+    namespace fs = std::filesystem;
+    const fs::path temp_font = fs::current_path() / "temp_cwd_font_test.ttf";
+    {
+        std::ofstream out(temp_font, std::ios::binary);
+        out.write("dummy", 5);
+    }
+
+    const std::string resolved = FontRenderer::ResolveFontPath(
+        "temp_cwd_font_test");
+    EXPECT_FALSE(resolved.empty());
+    EXPECT_TRUE(fs::exists(resolved));
+
+    std::error_code ec;
+    fs::remove(temp_font, ec);
+}
+
 }  // namespace live_renderer
 
