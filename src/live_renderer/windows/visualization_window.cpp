@@ -2350,16 +2350,28 @@ bool VisualizationWindow::GeneratePlayerHudBorderCommands(
         emit_border(element.border_color_ball_carrier, ball_scale, ball_alpha);
     }
 
+    int64_t now_game_ms = current_time_ms;
+    if (state.game_start_time_local_ms > 0 &&
+        !(state.game_start_time_local_ms > 1000000 &&
+          current_time_ms < 1000000)) {
+        now_game_ms = GameTimerElement::ComputeElapsedMs(
+            state, current_time_ms);
+    } else if (state.game_start_time_local_ms <= 0 &&
+               current_time_ms >= 1000000 &&
+               state.latest_event_time_ms > 0) {
+        now_game_ms = state.latest_event_time_ms;
+    }
+
     for (const auto& flash : player.hit_border_flashes) {
         const float dur_s = flash.is_down
             ? element.border_duration_down_s
             : element.border_duration_hp_s;
         const int64_t duration_ms = static_cast<int64_t>(
             std::max(0.01f, dur_s) * 1000.0f);
-        if (flash.start_ms <= current_time_ms &&
-            current_time_ms < flash.start_ms + duration_ms) {
+        if (flash.start_ms <= now_game_ms &&
+            now_game_ms < flash.start_ms + duration_ms) {
             const float elapsed =
-                static_cast<float>(current_time_ms - flash.start_ms);
+                static_cast<float>(now_game_ms - flash.start_ms);
             const float p = elapsed / static_cast<float>(duration_ms);
             const float fade_alpha = 1.0f - p;
             const float scale =

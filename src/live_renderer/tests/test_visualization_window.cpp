@@ -3560,6 +3560,57 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesAndBallCarrier) {
     }
 }
 
+TEST(VisualizationWindowTest, PlayerHudBorderFlashesWithSteadyClockTime) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 52;
+    hud_tmpl.name = "Steady Border HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig border_el;
+    border_el.type = "player_hud_border";
+    border_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    border_el.border_duration_hp_s = 0.5f;
+    border_el.border_duration_down_s = 1.0f;
+    border_el.border_max_scale = 1.2f;
+    hud_tmpl.elements.push_back(border_el);
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    wcfg.rect = {0, 0, 1600, 900};
+    ElementConfig hud_top;
+    hud_top.type = "player_hud";
+    hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_top.player_hud_template_id = 52;
+    hud_top.focus_player_index = 0;
+    wcfg.elements.push_back(hud_top);
+
+    LiveStateStore store;
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
+    store.UpdatePlayerDescription(11, "Heavy1", "#P1", 1, "heavy");
+    store.UpdatePlayerHitpoints(11, 3);
+    store.UpdatePlayerLives(11, 10);
+    store.SetFocusPlayer(0, 11);
+
+    // Simulate steady-clock epoch (e.g. 500,000,000 ms) while game time is 2000ms
+    store.SetLatestEventTimeMs(2000);
+    store.UpdatePlayerHitpoints(11, 2);
+    auto snap = store.GetSnapshot();
+    snap.game_start_time_local_ms = 500000000 - 2000;
+
+    VisualizationWindow win(wcfg, ui);
+
+    // At steady clock = 500,000,250 ms -> game elapsed = 2250ms (50% of 500ms)
+    const auto active_batch = win.GenerateBatch(snap, 500000250);
+    ASSERT_EQ(active_batch.commands.size(), 1u);
+    EXPECT_NEAR(active_batch.commands[0].opacity, 0.5f, 1e-4f);
+
+    // At steady clock = 500,000,600 ms -> game elapsed = 2600ms (expired)
+    const auto expired_batch = win.GenerateBatch(snap, 500000600);
+    EXPECT_TRUE(expired_batch.commands.empty());
+}
+
 TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
     UIConfig ui;
     TemplateConfig hud_tmpl;
