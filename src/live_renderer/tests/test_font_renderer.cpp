@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 #include <filesystem>
+#include <fstream>
 #include "live_renderer/render/font_renderer.hpp"
 
 namespace live_renderer {
@@ -262,6 +263,33 @@ TEST(FontRendererTest, MeasureTextAndRenderBoldAndItalic) {
     EXPECT_NO_THROW(renderer.RenderText(cmd));
 
     renderer.SetDefaultFont(prev_default);
+}
+
+TEST(FontRendererTest, HandlesCorruptFontFileSafely) {
+    namespace fs = std::filesystem;
+    const fs::path bad_font = fs::temp_directory_path() / "corrupt_test_font.ttf";
+    {
+        std::ofstream out(bad_font, std::ios::binary);
+        const char garbage[] = "not_a_real_ttf_font_file_data";
+        out.write(garbage, sizeof(garbage));
+    }
+
+    FontRenderer renderer;
+    const float bad_w = renderer.MeasureTextWidth(
+        "Test \xE2\x9C\x93 After", bad_font.string(), 24.0f);
+    EXPECT_GT(bad_w, 0.0f);
+
+    std::error_code ec;
+    fs::remove(bad_font, ec);
+}
+
+TEST(FontRendererTest, HandlesFallbackFontOnUnicodeSafely) {
+    FontRenderer renderer;
+    // Measure a real font with non-ASCII codepoints followed by ASCII to
+    // ensure fallback font cache insertions never invalidate the active font.
+    const float unicode_w = renderer.MeasureTextWidth(
+        "Score \xE2\x86\x92 100", "Anton-Regular", 24.0f);
+    EXPECT_GT(unicode_w, 0.0f);
 }
 
 }  // namespace live_renderer

@@ -182,7 +182,10 @@ std::vector<uint8_t> LoadFontDataViaGDI(
         DWORD size = GetFontData(hdc, 0, 0, nullptr, 0);
         if (size != GDI_ERROR && size > 0) {
             buffer.resize(size);
-            GetFontData(hdc, 0, 0, buffer.data(), size);
+            DWORD read = GetFontData(hdc, 0, 0, buffer.data(), size);
+            if (read == GDI_ERROR || read != size) {
+                buffer.clear();
+            }
         }
         SelectObject(hdc, old);
         DeleteObject(hFont);
@@ -195,7 +198,8 @@ std::vector<uint8_t> LoadFontDataViaGDI(
 }  // namespace
 
 std::string FontRenderer::default_font_ = "default";
-std::unordered_map<std::string, BakedGlyphFont> FontRenderer::font_cache_;
+std::unordered_map<std::string, std::unique_ptr<BakedGlyphFont>>
+    FontRenderer::font_cache_;
 std::mutex FontRenderer::font_mutex_;
 int FontRenderer::instance_count_ = 0;
 
@@ -213,9 +217,9 @@ FontRenderer::~FontRenderer() {
     if (--instance_count_ <= 0) {
         instance_count_ = 0;
         for (auto& [name, font] : font_cache_) {
-            if (font.texture_id != 0) {
-                glDeleteTextures(1, &font.texture_id);
-                font.texture_id = 0;
+            if (font && font->texture_id != 0) {
+                glDeleteTextures(1, &font->texture_id);
+                font->texture_id = 0;
             }
         }
         font_cache_.clear();
@@ -401,7 +405,7 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
         effective_name + (bold ? "#B" : "") + (italic ? "#I" : "");
     auto it = font_cache_.find(cache_key);
     if (it != font_cache_.end()) {
-        return it->second.is_valid ? &it->second : nullptr;
+        return (it->second && it->second->is_valid) ? it->second.get() : nullptr;
     }
 
     BakedGlyphFont* reg_font = nullptr;
@@ -421,8 +425,10 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
             if (size > 0) {
                 file.seekg(0, std::ios::beg);
                 buffer.resize(static_cast<size_t>(size));
-                file.read(
-                    reinterpret_cast<char*>(buffer.data()), size);
+                if (!file.read(
+                        reinterpret_cast<char*>(buffer.data()), size)) {
+                    buffer.clear();
+                }
             }
         }
     }
@@ -458,50 +464,73 @@ BakedGlyphFont* FontRenderer::GetOrLoadFontLocked(
     }
 
     if (buffer.empty()) {
-        BakedGlyphFont invalid_font;
-        invalid_font.is_valid = false;
-        font_cache_[cache_key] = invalid_font;
+        auto invalid_font = std::make_unique<BakedGlyphFont>();
+        invalid_font->is_valid = false;
+        font_cache_[cache_key] = std::move(invalid_font);
         return nullptr;
     }
+
+    auto font = std::make_unique<BakedGlyphFont>();
+    font->font_data = std::move(buffer);
 
     stbtt_fontinfo info{};
-    int offset = stbtt_GetFontOffsetForIndex(buffer.data(), 0);
-    if (offset < 0) offset = 0;
-    if (!stbtt_InitFont(&info, buffer.data(), offset)) {
-        BakedGlyphFont invalid_font;
-        invalid_font.is_valid = false;
-        font_cache_[cache_key] = invalid_font;
+    const int offset =
+        (font->font_data.size() >= 12)
+            ? stbtt_GetFontOffsetForIndex(font->font_data.data(), 0)
+            : -1;
+    bool has_valid_sfnt_header = false;
+    if (offset >= 0 &&
+        static_cast<size_t>(offset) + 12 <= font->font_data.size()) {
+        const size_t off = static_cast<size_t>(offset);
+        const size_t num_tables =
+            (static_cast<size_t>(font->font_data[off + 4]) << 8) |
+            static_cast<size_t>(font->font_data[off + 5]);
+        has_valid_sfnt_header =
+            off + 12 + num_tables * 16 <= font->font_data.size();
+    }
+    const bool initialized =
+        has_valid_sfnt_header &&
+        stbtt_InitFont(&info, font->font_data.data(), offset) != 0;
+    const bool valid_tables =
+        initialized &&
+        info.data != nullptr &&
+        info.numGlyphs > 0 &&
+        info.index_map >= 0 &&
+        static_cast<size_t>(info.index_map) + 4 <= font->font_data.size();
+    if (!valid_tables) {
+        auto invalid_font = std::make_unique<BakedGlyphFont>();
+        invalid_font->is_valid = false;
+        font_cache_[cache_key] = std::move(invalid_font);
         return nullptr;
     }
 
-    BakedGlyphFont font;
-    font.baked_size = 64.0f;
-    font.tex_width = 1024;
-    font.tex_height = 1024;
-    font.synthetic_bold = synthetic_bold;
-    font.synthetic_italic = synthetic_italic;
+    font->baked_size = 64.0f;
+    font->tex_width = 1024;
+    font->tex_height = 1024;
+    font->synthetic_bold = synthetic_bold;
+    font->synthetic_italic = synthetic_italic;
 
     int ascent = 0;
     int descent = 0;
     int line_gap = 0;
     stbtt_GetFontVMetrics(&info, &ascent, &descent, &line_gap);
-    float scale = stbtt_ScaleForPixelHeight(&info, font.baked_size);
-    font.ascent = static_cast<float>(ascent) * scale;
-    font.descent = static_cast<float>(descent) * scale;
-    font.line_gap = static_cast<float>(line_gap) * scale;
-    font.font_data = std::move(buffer);
-    font.info = info;
-    font.info_scale = scale;
-    font.rgba_pixels.resize(
-        static_cast<size_t>(font.tex_width) * font.tex_height * 4, 0);
-    font.is_valid = true;
+    float scale = stbtt_ScaleForPixelHeight(&info, font->baked_size);
+    font->ascent = static_cast<float>(ascent) * scale;
+    font->descent = static_cast<float>(descent) * scale;
+    font->line_gap = static_cast<float>(line_gap) * scale;
+    font->info = info;
+    font->info_scale = scale;
+    font->rgba_pixels.resize(
+        static_cast<size_t>(font->tex_width) * font->tex_height * 4, 0);
+    font->is_valid = true;
 
     for (uint32_t cp = 32; cp <= 126; ++cp) {
-        GetOrRasterizeGlyphLocked(font, cp);
+        GetOrRasterizeGlyphLocked(*font, cp);
     }
 
+    BakedGlyphFont* result = font.get();
     font_cache_[cache_key] = std::move(font);
-    return &font_cache_[cache_key];
+    return result;
 }
 
 const stbtt_bakedchar* FontRenderer::GetOrRasterizeGlyphLocked(

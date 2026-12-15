@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -224,7 +225,8 @@ class FontRenderer {
         bool italic = false);
 
     static std::string default_font_;
-    static std::unordered_map<std::string, BakedGlyphFont> font_cache_;
+    static std::unordered_map<std::string, std::unique_ptr<BakedGlyphFont>>
+        font_cache_;
     static std::mutex font_mutex_;
     static int instance_count_;
     unsigned int fallback_texture_id_ = 0;
