@@ -24,6 +24,7 @@ from lflive.constants import (
     DATA_TYPE_NUKES_ACTIVATED,
     DATA_TYPE_NUKES_DETONATED,
     DATA_TYPE_PLAYER_DESCRIPTION,
+    DATA_TYPE_PLAYER_EVENT,
     DATA_TYPE_PLAYER_HITPOINTS,
     DATA_TYPE_PLAYER_LIVES,
     DATA_TYPE_PLAYER_MISSILES,
@@ -79,6 +80,7 @@ class OutputEmitter:
         self.listeners: list[Callable[[str], None]] = []
         self.emitted_lines: list[str] = []
         self._next_important_event_id: int = 1
+        self._next_player_event_id: int = 1
 
     def add_listener(self, callback: Callable[[str], None]) -> None:
         """Registers a listener callback for emitted broadcast lines.
@@ -112,6 +114,7 @@ class OutputEmitter:
         """
         self.emitted_lines.clear()
         self._next_important_event_id = 1
+        self._next_player_event_id = 1
 
     def next_important_event_id(self) -> int:
         """Returns next sequential important event ID and increments counter.
@@ -153,6 +156,54 @@ class OutputEmitter:
         line = self.emit(
             DATA_TYPE_IMPORTANT_EVENT,
             time_ms,
+            event_id,
+            message,
+        )
+        return event_id, line
+
+    def next_player_event_id(self) -> int:
+        """Returns next sequential player event ID and increments counter.
+
+        Returns:
+            int: Sequential unique player event identifier.
+
+        Usage example:
+            eid = emitter.next_player_event_id()
+            assert eid >= 1
+        """
+        event_id = self._next_player_event_id
+        self._next_player_event_id += 1
+        return event_id
+
+    def emit_player_event(
+        self,
+        time_ms: int,
+        player_id: int,
+        message: str,
+        event_id: int | None = None,
+    ) -> tuple[int, str]:
+        """Emits a player HUD event (type 32) with a sequential ID.
+
+        If event_id is None, a new sequential ID is allocated.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            player_id: Numerical primary key of the target player.
+            message: Formatted event message.
+            event_id: Optional existing event ID to reuse for updates.
+
+        Returns:
+            tuple[int, str]: Sequential event ID and formatted protocol line.
+
+        Usage example:
+            eid, line = emitter.emit_player_event(1000, 1, 'Zapped Ace')
+        """
+        if event_id is None:
+            event_id = self.next_player_event_id()
+        line = self.emit(
+            DATA_TYPE_PLAYER_EVENT,
+            time_ms,
+            player_id,
             event_id,
             message,
         )

@@ -245,6 +245,7 @@ Additional data should be calculated as necessary so it can be sent as part of t
 | 29 | Current number of nukes activated | Player primary key | Number of nukes activated |  |  |
 | 30 | Current number of nukes detonated | Player primary key | Number of nukes detonated |  |  |
 | 31 | Current number of medic hits | Player primary key | Number of medic hits |  |  |
+| 32 | Player HUD event | Player primary key | Event ID (reused for updates) | Formatted event message |  |
 | 98 | New game start - indicates previous session data should be erased |   |   |   |   |   |
 | 99 | The game is over - concludes stream for this game |   |   |   |   |   |
 

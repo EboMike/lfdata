@@ -83,6 +83,7 @@ from lflive.important_events import (
     lookup_role_stats,
     update_player_hitpoints,
 )
+from lflive.player_events import PlayerEventTracker
 from lflive.state.game_state import LiveGameState
 from lflive.state.player_state import LivePlayerState
 from lflive.state.target_state import LiveTargetState
@@ -118,6 +119,10 @@ class SM5EventHandler:
         self.ranking_manager = ranking_manager
         self._active_nuke_event_ids: dict[int, int] = {}
         self._next_event_id_counter: int = 1
+        self.player_events = PlayerEventTracker(
+            game_state=game_state,
+            emitter=emitter,
+        )
 
     def reset(self) -> None:
         """Resets active power state trackers and sequential ID counters.
@@ -127,6 +132,7 @@ class SM5EventHandler:
         """
         self._active_nuke_event_ids.clear()
         self._next_event_id_counter = 1
+        self.player_events.reset()
 
     def _allocate_event_id(self) -> int:
         """Allocates a sequential event ID from emitter or local counter.
@@ -361,6 +367,15 @@ class SM5EventHandler:
             actor: Player activating the boost.
         """
         if code == SM5_EVENT_AMMO_BOOST:
+            self.player_events.handle_sm5_event(
+                time_ms=time_ms,
+                code=code,
+                actor=actor,
+                target_player=None,
+                target_obj=None,
+                prev_target_hp=0,
+                prev_target_state=0,
+            )
             self._adjust_special_points(
                 time_ms=time_ms,
                 actor=actor,
@@ -373,6 +388,15 @@ class SM5EventHandler:
                     f'{self._colored_player(actor)} activates ammo boost',
                 )
         elif code == SM5_EVENT_LIFE_BOOST:
+            self.player_events.handle_sm5_event(
+                time_ms=time_ms,
+                code=code,
+                actor=actor,
+                target_player=None,
+                target_obj=None,
+                prev_target_hp=0,
+                prev_target_state=0,
+            )
             self._adjust_special_points(
                 time_ms=time_ms,
                 actor=actor,
@@ -422,6 +446,15 @@ class SM5EventHandler:
                 time_ms=time_ms,
                 actor=actor,
                 delta=-SM5_SPECIAL_POINTS_RAPID_FIRE,
+            )
+            self.player_events.handle_sm5_event(
+                time_ms=time_ms,
+                code=code,
+                actor=actor,
+                target_player=None,
+                target_obj=None,
+                prev_target_hp=0,
+                prev_target_state=0,
             )
         elif code == SM5_EVENT_DEACTIVATE_RAPID_FIRE:
             actor.rapid_fire = False
@@ -720,6 +753,15 @@ class SM5EventHandler:
                 time_ms,
                 f'{act_name} missiles {t_name}',
             )
+        self.player_events.handle_sm5_event(
+            time_ms=time_ms,
+            code=code,
+            actor=actor,
+            target_player=None,
+            target_obj=target,
+            prev_target_hp=0,
+            prev_target_state=0,
+        )
 
     def _record_shot(
         self, time_ms: int, actor: LivePlayerState, hit: bool
@@ -812,6 +854,8 @@ class SM5EventHandler:
             if target_id
             else None
         )
+        prev_target_hp = target.hitpoints if target else 0
+        prev_target_state = target.state if target else 0
 
         if code in (
             SM5_EVENT_DAMAGED_OPPONENT,
@@ -978,15 +1022,25 @@ class SM5EventHandler:
         if not self.emitter:
             return
 
+        target_obj = (
+            self.game_state.get_target_by_entity(target_id)
+            if (not target and target_id)
+            else None
+        )
+        self.player_events.handle_sm5_event(
+            time_ms=time_ms,
+            code=code,
+            actor=actor,
+            target_player=target,
+            target_obj=target_obj,
+            prev_target_hp=prev_target_hp,
+            prev_target_state=prev_target_state,
+        )
+
         act_name = self._colored_player(actor)
         if target:
             tar_name = self._colored_player(target)
         else:
-            target_obj = (
-                self.game_state.get_target_by_entity(target_id)
-                if target_id
-                else None
-            )
             if target_obj:
                 tar_name = self._colored_target(target_obj)
             else:

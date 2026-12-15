@@ -17,6 +17,8 @@ Usage example:
 
 import dataclasses
 
+DEFAULT_BOOST_GRACE_PERIOD_MS: int = 700
+
 
 @dataclasses.dataclass
 class LivePlayerState:
@@ -53,6 +55,7 @@ class LivePlayerState:
         own_medic_hits: Total hits dealt to friendly medics.
         medic_nukes: Enemy medic lives stripped by nukes.
         has_authoritative_lives: Whether record type 11 updates lives.
+        down_start_time_ms: Timestamp when current down/resettable state began.
     """
 
     player_id: int
@@ -85,6 +88,7 @@ class LivePlayerState:
     own_medic_hits: int = 0
     medic_nukes: int = 0
     has_authoritative_lives: bool = False
+    down_start_time_ms: int | None = None
 
     def get_accuracy_string(self) -> str:
         """Returns player shot accuracy percentage string.
@@ -149,3 +153,32 @@ class LivePlayerState:
                 + min(99, self.blocks)
             )
         return self.score
+
+    def can_receive_resupply(
+        self,
+        time_ms: int,
+        grace_period_ms: int = DEFAULT_BOOST_GRACE_PERIOD_MS,
+    ) -> bool:
+        """Checks whether the player can receive a resupply or team boost.
+
+        Eligible if alive and either not down or within the grace period after
+        entering a down/resettable state.
+
+        Args:
+            time_ms: Current elapsed game time in milliseconds.
+            grace_period_ms: Grace period in milliseconds after going down.
+
+        Returns:
+            bool: True if eligible, False otherwise.
+
+        Usage example:
+            eligible = player.can_receive_resupply(time_ms=10000)
+        """
+        if self.lives <= 0 or self.state == 4:
+            return False
+        if self.state not in (2, 3):
+            return True
+        if self.down_start_time_ms is not None:
+            elapsed_ms = time_ms - self.down_start_time_ms
+            return 0 <= elapsed_ms <= grace_period_ms
+        return False

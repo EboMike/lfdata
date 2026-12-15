@@ -346,9 +346,13 @@ class TdfIngestor:
 
         player = self.game_state.get_player_by_entity(entity_id=parts[2])
         if player:
+            prev_state = player.state
             player.state = new_state
             if new_state in (0, 4):
                 player.down_by_resupply = False
+                player.down_start_time_ms = None
+            elif new_state in (2, 3) and prev_state not in (2, 3):
+                player.down_start_time_ms = time_offset_ms
             self.game_state.record_change(
                 time_offset_ms,
                 'player',

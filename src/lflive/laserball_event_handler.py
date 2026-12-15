@@ -41,6 +41,7 @@ from lflive.constants import (
     DATA_TYPE_TEAM_SCORE,
 )
 from lflive.emitter import OutputEmitter, format_colored_name
+from lflive.player_events import PlayerEventTracker
 from lflive.state.game_state import LiveGameState
 from lflive.state.player_state import LivePlayerState
 
@@ -73,6 +74,10 @@ class LaserballEventHandler:
         self.game_state = game_state
         self.emitter = emitter
         self.ranking_manager = ranking_manager
+        self.player_events = PlayerEventTracker(
+            game_state=game_state,
+            emitter=emitter,
+        )
 
     def _colored_player(self, player: LivePlayerState | None) -> str:
         """Returns player name wrapped in HTML team color font tag."""
@@ -222,6 +227,13 @@ class LaserballEventHandler:
                         time_ms,
                         f'{act_txt} passes to {car_txt}',
                     )
+                if actor:
+                    self.player_events.handle_laserball_event(
+                        time_ms=time_ms,
+                        code=code,
+                        actor=actor,
+                        target=carrier,
+                    )
 
     def _handle_scoring(
         self,
@@ -269,6 +281,12 @@ class LaserballEventHandler:
                     message=f'{colored} scored a goal',
                     event_id=self.emitter.next_important_event_id(),
                 )
+            self.player_events.handle_laserball_event(
+                time_ms=time_ms,
+                code=code,
+                actor=player,
+                target=None,
+            )
         elif code == LASERBALL_EVENT_ASSIST:
             player.assists += 1
             self.game_state.record_change(
@@ -312,10 +330,19 @@ class LaserballEventHandler:
 
         if code == LASERBALL_EVENT_BLOCK and actor:
             self._handle_block(time_ms=time_ms, actor=actor, target=target)
+            self.player_events.handle_laserball_event(
+                time_ms=time_ms, code=code, actor=actor, target=target
+            )
         elif code == LASERBALL_EVENT_STEAL and actor:
             self._handle_steal(time_ms=time_ms, actor=actor, target=target)
+            self.player_events.handle_laserball_event(
+                time_ms=time_ms, code=code, actor=actor, target=target
+            )
         elif code == LASERBALL_EVENT_CLEAR and actor:
             self._handle_clear(time_ms=time_ms, actor=actor, target=target)
+            self.player_events.handle_laserball_event(
+                time_ms=time_ms, code=code, actor=actor, target=target
+            )
 
         if self.ranking_manager:
             self.ranking_manager.update_rankings(time_ms=time_ms)
