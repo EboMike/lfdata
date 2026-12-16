@@ -991,5 +991,12 @@ operations.
 Any elements that do not change should cache as much of their intermediate
 states and objects as possible.
 
+Remote images fetched from LFstats (player profile pictures and team logos) are
+cached on disk under `<caller_dir>/cache/` (relative to the directory where the
+launch script is executed, or `cache/` in the current working directory when
+launched directly), organized into `player_images/` and `team_logos/`
+subdirectories. Cached images are treated as immutable with no TTL and are
+reused across runs without re-fetching.
+
 - Every update to the live renderer must increase the version number in
   src/live_renderer/version.hpp to verify that a new executable was built.

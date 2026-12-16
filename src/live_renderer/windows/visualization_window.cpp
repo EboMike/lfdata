@@ -6,6 +6,7 @@
 #include "live_renderer/components/text_component.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/render/rich_text_layout.hpp"
+#include "live_renderer/render/texture_downloader.hpp"
 
 namespace live_renderer {
 
@@ -177,6 +178,7 @@ void EmitPlayerContextElementCommands(
             : (!resolved_el.image_file.empty()
                    ? resolved_el.image_file
                    : kDefaultProfilePictureAsset);
+        cmd.texture_cache_subdir = TextureDownloader::kPlayerImagesSubdir;
         cmd.opacity = resolved_el.opacity;
         ApplyFitSettings(cmd, resolved_el);
         cmd.aliasing = resolved_el.aliasing.empty()
@@ -208,6 +210,7 @@ void EmitPlayerContextElementCommands(
         cmd.type = RenderCommand::Type::TexturedQuad;
         cmd.pixel_rect = pixel_rect;
         cmd.texture_asset = logo;
+        cmd.texture_cache_subdir = TextureDownloader::kTeamLogosSubdir;
         cmd.opacity = resolved_el.opacity;
         ApplyFitSettings(cmd, resolved_el);
         cmd.aliasing = resolved_el.aliasing.empty()
@@ -833,6 +836,7 @@ void VisualizationWindow::GenerateElementCommands(
             pic = kDefaultProfilePictureAsset;
         }
         cmd.texture_asset = pic;
+        cmd.texture_cache_subdir = TextureDownloader::kPlayerImagesSubdir;
         cmd.opacity = resolved_el.opacity;
         ApplyFitSettings(cmd, resolved_el);
         cmd.aliasing = resolved_el.aliasing.empty()
@@ -880,6 +884,7 @@ void VisualizationWindow::GenerateElementCommands(
         cmd.type = RenderCommand::Type::TexturedQuad;
         cmd.pixel_rect = content_px_rect;
         cmd.texture_asset = logo;
+        cmd.texture_cache_subdir = TextureDownloader::kTeamLogosSubdir;
         cmd.opacity = resolved_el.opacity;
         ApplyFitSettings(cmd, resolved_el);
         cmd.aliasing = resolved_el.aliasing.empty()
@@ -1591,6 +1596,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                                    ? rel.image_file
                                    : kDefaultProfilePictureAsset);
                         cmd.texture_asset = pic;
+                        cmd.texture_cache_subdir =
+                            TextureDownloader::kPlayerImagesSubdir;
                         cmd.opacity = rel.opacity;
                         ApplyFitSettings(cmd, rel);
                         cmd.aliasing = rel.aliasing.empty()
@@ -1612,6 +1619,8 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                                    ? rel.image_file
                                    : "assets/ball.png");
                         cmd.texture_asset = logo;
+                        cmd.texture_cache_subdir =
+                            TextureDownloader::kTeamLogosSubdir;
                         cmd.opacity = rel.opacity;
                         ApplyFitSettings(cmd, rel);
                         cmd.aliasing = rel.aliasing.empty()
@@ -2008,6 +2017,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                        ? pel.image_file
                        : kDefaultProfilePictureAsset);
             cmd.texture_asset = pic;
+            cmd.texture_cache_subdir = TextureDownloader::kPlayerImagesSubdir;
             cmd.opacity = pel.opacity;
             ApplyFitSettings(cmd, pel);
             cmd.aliasing = pel.aliasing.empty()
@@ -2047,6 +2057,7 @@ void VisualizationWindow::RenderPlayerProfileCard(
                        ? pel.image_file
                        : "assets/ball.png");
             cmd.texture_asset = logo;
+            cmd.texture_cache_subdir = TextureDownloader::kTeamLogosSubdir;
             cmd.opacity = pel.opacity;
             ApplyFitSettings(cmd, pel);
             cmd.aliasing = pel.aliasing.empty()

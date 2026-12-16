@@ -103,5 +103,69 @@ TEST(TextureDownloaderTest, RequestDownloadAsyncCompletesAndPolls) {
     fs::remove_all(test_cache);
 }
 
+TEST(TextureDownloaderTest, CreatesCategorySubdirsAndCachesBySubdir) {
+    namespace fs = std::filesystem;
+    std::string test_cache = ".cache/test_textures_categories";
+    fs::remove_all(test_cache);
+
+    int call_count = 0;
+    auto mock_fetcher = [&call_count](const std::string& url)
+        -> std::vector<uint8_t> {
+        ++call_count;
+        return {'I', 'M', 'G', 'D', 'A', 'T', 'A'};
+    };
+
+    TextureDownloader downloader(test_cache, mock_fetcher);
+    EXPECT_TRUE(fs::is_directory(fs::path(test_cache)));
+    EXPECT_TRUE(fs::is_directory(
+        fs::path(test_cache) / TextureDownloader::kPlayerImagesSubdir));
+    EXPECT_TRUE(fs::is_directory(
+        fs::path(test_cache) / TextureDownloader::kTeamLogosSubdir));
+
+    const std::string player_url = "https://lfstats.com/img/player_1.png";
+    const std::string logo_url = "https://lfstats.com/img/team_1.png";
+
+    std::string player_path = downloader.DownloadSync(
+        player_url, TextureDownloader::kPlayerImagesSubdir);
+    std::string logo_path = downloader.DownloadSync(
+        logo_url, TextureDownloader::kTeamLogosSubdir);
+
+    EXPECT_FALSE(player_path.empty());
+    EXPECT_FALSE(logo_path.empty());
+    EXPECT_TRUE(fs::exists(player_path));
+    EXPECT_TRUE(fs::exists(logo_path));
+    EXPECT_EQ(
+        fs::path(player_path).parent_path().filename().string(),
+        TextureDownloader::kPlayerImagesSubdir);
+    EXPECT_EQ(
+        fs::path(logo_path).parent_path().filename().string(),
+        TextureDownloader::kTeamLogosSubdir);
+    EXPECT_EQ(call_count, 2);
+
+    // Subsequent lookups hit disk cache without invoking fetcher
+    EXPECT_EQ(
+        downloader.DownloadSync(
+            player_url, TextureDownloader::kPlayerImagesSubdir),
+        player_path);
+    EXPECT_EQ(
+        downloader.DownloadSync(
+            logo_url, TextureDownloader::kTeamLogosSubdir),
+        logo_path);
+    EXPECT_EQ(call_count, 2);
+
+    // SetCacheDir updates root and creates category subdirectories
+    std::string updated_cache = ".cache/test_textures_categories_updated";
+    fs::remove_all(updated_cache);
+    downloader.SetCacheDir(updated_cache);
+    EXPECT_EQ(downloader.GetCacheDir(), updated_cache);
+    EXPECT_TRUE(fs::is_directory(
+        fs::path(updated_cache) / TextureDownloader::kPlayerImagesSubdir));
+    EXPECT_TRUE(fs::is_directory(
+        fs::path(updated_cache) / TextureDownloader::kTeamLogosSubdir));
+
+    fs::remove_all(test_cache);
+    fs::remove_all(updated_cache);
+}
+
 }  // namespace live_renderer
 

@@ -84,6 +84,17 @@ void TextureManager::UnloadAll() {
     cache_.clear();
 }
 
+void TextureManager::SetCallerDirectory(const std::string& dir) {
+    caller_dir_ = dir;
+    if (downloader_) {
+        namespace fs = std::filesystem;
+        fs::path cache_path = dir.empty()
+            ? fs::path("cache")
+            : (fs::path(dir) / "cache");
+        downloader_->SetCacheDir(cache_path.lexically_normal().string());
+    }
+}
+
 std::string TextureManager::ResolveAssetPath(
     const std::string& asset_path) const {
     if (asset_path.empty()) return "";
@@ -179,7 +190,9 @@ GLuint TextureManager::GetFallbackTexture() {
     return 0;
 }
 
-GLuint TextureManager::GetTexture(const std::string& asset_path) {
+GLuint TextureManager::GetTexture(
+    const std::string& asset_path,
+    const std::string& cache_subdir) {
     if (asset_path.empty()) return 0;
 
     if (downloader_) {
@@ -206,7 +219,8 @@ GLuint TextureManager::GetTexture(const std::string& asset_path) {
             downloader_ = std::make_unique<TextureDownloader>();
         }
 
-        std::string cached = downloader_->GetCachedFilePath(asset_path);
+        std::string cached =
+            downloader_->GetCachedFilePath(asset_path, cache_subdir);
         if (!cached.empty()) {
             TextureInfo info;
             if (LoadTextureFromFile(cached, info)) {
@@ -216,7 +230,7 @@ GLuint TextureManager::GetTexture(const std::string& asset_path) {
         }
 
         if (!downloader_->HasFailed(asset_path)) {
-            downloader_->RequestDownloadAsync(asset_path);
+            downloader_->RequestDownloadAsync(asset_path, cache_subdir);
         }
 
         return GetFallbackTexture();
@@ -236,10 +250,13 @@ GLuint TextureManager::GetTexture(const std::string& asset_path) {
 }
 
 bool TextureManager::GetTextureDimensions(
-    const std::string& asset_path, int& out_width, int& out_height) {
+    const std::string& asset_path,
+    int& out_width,
+    int& out_height,
+    const std::string& cache_subdir) {
     if (asset_path.empty()) return false;
 
-    GLuint tex = GetTexture(asset_path);
+    GLuint tex = GetTexture(asset_path, cache_subdir);
     if (tex != 0) {
         auto it = cache_.find(asset_path);
         if (it != cache_.end() && it->second.texture_id != 0) {
@@ -271,7 +288,7 @@ std::array<float, 4> TextureManager::ComputeEffectiveUvRect(
 }
 
 void TextureManager::RenderTexturedQuad(const RenderCommand& cmd) {
-    GLuint tex = GetTexture(cmd.texture_asset);
+    GLuint tex = GetTexture(cmd.texture_asset, cmd.texture_cache_subdir);
     if (tex == 0) {
         tex = GetFallbackTexture();
     }

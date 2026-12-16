@@ -45,9 +45,12 @@ class TextureManager {
      * Supports both local file paths and HTTP/HTTPS image URLs.
      *
      * @param asset_path Path to image file or HTTP URL.
+     * @param cache_subdir Optional disk cache subdirectory for HTTP URLs.
      * @return GLuint OpenGL texture ID, or 0 if image failed to load.
      */
-    GLuint GetTexture(const std::string& asset_path);
+    GLuint GetTexture(
+        const std::string& asset_path,
+        const std::string& cache_subdir = "");
 
     /**
      * @brief Retrieves loaded image dimensions.
@@ -55,10 +58,14 @@ class TextureManager {
      * @param asset_path Path to image file or HTTP URL.
      * @param out_width Receives pixel width.
      * @param out_height Receives pixel height.
+     * @param cache_subdir Optional disk cache subdirectory for HTTP URLs.
      * @return bool True if image was found and dimensions retrieved.
      */
     bool GetTextureDimensions(
-        const std::string& asset_path, int& out_width, int& out_height);
+        const std::string& asset_path,
+        int& out_width,
+        int& out_height,
+        const std::string& cache_subdir = "");
 
     /**
      * @brief Renders a TexturedQuad render command in OpenGL.
@@ -87,11 +94,12 @@ class TextureManager {
     void SetTextureDownloader(std::unique_ptr<TextureDownloader> downloader);
 
     /**
-     * @brief Sets the caller's working directory for resolving relative assets.
+     * @brief Sets the caller's working directory for resolving relative assets
+     *        and locating the disk texture cache.
      *
      * @param dir Directory path from which the application was launched.
      */
-    void SetCallerDirectory(const std::string& dir) { caller_dir_ = dir; }
+    void SetCallerDirectory(const std::string& dir);
     const std::string& GetCallerDirectory() const { return caller_dir_; }
     std::string ResolveAssetPath(const std::string& asset_path) const;
 

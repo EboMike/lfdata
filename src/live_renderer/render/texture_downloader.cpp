@@ -67,12 +67,30 @@ TextureDownloader::TextureDownloader(
     HttpImageFetchFn custom_fetcher)
     : cache_dir_(std::move(cache_dir)),
       custom_fetcher_(std::move(custom_fetcher)) {
-    try {
-        std::filesystem::create_directories(cache_dir_);
-    } catch (...) {}
+    EnsureCacheDirectoriesUnlocked();
 }
 
 TextureDownloader::~TextureDownloader() = default;
+
+void TextureDownloader::EnsureCacheDirectoriesUnlocked() const {
+    namespace fs = std::filesystem;
+    try {
+        fs::create_directories(cache_dir_);
+        fs::create_directories(fs::path(cache_dir_) / kPlayerImagesSubdir);
+        fs::create_directories(fs::path(cache_dir_) / kTeamLogosSubdir);
+    } catch (...) {}
+}
+
+void TextureDownloader::SetCacheDir(const std::string& cache_dir) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    cache_dir_ = cache_dir.empty() ? "cache" : cache_dir;
+    EnsureCacheDirectoriesUnlocked();
+}
+
+std::string TextureDownloader::GetCacheDir() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return cache_dir_;
+}
 
 bool TextureDownloader::IsHttpUrl(const std::string& path) {
     return path.rfind("http://", 0) == 0 || path.rfind("https://", 0) == 0;
@@ -82,13 +100,25 @@ std::string TextureDownloader::GetCacheFilename(const std::string& url) const {
     return ComputeUrlHash(url) + ExtractExtension(url);
 }
 
-std::string TextureDownloader::GetCachedFilePath(const std::string& url) const {
+std::string TextureDownloader::GetCachedFilePathUnlocked(
+    const std::string& url,
+    const std::string& subdir) const {
     namespace fs = std::filesystem;
-    fs::path p = fs::path(cache_dir_) / GetCacheFilename(url);
+    fs::path base = subdir.empty()
+        ? fs::path(cache_dir_)
+        : (fs::path(cache_dir_) / subdir);
+    fs::path p = base / GetCacheFilename(url);
     if (fs::exists(p) && fs::file_size(p) > 0) {
         return p.string();
     }
     return "";
+}
+
+std::string TextureDownloader::GetCachedFilePath(
+    const std::string& url,
+    const std::string& subdir) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return GetCachedFilePathUnlocked(url, subdir);
 }
 
 bool TextureDownloader::HasFailed(const std::string& url) const {
@@ -100,21 +130,24 @@ void TextureDownloader::SetCustomFetcher(HttpImageFetchFn fetcher) {
     custom_fetcher_ = std::move(fetcher);
 }
 
-std::string TextureDownloader::DownloadSync(const std::string& url) {
+std::string TextureDownloader::DownloadSync(
+    const std::string& url,
+    const std::string& subdir) {
     if (!IsHttpUrl(url)) {
         return "";
     }
 
-    std::string existing = GetCachedFilePath(url);
-    if (!existing.empty()) {
-        return existing;
-    }
-
+    std::string root_dir;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        std::string existing = GetCachedFilePathUnlocked(url, subdir);
+        if (!existing.empty()) {
+            return existing;
+        }
         if (failed_urls_.contains(url)) {
             return "";
         }
+        root_dir = cache_dir_;
     }
 
     std::vector<uint8_t> bytes;
@@ -132,8 +165,11 @@ std::string TextureDownloader::DownloadSync(const std::string& url) {
 
     namespace fs = std::filesystem;
     try {
-        fs::create_directories(cache_dir_);
-        fs::path target = fs::path(cache_dir_) / GetCacheFilename(url);
+        fs::path target_dir = subdir.empty()
+            ? fs::path(root_dir)
+            : (fs::path(root_dir) / subdir);
+        fs::create_directories(target_dir);
+        fs::path target = target_dir / GetCacheFilename(url);
         std::ofstream out(target, std::ios::binary);
         if (!out) {
             return "";
@@ -146,7 +182,9 @@ std::string TextureDownloader::DownloadSync(const std::string& url) {
     }
 }
 
-void TextureDownloader::RequestDownloadAsync(const std::string& url) {
+void TextureDownloader::RequestDownloadAsync(
+    const std::string& url,
+    const std::string& subdir) {
     if (!IsHttpUrl(url)) return;
 
     {
@@ -154,7 +192,7 @@ void TextureDownloader::RequestDownloadAsync(const std::string& url) {
         if (failed_urls_.contains(url) || pending_urls_.contains(url)) {
             return;
         }
-        std::string existing = GetCachedFilePath(url);
+        std::string existing = GetCachedFilePathUnlocked(url, subdir);
         if (!existing.empty()) {
             completed_downloads_.push_back({url, existing});
             return;
@@ -162,8 +200,8 @@ void TextureDownloader::RequestDownloadAsync(const std::string& url) {
         pending_urls_.insert(url);
     }
 
-    std::thread([this, url]() {
-        std::string cached = DownloadSync(url);
+    std::thread([this, url, subdir]() {
+        std::string cached = DownloadSync(url, subdir);
         std::lock_guard<std::mutex> lock(mutex_);
         pending_urls_.erase(url);
         if (!cached.empty()) {

@@ -45,6 +45,7 @@ struct RenderCommand {
 
     // Image / Texture / Movie properties
     std::string texture_asset;
+    std::string texture_cache_subdir;
     float opacity = 1.0f;
     std::array<float, 4> color_rgba{1.0f, 1.0f, 1.0f, 1.0f};
     std::string fit = "stretch"; // "stretch", "scale", "crop"

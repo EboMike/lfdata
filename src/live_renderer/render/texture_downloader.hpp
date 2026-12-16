@@ -32,8 +32,11 @@ using HttpImageFetchFn =
  */
 class TextureDownloader {
  public:
+    static constexpr const char* kPlayerImagesSubdir = "player_images";
+    static constexpr const char* kTeamLogosSubdir = "team_logos";
+
     explicit TextureDownloader(
-        std::string cache_dir = ".cache/textures",
+        std::string cache_dir = "cache",
         HttpImageFetchFn custom_fetcher = nullptr);
     ~TextureDownloader();
 
@@ -49,20 +52,42 @@ class TextureDownloader {
     static bool IsHttpUrl(const std::string& path);
 
     /**
+     * @brief Sets the root cache directory and ensures subdirectories exist.
+     *
+     * Creates cache_dir, cache_dir/player_images, and cache_dir/team_logos.
+     *
+     * @param cache_dir Root directory for cached image files.
+     */
+    void SetCacheDir(const std::string& cache_dir);
+
+    /**
+     * @brief Returns the configured root cache directory.
+     *
+     * @return std::string Root cache directory path.
+     */
+    std::string GetCacheDir() const;
+
+    /**
      * @brief Checks if a URL is already downloaded and present on disk.
      *
      * @param url Remote image URL.
+     * @param subdir Optional cache subdirectory (e.g., "player_images", "team_logos").
      * @return std::string Path to cached file on disk, or empty if not cached.
      */
-    std::string GetCachedFilePath(const std::string& url) const;
+    std::string GetCachedFilePath(
+        const std::string& url,
+        const std::string& subdir = "") const;
 
     /**
      * @brief Synchronously downloads a URL and saves it to the disk cache.
      *
      * @param url Remote image URL.
+     * @param subdir Optional cache subdirectory (e.g., "player_images", "team_logos").
      * @return std::string Path to cached file, or empty string on failure.
      */
-    std::string DownloadSync(const std::string& url);
+    std::string DownloadSync(
+        const std::string& url,
+        const std::string& subdir = "");
 
     /**
      * @brief Requests an asynchronous background download of a URL.
@@ -70,8 +95,11 @@ class TextureDownloader {
      * Does nothing if already cached, downloading, or previously failed.
      *
      * @param url Remote image URL.
+     * @param subdir Optional cache subdirectory (e.g., "player_images", "team_logos").
      */
-    void RequestDownloadAsync(const std::string& url);
+    void RequestDownloadAsync(
+        const std::string& url,
+        const std::string& subdir = "");
 
     /**
      * @brief Checks whether a URL has previously failed downloading.
@@ -110,6 +138,10 @@ class TextureDownloader {
     std::vector<std::pair<std::string, std::string>> completed_downloads_;
 
     std::string GetCacheFilename(const std::string& url) const;
+    std::string GetCachedFilePathUnlocked(
+        const std::string& url,
+        const std::string& subdir) const;
+    void EnsureCacheDirectoriesUnlocked() const;
     static std::vector<uint8_t> DefaultWinHttpDownload(const std::string& url);
 };
 
