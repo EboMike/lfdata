@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from lfdata.model.gametypes.sm5_constants import (
     SM5_BASE_CAPTURE_SCORE,
     SM5_BASE_CAPTURE_SPECIAL_POINTS,
+    SM5_BEACON_CLAIM_SHOTS_LOST,
     SM5_LIVES_LOST_MISSILED,
     SM5_LIVES_LOST_ZAPPED,
     SM5_MAX_SPECIAL_POINTS,
@@ -37,6 +38,7 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_RAPID_FIRE,
     SM5_EVENT_AMMO_BOOST,
     SM5_EVENT_BASE_AWARDED,
+    SM5_EVENT_CLAIM_BEACON,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
     SM5_EVENT_DEACTIVATE_RAPID_FIRE,
@@ -353,6 +355,52 @@ class SM5EventHandler:
                 time_ms=time_ms,
             )
 
+    def _apply_shots_delta(
+        self,
+        time_ms: int,
+        player: LivePlayerState | None,
+        delta: int,
+    ) -> None:
+        """Applies fallback ammo updates when record type 12 is absent.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            player: Player state to update, or None.
+            delta: Signed change in shots.
+        """
+        if (
+            not player
+            or self.game_state.has_authoritative_ammo
+            or player.state == 4
+            or player.lives <= 0
+            or delta == 0
+        ):
+            return
+        role_stats = lookup_role_stats(role_name=player.role)
+        if role_stats is None or role_stats.max_shots <= 0:
+            return
+        prev_shots = player.shots
+        if delta < 0:
+            new_shots = max(0, prev_shots + delta)
+        else:
+            new_shots = min(role_stats.max_shots, prev_shots + delta)
+        if new_shots == prev_shots:
+            return
+        player.shots = new_shots
+        self.game_state.record_change(
+            time_ms, 'player', player.player_id, 'shots', str(new_shots)
+        )
+        if self.emitter:
+            self.emitter.emit(
+                DATA_TYPE_PLAYER_SHOTS,
+                time_ms,
+                player.player_id,
+                new_shots,
+                player.shots_fired,
+                player.shots_hit,
+                player.get_accuracy_string(),
+            )
+
     def _handle_boost(
         self,
         time_ms: int,
@@ -387,6 +435,19 @@ class SM5EventHandler:
                     time_ms,
                     f'{self._colored_player(actor)} activates ammo boost',
                 )
+            for mate in self.game_state.players.values():
+                if (
+                    mate.team_id == actor.team_id
+                    and mate.player_id != actor.player_id
+                    and mate.can_receive_resupply(time_ms=time_ms)
+                ):
+                    role_stats = lookup_role_stats(role_name=mate.role)
+                    if role_stats is not None:
+                        self._apply_shots_delta(
+                            time_ms=time_ms,
+                            player=mate,
+                            delta=role_stats.ammo_shots_gain,
+                        )
         elif code == SM5_EVENT_LIFE_BOOST:
             self.player_events.handle_sm5_event(
                 time_ms=time_ms,
@@ -764,7 +825,12 @@ class SM5EventHandler:
         )
 
     def _record_shot(
-        self, time_ms: int, actor: LivePlayerState, hit: bool
+        self,
+        time_ms: int,
+        actor: LivePlayerState,
+        hit: bool,
+        count: int = 1,
+        decrement_ammo: bool = True,
     ) -> None:
         """Records a fired shot and broadcasts updated stats.
 
@@ -772,10 +838,25 @@ class SM5EventHandler:
             time_ms: Elapsed game time in milliseconds.
             actor: Player state firing the shot.
             hit: True if the shot hit an entity, False if missed.
+            count: Number of shots fired in this event (defaults to 1).
+            decrement_ammo: Whether to decrement remaining computed ammo.
         """
-        actor.shots_fired += 1
+        actor.shots_fired += count
         if hit:
             actor.shots_hit += 1
+        if decrement_ammo and not self.game_state.has_authoritative_ammo:
+            role_stats = lookup_role_stats(role_name=actor.role)
+            if role_stats is not None and role_stats.max_shots > 0:
+                new_shots = max(0, actor.shots - count)
+                if new_shots != actor.shots:
+                    actor.shots = new_shots
+                    self.game_state.record_change(
+                        time_ms,
+                        'player',
+                        actor.player_id,
+                        'shots',
+                        str(new_shots),
+                    )
         if self.emitter:
             self.emitter.emit(
                 DATA_TYPE_PLAYER_SHOTS,
@@ -862,18 +943,37 @@ class SM5EventHandler:
             SM5_EVENT_DOWNED_OPPONENT,
             SM5_EVENT_DAMAGED_TEAM,
             SM5_EVENT_DOWNED_TEAM,
-            SM5_EVENT_WARBOT_ZAP,
         ):
             self._record_shot(time_ms=time_ms, actor=actor, hit=True)
             self._record_medic_hit(
                 time_ms=time_ms, actor=actor, target=target, is_missile=False
             )
-        elif code in (
-            SM5_EVENT_MISS,
-            SM5_EVENT_MISS_BASE,
-            SM5_EVENT_SHOT_EMPTY,
-        ):
+        elif code == SM5_EVENT_WARBOT_ZAP:
+            self._record_shot(
+                time_ms=time_ms,
+                actor=actor,
+                hit=True,
+                decrement_ammo=False,
+            )
+            self._record_medic_hit(
+                time_ms=time_ms, actor=actor, target=target, is_missile=False
+            )
+        elif code == SM5_EVENT_CLAIM_BEACON:
+            self._record_shot(
+                time_ms=time_ms,
+                actor=actor,
+                hit=True,
+                count=SM5_BEACON_CLAIM_SHOTS_LOST,
+            )
+        elif code in (SM5_EVENT_MISS, SM5_EVENT_MISS_BASE):
             self._record_shot(time_ms=time_ms, actor=actor, hit=False)
+        elif code == SM5_EVENT_SHOT_EMPTY:
+            self._record_shot(
+                time_ms=time_ms,
+                actor=actor,
+                hit=False,
+                decrement_ammo=False,
+            )
         elif code in (
             SM5_EVENT_MISSILE_DAMAGE_OPPONENT,
             SM5_EVENT_MISSILE_DOWN_OPPONENT,
@@ -1003,6 +1103,14 @@ class SM5EventHandler:
                         player=target,
                         delta=role_stats.medic_lives_gain,
                     )
+            elif code == SM5_EVENT_RESUPPLY_AMMO and target:
+                role_stats = lookup_role_stats(role_name=target.role)
+                if role_stats is not None:
+                    self._apply_shots_delta(
+                        time_ms=time_ms,
+                        player=target,
+                        delta=role_stats.ammo_shots_gain,
+                    )
         elif code == SM5_EVENT_PENALTY:
             actor.down_by_resupply = False
             if self.emitter and actor.state in (2, 3):
@@ -1105,6 +1213,12 @@ class SM5EventHandler:
                 DATA_TYPE_EVENT_SCROLLER,
                 time_ms,
                 f'{act_name} resupplies lives to {tar_name}',
+            )
+        elif code == SM5_EVENT_CLAIM_BEACON:
+            self.emitter.emit(
+                DATA_TYPE_EVENT_SCROLLER,
+                time_ms,
+                f'{act_name} claims a beacon',
             )
         elif code == SM5_EVENT_PENALTY:
             self.emitter.emit(

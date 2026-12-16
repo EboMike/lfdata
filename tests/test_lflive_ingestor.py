@@ -471,3 +471,47 @@ def test_ingestor_rewrite_start_time(monkeypatch) -> None:
         f'{DATA_TYPE_GAME_START_TIME}\t0\t20260715103041123'
         in emitter_rewritten.emitted_lines
     )
+
+
+def test_ingestor_authoritative_ammo_disables_computation_until_reset() -> None:
+    state = LiveGameState()
+    emitter = OutputEmitter()
+    ingestor = TdfIngestor(game_state=state, emitter=emitter)
+
+    ingestor.ingest_line('1\t5\tSpace Marines 5\t20261103100000\t900000\t-1000')
+    ingestor.ingest_line('2\t0\tFire\t11\tFire\t#FF5000')
+    ingestor.ingest_line('3\t0000001\t#P1\tplayer\tCmd\t0\t0\t1\tSuit')
+    ingestor.ingest_line('3\t0000002\t#P2\tplayer\tScout\t0\t0\t3\tSuit')
+
+    p1 = state.get_player_by_entity('#P1')
+    p2 = state.get_player_by_entity('#P2')
+    assert p1 is not None and p2 is not None
+    assert state.has_authoritative_ammo is False
+    assert p1.shots == 30
+    assert p2.shots == 30
+
+    # Before any type 12 record, shots are computed from TDF events
+    ingestor.ingest_line('4\t0001000\t0201\t#P1')
+    assert p1.shots == 29
+
+    # Receiving any type 12 record switches the game to authoritative ammo
+    ingestor.ingest_line('12\t0002000\t#P1\t30\t25')
+    assert state.has_authoritative_ammo is True
+    assert p1.shots == 25
+
+    # Further TDF shot/resupply/boost events do not compute ammo for any player
+    ingestor.ingest_line('4\t0003000\t0201\t#P1')
+    ingestor.ingest_line('4\t0003500\t0201\t#P2')
+    ingestor.ingest_line('4\t0004000\t0500\t#P1\t#P2')
+    ingestor.ingest_line('4\t0004500\t0406\t#P1')
+    assert p1.shots == 25
+    assert p2.shots == 30
+
+    # Authoritative type 12 updates continue to apply
+    ingestor.ingest_line('12\t0005000\t#P2\t30\t22')
+    assert p2.shots == 22
+
+    # Resetting for a new game re-enables computed ammo
+    state.reset()
+    ingestor.reset()
+    assert state.has_authoritative_ammo is False

@@ -456,6 +456,7 @@ class TdfIngestor:
         except ValueError:
             return
 
+        self.game_state.has_authoritative_ammo = True
         player = self.game_state.get_player_by_entity(entity_id=parts[2])
         if player:
             player.shots = shots_val

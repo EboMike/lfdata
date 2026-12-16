@@ -49,6 +49,8 @@ class LiveGameState:
         duration_seconds: Maximum scheduled game duration in seconds.
         current_time_ms: Current elapsed game time in milliseconds.
         is_game_over: Whether the game has concluded.
+        has_authoritative_ammo: Whether any record type 12 ammo update has
+            been seen in the current game stream.
         ball_carrier_id: Player primary key of current ball carrier.
         round_number: Current round number for Laserball.
         is_in_round: Flag indicating whether an active round is underway.
@@ -78,6 +80,7 @@ class LiveGameState:
         self.duration_seconds = duration_seconds
         self.current_time_ms = 0
         self.is_game_over = False
+        self.has_authoritative_ammo = False
         self.ball_carrier_id: int | None = None
         self.round_number = 1
         self.is_in_round = False
@@ -481,6 +484,7 @@ class LiveGameState:
         """
         self.current_time_ms = 0
         self.is_game_over = False
+        self.has_authoritative_ammo = False
         self.ball_carrier_id = None
         self.round_number = 1
         self.is_in_round = False

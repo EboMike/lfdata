@@ -3,6 +3,7 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_ACTIVATE_RAPID_FIRE,
     SM5_EVENT_AMMO_BOOST,
     SM5_EVENT_BASE_AWARDED,
+    SM5_EVENT_CLAIM_BEACON,
     SM5_EVENT_DAMAGED_OPPONENT,
     SM5_EVENT_DAMAGED_TEAM,
     SM5_EVENT_DEACTIVATE_RAPID_FIRE,
@@ -23,6 +24,8 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_PENALTY,
     SM5_EVENT_RESUPPLY_AMMO,
     SM5_EVENT_RESUPPLY_LIVES,
+    SM5_EVENT_SHOT_EMPTY,
+    SM5_EVENT_WARBOT_ZAP,
 )
 from lflive.constants import (
     DATA_TYPE_BASE_CAPTURED,
@@ -381,7 +384,7 @@ def test_sm5_event_handler_new_computed_stats() -> None:
     assert p1.enemy_medic_hits == 1
     assert p1.get_formatted_medic_hits() == '1'
     assert (
-        f'{DATA_TYPE_PLAYER_SHOTS}\t1000\t1\t30\t1\t1\t100.0%'
+        f'{DATA_TYPE_PLAYER_SHOTS}\t1000\t1\t29\t1\t1\t100.0%'
         in emitter.emitted_lines
     )
     assert f'{DATA_TYPE_MEDIC_HITS}\t1000\t1\t1' in emitter.emitted_lines
@@ -392,7 +395,7 @@ def test_sm5_event_handler_new_computed_stats() -> None:
     assert p1.shots_hit == 1
     assert p1.get_accuracy_string() == '50.0%'
     assert (
-        f'{DATA_TYPE_PLAYER_SHOTS}\t2000\t1\t30\t2\t1\t50.0%'
+        f'{DATA_TYPE_PLAYER_SHOTS}\t2000\t1\t28\t2\t1\t50.0%'
         in emitter.emitted_lines
     )
 
@@ -725,3 +728,120 @@ def test_down_by_resupply_tracking_in_sm5_handler() -> None:
     assert heavy.down_by_resupply is True
     handler.handle_event(6000, SM5_EVENT_DETONATE_NUKE, ['#E1'])
     assert heavy.down_by_resupply is False
+
+
+def test_computed_ammo_firing_resupply_and_boost() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    cmd = state.add_player(1, '#C1', 'Cmd', 1, 'commander')
+    cmd.lives = 15
+    cmd.shots = 30
+    scout = state.add_player(2, '#S1', 'Scout', 1, 'scout')
+    scout.lives = 15
+    scout.shots = 30
+    ammo = state.add_player(3, '#A1', 'Ammo', 1, 'ammo')
+    ammo.lives = 10
+    ammo.shots = 15
+    heavy = state.add_player(4, '#H1', 'Heavy', 1, 'heavy')
+    heavy.lives = 10
+    heavy.shots = 20
+    enemy = state.add_player(5, '#E1', 'Enemy', 2, 'commander')
+    enemy.lives = 15
+    enemy.shots = 30
+    state.add_target(1, '@B1', 'Ice Base', '#0000ff')
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Firing events decrement shots for non-ammo players
+    handler.handle_event(1000, SM5_EVENT_MISS, ['#C1'])
+    assert cmd.shots == 29
+    assert cmd.shots_fired == 1
+    assert f'{DATA_TYPE_PLAYER_SHOTS}\t1000\t1\t29\t1\t0\t0.0%' in (
+        emitter.emitted_lines
+    )
+
+    handler.handle_event(1100, SM5_EVENT_DAMAGED_OPPONENT, ['#C1', '#E1'])
+    assert cmd.shots == 28
+    handler.handle_event(1200, SM5_EVENT_HIT_BASE, ['#C1', '@B1'])
+    assert cmd.shots == 27
+    handler.handle_event(1300, SM5_EVENT_DESTROY_BASE, ['#C1', '@B1'])
+    assert cmd.shots == 26
+    handler.handle_event(1400, SM5_EVENT_CLAIM_BEACON, ['#C1'])
+    assert cmd.shots == 23
+
+    # Shot empty and warbot zap do not decrement shots
+    handler.handle_event(1500, SM5_EVENT_SHOT_EMPTY, ['#C1'])
+    assert cmd.shots == 23
+    handler.handle_event(1600, SM5_EVENT_WARBOT_ZAP, ['#C1', '#E1'])
+    assert cmd.shots == 23
+
+    # Ammo role never decrements shots
+    handler.handle_event(1700, SM5_EVENT_MISS, ['#A1'])
+    assert ammo.shots == 15
+    assert ammo.shots_fired == 1
+
+    # Shots clamp at 0
+    scout.shots = 1
+    handler.handle_event(1800, SM5_EVENT_CLAIM_BEACON, ['#S1'])
+    assert scout.shots == 0
+
+    # Individual resupply ammo adds ammo_shots_gain capped at max_shots
+    handler.handle_event(2000, SM5_EVENT_RESUPPLY_AMMO, ['#A1', '#S1'])
+    assert scout.shots == 10
+    cmd.shots = 58
+    handler.handle_event(2100, SM5_EVENT_RESUPPLY_AMMO, ['#A1', '#C1'])
+    assert cmd.shots == 60
+    # Ammo role does not change on resupply
+    handler.handle_event(2200, SM5_EVENT_RESUPPLY_AMMO, ['#A1', '#A1'])
+    assert ammo.shots == 15
+
+    # Ammo boost updates eligible teammates (not actor, not down past grace)
+    scout.shots = 20
+    heavy.shots = 10
+    heavy.state = 3
+    heavy.down_start_time_ms = 2500
+    # At 3000ms, heavy is within 700ms grace period -> eligible
+    handler.handle_event(3000, SM5_EVENT_AMMO_BOOST, ['#C1'])
+    assert scout.shots == 30
+    assert heavy.shots == 15
+    assert cmd.shots == 60
+
+    # Heavy down past grace period (2500 + 800 > 700) -> not boosted
+    heavy.shots = 10
+    handler.handle_event(3300, SM5_EVENT_AMMO_BOOST, ['#C1'])
+    assert heavy.shots == 10
+    assert scout.shots == 40
+
+
+def test_authoritative_ammo_stops_computed_ammo() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.has_authoritative_ammo = True
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+    cmd = state.add_player(1, '#C1', 'Cmd', 1, 'commander')
+    cmd.lives = 15
+    cmd.shots = 30
+    scout = state.add_player(2, '#S1', 'Scout', 1, 'scout')
+    scout.lives = 15
+    scout.shots = 20
+    ammo = state.add_player(3, '#A1', 'Ammo', 1, 'ammo')
+    ammo.lives = 10
+    ammo.shots = 15
+    enemy = state.add_player(4, '#E1', 'Enemy', 2, 'commander')
+    enemy.lives = 15
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    handler.handle_event(1000, SM5_EVENT_DAMAGED_OPPONENT, ['#C1', '#E1'])
+    assert cmd.shots == 30
+    assert cmd.shots_fired == 1
+    assert cmd.shots_hit == 1
+
+    handler.handle_event(2000, SM5_EVENT_RESUPPLY_AMMO, ['#A1', '#S1'])
+    assert scout.shots == 20
+
+    handler.handle_event(3000, SM5_EVENT_AMMO_BOOST, ['#C1'])
+    assert scout.shots == 20
