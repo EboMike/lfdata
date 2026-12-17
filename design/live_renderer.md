@@ -857,9 +857,9 @@ Feed connections are opened on startup and maintained continuously (with
 automatic reconnect on disconnect or error), even when the Feed Manager window
 is closed, so any feed is immediately ready when assigned to a container.
 
-When a live feed contains an audio track, `RtspFeedReader` probes its presence
-and decodes the audio stream alongside video into canonical 48 kHz stereo 32-bit
-float PCM samples. `DelayedFeedBuffer` delays audio chunks by the same
+When a live feed (RTSP, RTMP, or looping video file) contains an audio track,
+`RtspFeedReader` probes its presence and decodes the audio stream alongside
+video into canonical 48 kHz stereo 32-bit float PCM samples. `DelayedFeedBuffer` delays audio chunks by the same
 effective feed delay as video frames, and `FeedStreamManager` routes decoded
 audio into `AudioMixer`, which supports per-stream volume/mute controls, master
 volume/mute, and mixing into a single clamped output stream. `IAudioOutput` (with `SdlAudioOutput` for host playback and

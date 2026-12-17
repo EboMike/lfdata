@@ -944,6 +944,20 @@ TEST(RtspFeedReaderTest, BuildsFfmpegCommandWithAndWithoutAudioPipe) {
     EXPECT_NE(with_audio_cmd.find("-f f32le -acodec pcm_f32le -ac 2 -ar 48000"),
               std::string::npos);
     EXPECT_NE(with_audio_cmd.find("lf_rtsp_audio_test"), std::string::npos);
+
+    const std::string rtmp_audio_cmd = RtspFeedReader::BuildFfmpegCommand(
+        "rtmp://127.0.0.1:1935/live/gopro",
+        640,
+        360,
+        "\\\\.\\pipe\\lf_rtmp_audio_test");
+    EXPECT_EQ(rtmp_audio_cmd.find("-rtsp_transport"), std::string::npos);
+    EXPECT_NE(rtmp_audio_cmd.find("-fflags nobuffer -flags low_delay"),
+              std::string::npos);
+    EXPECT_NE(rtmp_audio_cmd.find("-map 0:v:0"), std::string::npos);
+    EXPECT_NE(rtmp_audio_cmd.find("-map 0:a:0"), std::string::npos);
+    EXPECT_NE(rtmp_audio_cmd.find("-f f32le -acodec pcm_f32le -ac 2 -ar 48000"),
+              std::string::npos);
+    EXPECT_NE(rtmp_audio_cmd.find("lf_rtmp_audio_test"), std::string::npos);
 }
 
 TEST(FeedStreamManagerTest, RoutesDelayedAudioToMixerAndRemovesClosedFeeds) {
