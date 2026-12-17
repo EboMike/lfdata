@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <sstream>
 
@@ -136,12 +137,14 @@ bool LaunchPipeProcess(
     return true;
 }
 
-bool ProbeRtspDimensions(
+bool ProbeRtspStream(
     const std::string& url,
     int& out_width,
     int& out_height,
+    bool& out_has_audio,
     std::string& out_error,
     const std::atomic<bool>& stop_requested) {
+    out_has_audio = false;
     const std::string lower_url = ToLowerAscii(url);
     const bool is_rtsp =
         lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
@@ -154,8 +157,8 @@ bool ProbeRtspDimensions(
     if (is_rtsp || is_rtmp) {
         cmd += "-rw_timeout 5000000 ";
     }
-    cmd += "-select_streams v:0 -show_entries stream=width,height "
-        "-of csv=p=0:s=x " + QuoteArg(url);
+    cmd += "-show_entries stream=codec_type,width,height "
+        "-of default=noprint_wrappers=1 " + QuoteArg(url);
 
     HANDLE read_pipe = nullptr;
     PROCESS_INFORMATION pi{};
@@ -220,27 +223,16 @@ bool ProbeRtspDimensions(
         return false;
     }
 
-    std::string trimmed = TrimAscii(output);
-    size_t x_pos = trimmed.find('x');
-    if (x_pos == std::string::npos) {
-        out_error = "Could not determine video stream dimensions.";
-        return false;
-    }
+    return RtspFeedReader::ParseProbeOutput(
+        output, out_width, out_height, out_has_audio, out_error);
+}
 
-    int w = std::atoi(trimmed.substr(0, x_pos).c_str());
-    int h = std::atoi(trimmed.substr(x_pos + 1).c_str());
-    if (w <= 0 || h <= 0) {
-        out_error = "Invalid video stream dimensions reported by ffprobe.";
-        return false;
-    }
-
-    if (w > kMaxPreviewWidth) {
-        h = std::max(2, (h * kMaxPreviewWidth / w) & ~1);
-        w = kMaxPreviewWidth;
-    }
-    out_width = w;
-    out_height = h;
-    return true;
+std::string MakeUniqueAudioPipeName() {
+    static std::atomic<uint64_t> counter{0};
+    std::ostringstream oss;
+    oss << "\\\\.\\pipe\\lf_rtsp_audio_" << GetCurrentProcessId() << "_"
+        << counter.fetch_add(1, std::memory_order_relaxed);
+    return oss.str();
 }
 #endif
 
@@ -377,6 +369,100 @@ bool RtspFeedReader::ValidateStreamUrl(
     return true;
 }
 
+bool RtspFeedReader::ParseProbeOutput(
+    const std::string& output,
+    int& out_width,
+    int& out_height,
+    bool& out_has_audio,
+    std::string& out_error) {
+    out_width = 0;
+    out_height = 0;
+    out_has_audio = false;
+    out_error.clear();
+
+    int w = 0;
+    int h = 0;
+    bool found_video_dims = false;
+
+    std::istringstream iss(output);
+    std::string line;
+    while (std::getline(iss, line)) {
+        const std::string trimmed = TrimAscii(line);
+        if (trimmed.empty()) {
+            continue;
+        }
+        const size_t eq = trimmed.find('=');
+        if (eq == std::string::npos) {
+            continue;
+        }
+        const std::string key = ToLowerAscii(TrimAscii(trimmed.substr(0, eq)));
+        const std::string val = TrimAscii(trimmed.substr(eq + 1));
+
+        if (key == "codec_type") {
+            if (ToLowerAscii(val) == "audio") {
+                out_has_audio = true;
+            }
+        } else if (key == "width" && !found_video_dims) {
+            w = std::atoi(val.c_str());
+        } else if (key == "height" && !found_video_dims) {
+            h = std::atoi(val.c_str());
+        }
+
+        if (!found_video_dims && w > 0 && h > 0) {
+            found_video_dims = true;
+        }
+    }
+
+    if (!found_video_dims || w <= 0 || h <= 0) {
+        out_error = "Could not determine video stream dimensions.";
+        return false;
+    }
+
+    if (w > kMaxPreviewWidth) {
+        h = std::max(2, (h * kMaxPreviewWidth / w) & ~1);
+        w = kMaxPreviewWidth;
+    }
+    out_width = w;
+    out_height = h;
+    return true;
+}
+
+std::string RtspFeedReader::BuildFfmpegCommand(
+    const std::string& url,
+    int width,
+    int height,
+    const std::string& audio_pipe_name) {
+    const std::string lower_url = ToLowerAscii(url);
+    const bool is_rtsp =
+        lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
+    const bool is_rtmp =
+        lower_url.rfind("rtmp://", 0) == 0 || lower_url.rfind("rtmps://", 0) == 0;
+
+    std::ostringstream cmd;
+    cmd << "ffmpeg -loglevel error ";
+    if (is_rtsp) {
+        cmd << "-rtsp_transport tcp -fflags nobuffer -flags low_delay ";
+    } else if (is_rtmp) {
+        cmd << "-fflags nobuffer -flags low_delay ";
+    } else {
+        // Loop local video files indefinitely at native playback frame rate.
+        cmd << "-stream_loop -1 -re ";
+    }
+    cmd << "-i " << QuoteArg(url);
+    if (audio_pipe_name.empty()) {
+        cmd << " -an -sn -dn -vf scale=" << width << ":" << height
+            << " -f rawvideo -pix_fmt rgba -";
+    } else {
+        cmd << " -map 0:v:0 -sn -dn -vf scale=" << width << ":" << height
+            << " -f rawvideo -pix_fmt rgba -"
+            << " -map 0:a:0 -vn -sn -dn -f f32le -acodec pcm_f32le"
+            << " -ac " << kDefaultAudioChannels
+            << " -ar " << kDefaultAudioSampleRate
+            << " " << QuoteArg(audio_pipe_name);
+    }
+    return cmd.str();
+}
+
 bool RtspFeedReader::Open(const std::string& url) {
     Close();
 
@@ -402,6 +488,8 @@ bool RtspFeedReader::Open(const std::string& url) {
         height_ = 0;
         frame_seq_ = 0;
         latest_frame_rgba_.clear();
+        has_audio_ = false;
+        audio_buffer_.clear();
     }
 
     stop_requested_.store(false);
@@ -420,6 +508,9 @@ void RtspFeedReader::Close() {
         if (active_read_pipe_) {
             CancelIoEx(static_cast<HANDLE>(active_read_pipe_), nullptr);
         }
+        if (active_audio_pipe_) {
+            CancelIoEx(static_cast<HANDLE>(active_audio_pipe_), nullptr);
+        }
     }
     if (worker_thread_.joinable()) {
         CancelSynchronousIo(static_cast<HANDLE>(worker_thread_.native_handle()));
@@ -435,6 +526,8 @@ void RtspFeedReader::Close() {
     height_ = 0;
     frame_seq_ = 0;
     latest_frame_rgba_.clear();
+    has_audio_ = false;
+    audio_buffer_.clear();
 }
 
 bool RtspFeedReader::IsOpen() const {
@@ -489,6 +582,47 @@ bool RtspFeedReader::CopyLatestFrameRgba(
     return true;
 }
 
+bool RtspFeedReader::HasAudio() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return has_audio_;
+}
+
+AudioFormat RtspFeedReader::GetAudioFormat() const {
+    return AudioFormat{};
+}
+
+size_t RtspFeedReader::DrainAudioSamples(std::vector<float>& out_samples) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    out_samples.assign(audio_buffer_.begin(), audio_buffer_.end());
+    audio_buffer_.clear();
+    return out_samples.size();
+}
+
+void RtspFeedReader::AppendAudioSamples(
+    const float* samples,
+    size_t sample_count) {
+    if (samples == nullptr || sample_count == 0) {
+        return;
+    }
+    constexpr size_t kMaxSamples =
+        static_cast<size_t>(kDefaultAudioSampleRate) *
+        static_cast<size_t>(kDefaultAudioChannels) *
+        kMaxBufferedAudioSeconds;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (sample_count >= kMaxSamples) {
+        audio_buffer_.clear();
+        const size_t offset = sample_count - kMaxSamples;
+        audio_buffer_.insert(
+            audio_buffer_.end(), samples + offset, samples + sample_count);
+        return;
+    }
+    audio_buffer_.insert(
+        audio_buffer_.end(), samples, samples + sample_count);
+    while (audio_buffer_.size() > kMaxSamples) {
+        audio_buffer_.pop_front();
+    }
+}
+
 void RtspFeedReader::WorkerLoop(std::string url) {
 #if !defined(_WIN32)
     {
@@ -500,8 +634,9 @@ void RtspFeedReader::WorkerLoop(std::string url) {
 #else
     int w = 0;
     int h = 0;
+    bool stream_has_audio = false;
     std::string probe_error;
-    if (!ProbeRtspDimensions(url, w, h, probe_error, stop_requested_)) {
+    if (!ProbeRtspStream(url, w, h, stream_has_audio, probe_error, stop_requested_)) {
         if (!stop_requested_.load()) {
             std::lock_guard<std::mutex> lock(mutex_);
             state_ = FeedConnectionState::kError;
@@ -514,28 +649,39 @@ void RtspFeedReader::WorkerLoop(std::string url) {
         return;
     }
 
-    const std::string lower_url = ToLowerAscii(url);
-    const bool is_rtsp =
-        lower_url.rfind("rtsp://", 0) == 0 || lower_url.rfind("rtsps://", 0) == 0;
-    const bool is_rtmp =
-        lower_url.rfind("rtmp://", 0) == 0 || lower_url.rfind("rtmps://", 0) == 0;
-    std::ostringstream cmd;
-    cmd << "ffmpeg -loglevel error ";
-    if (is_rtsp) {
-        cmd << "-rtsp_transport tcp -fflags nobuffer -flags low_delay ";
-    } else if (is_rtmp) {
-        cmd << "-fflags nobuffer -flags low_delay ";
-    } else {
-        // Loop local video files indefinitely at native playback frame rate.
-        cmd << "-stream_loop -1 -re ";
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        has_audio_ = stream_has_audio;
     }
-    cmd << "-i " << QuoteArg(url)
-        << " -an -sn -dn -vf scale=" << w << ":" << h
-        << " -f rawvideo -pix_fmt rgba -";
+
+    std::string audio_pipe_name;
+    HANDLE audio_pipe = INVALID_HANDLE_VALUE;
+    if (stream_has_audio) {
+        audio_pipe_name = MakeUniqueAudioPipeName();
+        audio_pipe = CreateNamedPipeA(
+            audio_pipe_name.c_str(),
+            PIPE_ACCESS_INBOUND,
+            PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+            1,
+            65536,
+            65536,
+            0,
+            nullptr);
+        if (audio_pipe == INVALID_HANDLE_VALUE) {
+            audio_pipe_name.clear();
+            std::lock_guard<std::mutex> lock(mutex_);
+            has_audio_ = false;
+        }
+    }
+
+    const std::string cmd = BuildFfmpegCommand(url, w, h, audio_pipe_name);
 
     HANDLE read_pipe = nullptr;
     PROCESS_INFORMATION pi{};
-    if (!LaunchPipeProcess(cmd.str(), false, read_pipe, pi)) {
+    if (!LaunchPipeProcess(cmd, false, read_pipe, pi)) {
+        if (audio_pipe != INVALID_HANDLE_VALUE) {
+            CloseHandle(audio_pipe);
+        }
         std::lock_guard<std::mutex> lock(mutex_);
         state_ = FeedConnectionState::kError;
         error_message_ = "Failed to launch ffmpeg. Ensure FFmpeg is installed on PATH.";
@@ -549,10 +695,82 @@ void RtspFeedReader::WorkerLoop(std::string url) {
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
             CloseHandle(read_pipe);
+            if (audio_pipe != INVALID_HANDLE_VALUE) {
+                CloseHandle(audio_pipe);
+            }
             return;
         }
         active_process_handle_ = pi.hProcess;
         active_read_pipe_ = read_pipe;
+        active_audio_pipe_ = (audio_pipe != INVALID_HANDLE_VALUE) ? audio_pipe : nullptr;
+    }
+
+    std::atomic<bool> audio_stop{false};
+    std::thread audio_thread;
+    if (audio_pipe != INVALID_HANDLE_VALUE) {
+        audio_thread = std::thread([this, audio_pipe, &audio_stop]() {
+            const BOOL connected = ConnectNamedPipe(audio_pipe, nullptr)
+                ? TRUE
+                : (GetLastError() == ERROR_PIPE_CONNECTED);
+            if (!connected || audio_stop.load() || stop_requested_.load()) {
+                return;
+            }
+            constexpr size_t kReadBytes = 8192;
+            uint8_t raw_buf[kReadBytes];
+            uint8_t carry[4]{};
+            size_t carry_len = 0;
+            std::vector<float> decoded_floats;
+
+            while (!audio_stop.load() && !stop_requested_.load()) {
+                DWORD bytes_read = 0;
+                BOOL ok = ReadFile(
+                    audio_pipe, raw_buf, static_cast<DWORD>(kReadBytes), &bytes_read, nullptr);
+                if (!ok || bytes_read == 0) {
+                    break;
+                }
+
+                const size_t total_bytes = carry_len + static_cast<size_t>(bytes_read);
+                const size_t usable_bytes = total_bytes & ~size_t{3};
+                const size_t next_carry = total_bytes - usable_bytes;
+                const size_t float_count = usable_bytes / sizeof(float);
+
+                if (float_count > 0) {
+                    decoded_floats.resize(float_count);
+                    size_t src_offset = 0;
+                    size_t out_idx = 0;
+                    if (carry_len > 0) {
+                        uint8_t first_four[4]{};
+                        std::memcpy(first_four, carry, carry_len);
+                        const size_t take = 4 - carry_len;
+                        std::memcpy(first_four + carry_len, raw_buf, take);
+                        std::memcpy(&decoded_floats[0], first_four, sizeof(float));
+                        src_offset = take;
+                        out_idx = 1;
+                    }
+                    const size_t remaining_floats = float_count - out_idx;
+                    if (remaining_floats > 0) {
+                        std::memcpy(
+                            &decoded_floats[out_idx],
+                            raw_buf + src_offset,
+                            remaining_floats * sizeof(float));
+                    }
+                    AppendAudioSamples(decoded_floats.data(), float_count);
+                }
+
+                if (next_carry > 0) {
+                    if (usable_bytes < carry_len) {
+                        // Less than 4 total bytes accumulated so far.
+                        std::memcpy(carry + carry_len, raw_buf, bytes_read);
+                    } else {
+                        std::memcpy(
+                            carry,
+                            raw_buf + (static_cast<size_t>(bytes_read) - next_carry),
+                            next_carry);
+                    }
+                }
+                carry_len = next_carry;
+            }
+        });
     }
 
     const size_t frame_bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
@@ -587,6 +805,19 @@ void RtspFeedReader::WorkerLoop(std::string url) {
         std::lock_guard<std::mutex> lock(process_mutex_);
         active_process_handle_ = nullptr;
         active_read_pipe_ = nullptr;
+        active_audio_pipe_ = nullptr;
+    }
+    audio_stop.store(true);
+    if (audio_pipe != INVALID_HANDLE_VALUE) {
+        CancelIoEx(audio_pipe, nullptr);
+    }
+    if (audio_thread.joinable()) {
+        CancelSynchronousIo(static_cast<HANDLE>(audio_thread.native_handle()));
+        audio_thread.join();
+    }
+    if (audio_pipe != INVALID_HANDLE_VALUE) {
+        DisconnectNamedPipe(audio_pipe);
+        CloseHandle(audio_pipe);
     }
     if (stop_requested_.load()) {
         TerminateProcess(pi.hProcess, 0);

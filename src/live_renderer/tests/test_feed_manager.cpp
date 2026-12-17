@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "live_renderer/audio/audio_mixer.hpp"
 #include "live_renderer/config/config_serializer.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/feeds/feed_stream_manager.hpp"
@@ -98,6 +99,20 @@ public:
         ++seq_;
     }
 
+    bool HasAudio() const override { return has_audio_; }
+
+    size_t DrainAudioSamples(std::vector<float>& out_samples) override {
+        out_samples = std::move(audio_samples_);
+        audio_samples_.clear();
+        return out_samples.size();
+    }
+
+    void PushAudioSamples(const std::vector<float>& samples) {
+        has_audio_ = true;
+        audio_samples_.insert(
+            audio_samples_.end(), samples.begin(), samples.end());
+    }
+
 private:
     std::string url_;
     FeedConnectionState state_ = FeedConnectionState::kDisconnected;
@@ -106,6 +121,8 @@ private:
     int height_ = 0;
     uint64_t seq_ = 0;
     std::vector<uint8_t> frame_rgba_;
+    bool has_audio_ = false;
+    std::vector<float> audio_samples_;
 };
 
 TEST(RtspFeedReaderTest, ValidatesRtspUrls) {
@@ -875,6 +892,97 @@ TEST(FeedStreamManagerTest, GetAttachedPlayerResolvesThroughStreamControl) {
     control_win.SelectFocusPlayer(1, 0);
     EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam P1").has_value());
     EXPECT_FALSE(stream_mgr.GetAttachedPlayer("Cam P2").has_value());
+}
+
+TEST(RtspFeedReaderTest, ParsesProbeOutputWithAndWithoutAudio) {
+    int w = 0;
+    int h = 0;
+    bool has_audio = false;
+    std::string err;
+
+    const std::string video_and_audio =
+        "codec_type=video\n"
+        "width=1280\n"
+        "height=720\n"
+        "codec_type=audio\n";
+    ASSERT_TRUE(RtspFeedReader::ParseProbeOutput(
+        video_and_audio, w, h, has_audio, err));
+    EXPECT_EQ(w, 640);
+    EXPECT_EQ(h, 360);
+    EXPECT_TRUE(has_audio);
+    EXPECT_TRUE(err.empty());
+
+    const std::string video_only =
+        "width=320\n"
+        "height=240\n"
+        "codec_type=video\n";
+    ASSERT_TRUE(RtspFeedReader::ParseProbeOutput(
+        video_only, w, h, has_audio, err));
+    EXPECT_EQ(w, 320);
+    EXPECT_EQ(h, 240);
+    EXPECT_FALSE(has_audio);
+
+    EXPECT_FALSE(RtspFeedReader::ParseProbeOutput(
+        "codec_type=audio\n", w, h, has_audio, err));
+    EXPECT_FALSE(err.empty());
+}
+
+TEST(RtspFeedReaderTest, BuildsFfmpegCommandWithAndWithoutAudioPipe) {
+    const std::string no_audio_cmd = RtspFeedReader::BuildFfmpegCommand(
+        "rtsp://127.0.0.1:554/live", 640, 360, "");
+    EXPECT_NE(no_audio_cmd.find("-an"), std::string::npos);
+    EXPECT_EQ(no_audio_cmd.find("pcm_f32le"), std::string::npos);
+
+    const std::string with_audio_cmd = RtspFeedReader::BuildFfmpegCommand(
+        "rtsp://127.0.0.1:554/live",
+        640,
+        360,
+        "\\\\.\\pipe\\lf_rtsp_audio_test");
+    EXPECT_EQ(with_audio_cmd.find(" -an "), std::string::npos);
+    EXPECT_NE(with_audio_cmd.find("-map 0:v:0"), std::string::npos);
+    EXPECT_NE(with_audio_cmd.find("-map 0:a:0"), std::string::npos);
+    EXPECT_NE(with_audio_cmd.find("-f f32le -acodec pcm_f32le -ac 2 -ar 48000"),
+              std::string::npos);
+    EXPECT_NE(with_audio_cmd.find("lf_rtsp_audio_test"), std::string::npos);
+}
+
+TEST(FeedStreamManagerTest, RoutesDelayedAudioToMixerAndRemovesClosedFeeds) {
+    std::vector<FakeFeedReader*> created_readers;
+    FeedStreamManager stream_mgr([&]() -> std::unique_ptr<IFeedReader> {
+        auto r = std::make_unique<FakeFeedReader>();
+        created_readers.push_back(r.get());
+        return r;
+    });
+
+    AudioMixer mixer;
+    stream_mgr.SetAudioMixer(&mixer);
+    stream_mgr.SetStreamDelay(true, 1000);
+    stream_mgr.SetFeeds({
+        FeedConfig{"Cam 1", "rtsp://10.0.0.1/stream1", 200, -1},
+    });
+    // Effective delay = 1000 - 200 = 800ms.
+    ASSERT_EQ(created_readers.size(), 1u);
+    EXPECT_TRUE(mixer.HasStream("Cam 1"));
+
+    created_readers[0]->PushAudioSamples({0.5f, -0.5f});
+    stream_mgr.MaintainConnections(1000);
+    // Still delayed until 1800ms.
+    EXPECT_EQ(mixer.GetBufferedFrameCount("Cam 1"), 0u);
+
+    stream_mgr.MaintainConnections(1799);
+    EXPECT_EQ(mixer.GetBufferedFrameCount("Cam 1"), 0u);
+
+    stream_mgr.MaintainConnections(1800);
+    EXPECT_EQ(mixer.GetBufferedFrameCount("Cam 1"), 1u);
+
+    mixer.SetStreamVolume("Cam 1", 0.5f);
+    const std::vector<float> mixed = mixer.MixFrames(1);
+    ASSERT_EQ(mixed.size(), 2u);
+    EXPECT_NEAR(mixed[0], 0.25f, 1e-5f);
+    EXPECT_NEAR(mixed[1], -0.25f, 1e-5f);
+
+    stream_mgr.SetFeeds({});
+    EXPECT_FALSE(mixer.HasStream("Cam 1"));
 }
 
 }  // namespace

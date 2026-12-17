@@ -114,6 +114,8 @@ set(CORE_SOURCES
     feeds/delayed_feed_buffer.cpp
     feeds/feed_stream_manager.cpp
     feeds/rtsp_feed_reader.cpp
+    audio/audio_mixer.cpp
+    audio/audio_output.cpp
     windows/ui_editor_window.cpp
     windows/ui_editor_window_elements.cpp
     windows/ui_editor_interaction.cpp
@@ -199,6 +201,7 @@ add_executable(live_renderer_tests
     tests/test_game_momentum_component.cpp
     tests/test_stream_event_delayer.cpp
     tests/test_map_definition.cpp
+    tests/test_audio_mixer.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

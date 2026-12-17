@@ -23,12 +23,15 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include "live_renderer/audio/audio_format.hpp"
 
 namespace live_renderer {
 
@@ -112,6 +115,30 @@ public:
         int& out_width,
         int& out_height,
         uint64_t& in_out_seq) const = 0;
+
+    /**
+     * @brief Returns true if the stream has an active audio track.
+     */
+    virtual bool HasAudio() const { return false; }
+
+    /**
+     * @brief Returns the PCM audio format produced by this reader.
+     */
+    virtual AudioFormat GetAudioFormat() const { return AudioFormat{}; }
+
+    /**
+     * @brief Drains newly decoded interleaved float PCM samples.
+     *
+     * Clears out_samples and fills it with all buffered samples since the last
+     * drain.
+     *
+     * @param out_samples Destination buffer for interleaved float samples.
+     * @return Number of float samples written to out_samples.
+     */
+    virtual size_t DrainAudioSamples(std::vector<float>& out_samples) {
+        out_samples.clear();
+        return 0;
+    }
 };
 
 using FeedReaderFactory = std::function<std::unique_ptr<IFeedReader>()>;
@@ -170,6 +197,38 @@ public:
         const std::string& source,
         std::string& out_error);
 
+    /**
+     * @brief Parses ffprobe key=value stream output for video size and audio presence.
+     *
+     * @param output Raw stdout from ffprobe with `-show_entries stream=codec_type,width,height -of default=noprint_wrappers=1`.
+     * @param out_width Receives scaled video width in pixels.
+     * @param out_height Receives scaled video height in pixels.
+     * @param out_has_audio Receives true if an audio stream was detected.
+     * @param out_error Receives an error message on failure.
+     * @return True if valid video dimensions were parsed, false otherwise.
+     */
+    static bool ParseProbeOutput(
+        const std::string& output,
+        int& out_width,
+        int& out_height,
+        bool& out_has_audio,
+        std::string& out_error);
+
+    /**
+     * @brief Builds the ffmpeg command line for video (and optional audio) decoding.
+     *
+     * @param url Stream URL or local file path.
+     * @param width Target output video width.
+     * @param height Target output video height.
+     * @param audio_pipe_name Named pipe path for PCM f32le audio output, or empty to disable audio.
+     * @return Command line string for launching ffmpeg.
+     */
+    static std::string BuildFfmpegCommand(
+        const std::string& url,
+        int width,
+        int height,
+        const std::string& audio_pipe_name);
+
     bool Open(const std::string& url) override;
     void Close() override;
     bool IsOpen() const override;
@@ -184,9 +243,15 @@ public:
         int& out_width,
         int& out_height,
         uint64_t& in_out_seq) const override;
+    bool HasAudio() const override;
+    AudioFormat GetAudioFormat() const override;
+    size_t DrainAudioSamples(std::vector<float>& out_samples) override;
 
 private:
+    static constexpr size_t kMaxBufferedAudioSeconds = 5;
+
     void WorkerLoop(std::string url);
+    void AppendAudioSamples(const float* samples, size_t sample_count);
 
     bool allow_rtmp_ = false;
     mutable std::mutex mutex_;
@@ -197,6 +262,8 @@ private:
     int height_ = 0;
     uint64_t frame_seq_ = 0;
     std::vector<uint8_t> latest_frame_rgba_;
+    bool has_audio_ = false;
+    std::deque<float> audio_buffer_;
 
     std::atomic<bool> stop_requested_{false};
     std::thread worker_thread_;
@@ -205,6 +272,7 @@ private:
     std::mutex process_mutex_;
     void* active_process_handle_ = nullptr;
     void* active_read_pipe_ = nullptr;
+    void* active_audio_pipe_ = nullptr;
 #endif
 };
 

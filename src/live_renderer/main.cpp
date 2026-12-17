@@ -13,6 +13,8 @@
 #include <string>
 #include <thread>
 
+#include "live_renderer/audio/audio_mixer.hpp"
+#include "live_renderer/audio/audio_output.hpp"
 #include "live_renderer/config/config_serializer.hpp"
 #include "live_renderer/config/env_loader.hpp"
 #include "live_renderer/config/global_config.hpp"
@@ -200,7 +202,22 @@ int main(int argc, char* argv[]) {
         stats_fetcher, iplay_fetcher);
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
+    live_renderer::AudioMixer audio_mixer;
+    // Placeholder audio output sink; replace NullAudioOutput with a host audio
+    // backend (e.g. SDL2 audio or WASAPI) when enabling hardware playback.
+    std::unique_ptr<live_renderer::IAudioOutput> audio_output =
+        std::make_unique<live_renderer::NullAudioOutput>();
+    audio_output->Open(
+        audio_mixer.GetFormat(),
+        [&audio_mixer](
+            float* out_interleaved,
+            size_t frame_count,
+            const live_renderer::AudioFormat&) {
+            audio_mixer.MixFrames(out_interleaved, frame_count);
+        });
+
     live_renderer::FeedStreamManager feed_stream_manager;
+    feed_stream_manager.SetAudioMixer(&audio_mixer);
     feed_stream_manager.SetStreamControl(&control_window);
     feed_stream_manager.SetFeeds(global_cfg.feeds);
     feed_stream_manager.SetStreamDelay(
@@ -448,6 +465,9 @@ int main(int argc, char* argv[]) {
     }
 
     std::cout << "[live_renderer] Shutting down...\n";
+    if (audio_output) {
+        audio_output->Close();
+    }
     feed_manager_window.Close();
     feed_stream_manager.CloseAll();
     window_manager.DestroyAllWindows();

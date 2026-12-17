@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "live_renderer/audio/audio_mixer.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/feeds/delayed_feed_buffer.hpp"
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
@@ -92,6 +93,11 @@ public:
     void SetStreamControl(const MainControlWindow* stream_control);
 
     /**
+     * @brief Sets an optional AudioMixer to receive decoded feed audio.
+     */
+    void SetAudioMixer(AudioMixer* audio_mixer);
+
+    /**
      * @brief Returns the configured focus player index for a stream (-1 if none).
      */
     int GetFocusPlayerIndex(const std::string& feed_name) const;
@@ -138,6 +144,8 @@ private:
     bool stream_delay_enabled_ = false;
     int64_t stream_latency_ms_ = 0;
     const MainControlWindow* stream_control_ = nullptr;
+    AudioMixer* audio_mixer_ = nullptr;
+    std::vector<float> audio_scratch_;
     std::unordered_map<std::string, StreamEntry> entries_;
 };
 

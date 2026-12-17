@@ -19,6 +19,7 @@ void DelayedFeedBuffer::SetDelayMs(int64_t delay_ms) {
         queue_.clear();
         has_due_ = false;
         current_due_ = BufferedFrame{};
+        audio_queue_.clear();
     }
 }
 
@@ -73,6 +74,51 @@ bool DelayedFeedBuffer::CopyLatestFrameRgba(
         return true;
     }
     return false;
+}
+
+void DelayedFeedBuffer::PollAudio(IFeedReader& reader, int64_t now_ms) {
+    if (delay_ms_ <= 0) {
+        return;
+    }
+    if (reader.DrainAudioSamples(scratch_audio_) > 0 && !scratch_audio_.empty()) {
+        BufferedAudioChunk chunk;
+        chunk.ready_at_ms = now_ms + delay_ms_;
+        chunk.samples = std::move(scratch_audio_);
+        scratch_audio_.clear();
+        if (audio_queue_.size() >= kMaxBufferedAudioChunks) {
+            audio_queue_.pop_front();
+        }
+        audio_queue_.push_back(std::move(chunk));
+    }
+}
+
+size_t DelayedFeedBuffer::DrainAudioSamples(
+    IFeedReader& reader,
+    std::vector<float>& out_samples,
+    int64_t now_ms) {
+    out_samples.clear();
+    if (delay_ms_ <= 0) {
+        while (!audio_queue_.empty()) {
+            const auto& front = audio_queue_.front();
+            out_samples.insert(
+                out_samples.end(), front.samples.begin(), front.samples.end());
+            audio_queue_.pop_front();
+        }
+        std::vector<float> direct;
+        if (reader.DrainAudioSamples(direct) > 0) {
+            out_samples.insert(out_samples.end(), direct.begin(), direct.end());
+        }
+        return out_samples.size();
+    }
+
+    PollAudio(reader, now_ms);
+    while (!audio_queue_.empty() && audio_queue_.front().ready_at_ms <= now_ms) {
+        const auto& front = audio_queue_.front();
+        out_samples.insert(
+            out_samples.end(), front.samples.begin(), front.samples.end());
+        audio_queue_.pop_front();
+    }
+    return out_samples.size();
 }
 
 }  // namespace live_renderer

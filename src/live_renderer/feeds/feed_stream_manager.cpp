@@ -75,6 +75,9 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
             if (it->second.reader) {
                 it->second.reader->Close();
             }
+            if (audio_mixer_) {
+                audio_mixer_->RemoveStream(it->first);
+            }
             it = entries_.erase(it);
         } else {
             ++it;
@@ -99,6 +102,9 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
                 stream_delay_enabled_,
                 stream_latency_ms_,
                 entry.feed_latency_ms));
+            if (audio_mixer_) {
+                audio_mixer_->EnsureStream(feed.name);
+            }
             entries_.emplace(feed.name, std::move(entry));
         } else {
             it->second.feed_latency_ms = feed.latency_ms;
@@ -135,6 +141,12 @@ void FeedStreamManager::MaintainConnections(int64_t now_ms) {
         if (entry.buffer.GetDelayMs() > 0) {
             entry.buffer.Poll(*entry.reader, current_ms);
         }
+        if (audio_mixer_) {
+            if (entry.buffer.DrainAudioSamples(
+                    *entry.reader, audio_scratch_, current_ms) > 0) {
+                audio_mixer_->PushInterleavedSamples(name, audio_scratch_);
+            }
+        }
     }
 }
 
@@ -169,6 +181,16 @@ void FeedStreamManager::SetStreamControl(
     stream_control_ = stream_control;
 }
 
+void FeedStreamManager::SetAudioMixer(AudioMixer* audio_mixer) {
+    audio_mixer_ = audio_mixer;
+    if (audio_mixer_) {
+        for (const auto& [name, entry] : entries_) {
+            (void)entry;
+            audio_mixer_->EnsureStream(name);
+        }
+    }
+}
+
 int FeedStreamManager::GetFocusPlayerIndex(const std::string& feed_name) const {
     const auto it = entries_.find(feed_name);
     if (it == entries_.end()) {
@@ -197,7 +219,9 @@ std::optional<PlayerSnapshot> FeedStreamManager::GetAttachedPlayer(
 
 void FeedStreamManager::CloseAll() {
     for (auto& [name, entry] : entries_) {
-        (void)name;
+        if (audio_mixer_) {
+            audio_mixer_->RemoveStream(name);
+        }
         if (entry.reader) {
             entry.reader->Close();
         }
