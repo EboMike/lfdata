@@ -439,7 +439,7 @@ std::string RtspFeedReader::BuildFfmpegCommand(
         lower_url.rfind("rtmp://", 0) == 0 || lower_url.rfind("rtmps://", 0) == 0;
 
     std::ostringstream cmd;
-    cmd << "ffmpeg -loglevel error ";
+    cmd << "ffmpeg -y -loglevel error ";
     if (is_rtsp) {
         cmd << "-rtsp_transport tcp -fflags nobuffer -flags low_delay ";
     } else if (is_rtmp) {

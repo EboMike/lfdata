@@ -1,10 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "live_renderer/audio/audio_mixer.hpp"
@@ -958,6 +961,59 @@ TEST(RtspFeedReaderTest, BuildsFfmpegCommandWithAndWithoutAudioPipe) {
     EXPECT_NE(rtmp_audio_cmd.find("-f f32le -acodec pcm_f32le -ac 2 -ar 48000"),
               std::string::npos);
     EXPECT_NE(rtmp_audio_cmd.find("lf_rtmp_audio_test"), std::string::npos);
+    EXPECT_NE(rtmp_audio_cmd.find("ffmpeg -y "), std::string::npos);
+}
+
+TEST(RtspFeedReaderTest, ReadsVideoAndAudioFromLocalMp4File) {
+    const std::string temp_mp4 = "test_av_feed_reader_tmp.mp4";
+    std::filesystem::remove(temp_mp4);
+
+    const std::string gen_cmd =
+        "ffmpeg -y -loglevel error "
+        "-f lavfi -i color=c=blue:s=160x120:d=1 "
+        "-f lavfi -i sine=frequency=440:duration=1 "
+        "-c:v libx264 -c:a aac " +
+        temp_mp4;
+    if (std::system(gen_cmd.c_str()) != 0 ||
+        !std::filesystem::exists(temp_mp4)) {
+        GTEST_SKIP() << "ffmpeg not available on PATH to generate test MP4.";
+    }
+
+    RtspFeedReader reader;
+    ASSERT_TRUE(reader.Open(temp_mp4));
+
+    std::vector<uint8_t> rgba;
+    int w = 0;
+    int h = 0;
+    uint64_t seq = 0;
+    bool got_video = false;
+    bool got_audio = false;
+    std::vector<float> audio;
+
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (std::chrono::steady_clock::now() < deadline &&
+           (!got_video || !got_audio)) {
+        if (reader.CopyLatestFrameRgba(rgba, w, h, seq)) {
+            got_video = true;
+        }
+        std::vector<float> drained;
+        if (reader.DrainAudioSamples(drained) > 0) {
+            audio.insert(audio.end(), drained.begin(), drained.end());
+            got_audio = true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+
+    reader.Close();
+    std::filesystem::remove(temp_mp4);
+
+    EXPECT_TRUE(got_video);
+    EXPECT_EQ(w, 160);
+    EXPECT_EQ(h, 120);
+    EXPECT_TRUE(reader.HasAudio() || got_audio);
+    EXPECT_TRUE(got_audio);
+    EXPECT_FALSE(audio.empty());
 }
 
 TEST(FeedStreamManagerTest, RoutesDelayedAudioToMixerAndRemovesClosedFeeds) {
