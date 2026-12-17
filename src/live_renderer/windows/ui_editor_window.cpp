@@ -13,13 +13,26 @@ namespace live_renderer {
 UIEditorWindow::UIEditorWindow(UIConfig& ui_config, std::string ui_config_file)
     : ui_config_(ui_config),
       ui_config_file_(std::move(ui_config_file)) {
+    if (ui_config_.scenes.empty()) {
+        SceneConfig default_scene;
+        default_scene.id = 1;
+        default_scene.name = "Main Scoreboard Scene";
+        ui_config_.scenes.push_back(default_scene);
+    }
     if (ui_config_.windows.empty()) {
         WindowConfig default_win;
         default_win.id = 1;
         default_win.title = "Main Scoreboard Window";
         default_win.rect = {100, 100, 1280, 720};
+        default_win.scene_id = ui_config_.scenes.front().id;
         ui_config_.windows.push_back(default_win);
     }
+    for (auto& win : ui_config_.windows) {
+        if (win.scene_id < 0 || ui_config_.FindScene(win.scene_id) == nullptr) {
+            win.scene_id = ui_config_.scenes.front().id;
+        }
+    }
+    active_scene_id_ = ui_config_.windows.front().scene_id;
     ResetUndoHistory();
 }
 
@@ -40,6 +53,10 @@ void UIEditorWindow::SetActiveWindowIndex(int index) {
     } else {
         active_window_index_ = index;
     }
+    const int win_scene_id = ui_config_.windows[active_window_index_].scene_id;
+    if (ui_config_.FindScene(win_scene_id) != nullptr) {
+        active_scene_id_ = win_scene_id;
+    }
     selected_element_index_ = -1;
     if (callbacks_.on_active_window_changed) {
         callbacks_.on_active_window_changed(active_window_index_);
@@ -50,6 +67,14 @@ int UIEditorWindow::GenerateNextWindowId() const {
     int max_id = 0;
     for (const auto& w : ui_config_.windows) {
         if (w.id > max_id) max_id = w.id;
+    }
+    return max_id + 1;
+}
+
+int UIEditorWindow::GenerateNextSceneId() const {
+    int max_id = 0;
+    for (const auto& s : ui_config_.scenes) {
+        if (s.id > max_id) max_id = s.id;
     }
     return max_id + 1;
 }
@@ -115,10 +140,16 @@ bool UIEditorWindow::ConfirmNewWindow(
         return false;
     }
     UndoEntry pre_snapshot = CaptureUndoSnapshot();
+    SceneConfig scene;
+    scene.id = GenerateNextSceneId();
+    scene.name = title;
+    ui_config_.scenes.push_back(scene);
+
     WindowConfig win;
     win.id = GenerateNextWindowId();
     win.title = title;
     win.rect = {100, 100, 1280, 720};
+    win.scene_id = scene.id;
     if (aspect_w > 0.0f && aspect_h > 0.0f) {
         win.aspect_ratio = {aspect_w, aspect_h};
         const auto enforced = WindowConfig::ComputeAspectRatioSize(
@@ -250,9 +281,10 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
     }
 
     if (selected_template_id_ < 0) {
-        if (active_window_index_ >= 0 && active_window_index_ < static_cast<int>(ui_config_.windows.size())) {
-            ui_config_.windows[active_window_index_].elements.push_back(el);
-            selected_element_index_ = static_cast<int>(ui_config_.windows[active_window_index_].elements.size()) - 1;
+        if (SceneConfig* scene = GetActiveScene()) {
+            scene->elements.push_back(el);
+            selected_element_index_ =
+                static_cast<int>(scene->elements.size()) - 1;
         }
     } else {
         auto it = std::find_if(
@@ -318,6 +350,89 @@ void UIEditorWindow::CancelNewTemplate() {
     show_new_template_modal_ = false;
     pending_open_new_template_ = false;
     editor_error_message_.clear();
+}
+
+void UIEditorWindow::ClickNewScene() {
+    if (IsEditingTemplate()) return;
+    std::snprintf(
+        new_scene_name_buf_,
+        sizeof(new_scene_name_buf_),
+        "Scene %d",
+        GenerateNextSceneId());
+    show_new_scene_modal_ = true;
+    pending_open_new_scene_ = true;
+}
+
+bool UIEditorWindow::ConfirmNewScene(const std::string& name) {
+    if (name.empty()) {
+        editor_error_message_ = "Scene name cannot be empty.";
+        return false;
+    }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
+    SceneConfig scene;
+    scene.id = GenerateNextSceneId();
+    scene.name = name;
+    ui_config_.scenes.push_back(scene);
+    SetActiveSceneId(scene.id);
+    PushUndoSnapshot(std::move(pre_snapshot));
+
+    show_new_scene_modal_ = false;
+    pending_open_new_scene_ = false;
+    editor_error_message_.clear();
+    return true;
+}
+
+void UIEditorWindow::CancelNewScene() {
+    show_new_scene_modal_ = false;
+    pending_open_new_scene_ = false;
+    editor_error_message_.clear();
+}
+
+void UIEditorWindow::SetActiveSceneId(int scene_id) {
+    if (ui_config_.FindScene(scene_id) == nullptr) {
+        return;
+    }
+    active_scene_id_ = scene_id;
+    selected_element_index_ = -1;
+    if (callbacks_.on_active_scene_changed) {
+        callbacks_.on_active_scene_changed(active_scene_id_);
+    }
+}
+
+SceneConfig* UIEditorWindow::GetActiveScene() {
+    if (SceneConfig* scene = ui_config_.FindScene(active_scene_id_)) {
+        return scene;
+    }
+    if (WindowConfig* win = GetActiveWindow()) {
+        if (SceneConfig* scene = ui_config_.FindScene(win->scene_id)) {
+            return scene;
+        }
+    }
+    return ui_config_.scenes.empty() ? nullptr : &ui_config_.scenes.front();
+}
+
+const SceneConfig* UIEditorWindow::GetActiveScene() const {
+    if (const SceneConfig* scene = ui_config_.FindScene(active_scene_id_)) {
+        return scene;
+    }
+    if (const WindowConfig* win = GetActiveWindow()) {
+        if (const SceneConfig* scene = ui_config_.FindScene(win->scene_id)) {
+            return scene;
+        }
+    }
+    return ui_config_.scenes.empty() ? nullptr : &ui_config_.scenes.front();
+}
+
+bool UIEditorWindow::SetActiveWindowScene(int scene_id) {
+    WindowConfig* win = GetActiveWindow();
+    if (!win || ui_config_.FindScene(scene_id) == nullptr) {
+        return false;
+    }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
+    win->scene_id = scene_id;
+    SetActiveSceneId(scene_id);
+    PushUndoSnapshot(std::move(pre_snapshot));
+    return true;
 }
 
 void UIEditorWindow::SelectTemplateForEditing(int template_id) {
@@ -407,6 +522,7 @@ UIEditorWindow::UndoEntry UIEditorWindow::CaptureUndoSnapshot() const {
     UndoEntry entry;
     entry.ui_config = ui_config_;
     entry.active_window_index = active_window_index_;
+    entry.active_scene_id = active_scene_id_;
     entry.selected_template_id = selected_template_id_;
     entry.selected_element_index = selected_element_index_;
     return entry;
@@ -441,6 +557,7 @@ bool UIEditorWindow::Undo() {
     }
 
     const int prev_window_index = active_window_index_;
+    const int prev_scene_id = active_scene_id_;
     const int prev_template_id = selected_template_id_;
 
     UndoEntry entry = std::move(undo_stack_.back());
@@ -453,6 +570,18 @@ bool UIEditorWindow::Undo() {
     } else if (active_window_index_ < 0 ||
                active_window_index_ >= static_cast<int>(ui_config_.windows.size())) {
         active_window_index_ = 0;
+    }
+
+    active_scene_id_ = entry.active_scene_id;
+    if (ui_config_.FindScene(active_scene_id_) == nullptr) {
+        if (const WindowConfig* win = GetActiveWindow();
+            win && ui_config_.FindScene(win->scene_id) != nullptr) {
+            active_scene_id_ = win->scene_id;
+        } else if (!ui_config_.scenes.empty()) {
+            active_scene_id_ = ui_config_.scenes.front().id;
+        } else {
+            active_scene_id_ = -1;
+        }
     }
 
     selected_template_id_ = entry.selected_template_id;
@@ -468,6 +597,10 @@ bool UIEditorWindow::Undo() {
     if (active_window_index_ != prev_window_index &&
         callbacks_.on_active_window_changed) {
         callbacks_.on_active_window_changed(active_window_index_);
+    }
+    if (active_scene_id_ != prev_scene_id &&
+        callbacks_.on_active_scene_changed) {
+        callbacks_.on_active_scene_changed(active_scene_id_);
     }
     if (selected_template_id_ != prev_template_id &&
         callbacks_.on_active_template_changed) {
@@ -525,6 +658,7 @@ bool UIEditorWindow::ClickSaveAndBack() {
 void UIEditorWindow::RenderImGui() {
     if (!imgui_edit_active_) {
         pending_imgui_snapshot_.active_window_index = active_window_index_;
+        pending_imgui_snapshot_.active_scene_id = active_scene_id_;
         pending_imgui_snapshot_.selected_template_id = selected_template_id_;
         pending_imgui_snapshot_.selected_element_index = selected_element_index_;
     }
@@ -546,6 +680,10 @@ void UIEditorWindow::RenderImGui() {
         ImGui::Separator();
         ImGui::Spacing();
         RenderGlobalProperties();
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        RenderScenesListBox();
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
@@ -658,6 +796,17 @@ void UIEditorWindow::RenderTopControls() {
 
     ImGui::Spacing();
 
+    if (template_mode) {
+        ImGui::BeginDisabled();
+    }
+    if (ImGui::Button("New scene", btn_size)) {
+        ClickNewScene();
+    }
+    if (template_mode) {
+        ImGui::EndDisabled();
+    }
+    ImGui::Spacing();
+
     if (ImGui::Button("Add element", btn_size)) {
         ClickAddElement();
     }
@@ -678,6 +827,41 @@ void UIEditorWindow::RenderTopControls() {
         template_mode ? "Done with template" : "Save & Exit";
     if (ImGui::Button(save_btn_text, btn_size)) {
         ClickSaveAndBack();
+    }
+}
+
+void UIEditorWindow::RenderScenesListBox() {
+    ImGui::TextUnformatted("Scenes:");
+    ImGui::SameLine();
+    if (IsEditingTemplate()) {
+        ImGui::TextDisabled("(Exit template mode to switch scene)");
+    } else {
+        ImGui::TextDisabled("(Click scene to edit its layout)");
+    }
+
+    if (IsEditingTemplate()) {
+        ImGui::BeginDisabled();
+    }
+    if (ImGui::BeginListBox("##scenes_list", ImVec2(-FLT_MIN, 80.0f))) {
+        for (const auto& scene : ui_config_.scenes) {
+            const bool is_selected =
+                (!IsEditingTemplate() && GetActiveSceneId() == scene.id);
+            char label[256];
+            std::snprintf(
+                label,
+                sizeof(label),
+                "#%d: %s [%zu elements]",
+                scene.id,
+                scene.name.c_str(),
+                scene.elements.size());
+            if (ImGui::Selectable(label, is_selected)) {
+                SetActiveSceneId(scene.id);
+            }
+        }
+        ImGui::EndListBox();
+    }
+    if (IsEditingTemplate()) {
+        ImGui::EndDisabled();
     }
 }
 
@@ -840,13 +1024,57 @@ void UIEditorWindow::RenderActiveWindowProperties(WindowConfig& win) {
         ui_config_.windows.size(),
         win.id,
         win.title.c_str());
+    const SceneConfig* win_scene = ui_config_.FindScene(win.scene_id);
+    const char* win_scene_name =
+        win_scene ? win_scene->name.c_str() : "(None)";
     ImGui::Text(
-        "Resolution: %dx%d (at %d,%d) | Elements: %zu",
+        "Resolution: %dx%d (at %d,%d)",
         win.rect[2],
         win.rect[3],
         win.rect[0],
-        win.rect[1],
-        win.elements.size());
+        win.rect[1]);
+
+    ImGui::SetNextItemWidth(220.0f);
+    if (ImGui::BeginCombo("Window Scene##win_scene", win_scene_name)) {
+        for (const auto& scene : ui_config_.scenes) {
+            const bool selected = (win.scene_id == scene.id);
+            char item_label[256];
+            std::snprintf(
+                item_label,
+                sizeof(item_label),
+                "#%d: %s",
+                scene.id,
+                scene.name.c_str());
+            if (ImGui::Selectable(item_label, selected)) {
+                SetActiveWindowScene(scene.id);
+            }
+            if (selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    if (SceneConfig* active_scene = GetActiveScene()) {
+        ImGui::Spacing();
+        ImGui::Text(
+            "Editing Scene #%d | Elements: %zu",
+            active_scene->id,
+            active_scene->elements.size());
+        char scene_name_buf[256]{};
+        std::snprintf(
+            scene_name_buf,
+            sizeof(scene_name_buf),
+            "%s",
+            active_scene->name.c_str());
+        ImGui::SetNextItemWidth(220.0f);
+        if (ImGui::InputText(
+                "Scene Name##active_scene_name",
+                scene_name_buf,
+                sizeof(scene_name_buf))) {
+            active_scene->name = scene_name_buf;
+        }
+    }
 
     bool enforce_ar = win.HasAspectRatio();
     if (ImGui::Checkbox("Enforce Aspect Ratio##win_ar_en", &enforce_ar)) {
@@ -967,6 +1195,42 @@ void UIEditorWindow::RenderModals() {
         ImGui::SameLine();
         if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
             CancelNewWindow();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
+    if (pending_open_new_scene_) {
+        ImGui::OpenPopup("New Scene");
+        pending_open_new_scene_ = false;
+    }
+    if (ImGui::BeginPopupModal(
+            "New Scene", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("Scene Name:");
+        ImGui::SetNextItemWidth(300.0f);
+        ImGui::InputText(
+            "##scene_name", new_scene_name_buf_, sizeof(new_scene_name_buf_));
+
+        if (!editor_error_message_.empty()) {
+            ImGui::Spacing();
+            ImGui::TextColored(
+                ImVec4(0.95f, 0.30f, 0.25f, 1.0f),
+                "%s",
+                editor_error_message_.c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("Create", ImVec2(120.0f, 0.0f))) {
+            if (ConfirmNewScene(new_scene_name_buf_)) {
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
+            CancelNewScene();
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();

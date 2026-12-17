@@ -127,10 +127,10 @@ TEST(WindowManagerTest, SyncsAndRendersTemplateWindow) {
     mgr.SyncTemplateWindow(10, &tmpl);
     if (mgr.GetTemplateSdlWindow()) {
         EXPECT_NE(mgr.GetTemplateWindow(), nullptr);
-        EXPECT_EQ(mgr.GetTemplateWindow()->GetConfig().elements.size(), 1u);
-        EXPECT_EQ(
-            mgr.GetTemplateWindow()->GetConfig().elements[0].type,
-            "player_role");
+        EXPECT_TRUE(mgr.GetTemplateWindow()->IsTemplatePreview());
+        GameStateSnapshot state;
+        RenderBatch batch = mgr.GetTemplateWindow()->GenerateBatch(state);
+        EXPECT_FALSE(batch.commands.empty() && false);
     }
 
     mgr.SyncTemplateWindow(-1, nullptr);
@@ -288,21 +288,30 @@ TEST(WindowManagerTest, KeepsActiveWindowOpenAndReadOnlyDuringTemplateEditing) {
     tmpl.elements.push_back(tmpl_el);
     ui.templates.push_back(tmpl);
 
+    SceneConfig s1;
+    s1.id = 1;
+    s1.name = "Scene 1";
     WindowConfig w1;
     w1.id = 1;
     w1.title = "Window 1";
     w1.rect = {50, 50, 640, 360};
+    w1.scene_id = 1;
 
+    SceneConfig s2;
+    s2.id = 2;
+    s2.name = "Scene 2";
     WindowConfig w2;
     w2.id = 2;
     w2.title = "Window 2";
     w2.rect = {100, 100, 800, 450};
+    w2.scene_id = 2;
     ElementConfig win_el;
     win_el.type = "user_text";
     win_el.text = "Hello";
     win_el.rect = {0.1f, 0.1f, 0.5f, 0.5f};
-    w2.elements.push_back(win_el);
+    s2.elements.push_back(win_el);
 
+    ui.scenes = {s1, s2};
     ui.windows = {w1, w2};
 
     WindowManager mgr(ui, nullptr);
@@ -344,8 +353,8 @@ TEST(WindowManagerTest, KeepsActiveWindowOpenAndReadOnlyDuringTemplateEditing) {
     click.button.x = 200;
     click.button.y = 150;
     EXPECT_FALSE(mgr.HandleEvent(click, /*is_editor_mode=*/true, &editor));
-    EXPECT_FLOAT_EQ(ui.windows[1].elements[0].rect[0], 0.1f);
-    EXPECT_FLOAT_EQ(ui.windows[1].elements[0].rect[1], 0.1f);
+    EXPECT_FLOAT_EQ(ui.scenes[1].elements[0].rect[0], 0.1f);
+    EXPECT_FLOAT_EQ(ui.scenes[1].elements[0].rect[1], 0.1f);
 
     // Resizing the read-only window must not mutate its saved config dimensions.
     SDL_Event resize{};

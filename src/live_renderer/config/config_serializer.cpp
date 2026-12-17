@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <unordered_set>
 #include <yaml-cpp/yaml.h>
 
 namespace live_renderer {
@@ -851,6 +852,7 @@ bool ConfigSerializer::LoadUIConfig(
     try {
         YAML::Node doc = YAML::LoadFile(path);
         out_config.templates.clear();
+        out_config.scenes.clear();
         out_config.windows.clear();
 
         if (doc["default_font"]) {
@@ -924,6 +926,32 @@ bool ConfigSerializer::LoadUIConfig(
             }
         }
 
+        std::unordered_set<int> used_scene_ids;
+        int max_scene_id = 0;
+        if (doc["scenes"] && doc["scenes"].IsSequence()) {
+            for (const auto& scene_node : doc["scenes"]) {
+                SceneConfig scene;
+                if (scene_node["id"]) {
+                    scene.id = scene_node["id"].as<int>();
+                }
+                if (scene_node["name"]) {
+                    scene.name = scene_node["name"].as<std::string>();
+                }
+                if (scene_node["elements"] &&
+                    scene_node["elements"].IsSequence()) {
+                    for (const auto& el_node : scene_node["elements"]) {
+                        scene.elements.push_back(ParseElementNode(el_node));
+                    }
+                }
+                if (scene.id <= 0 || used_scene_ids.contains(scene.id)) {
+                    scene.id = max_scene_id + 1;
+                }
+                used_scene_ids.insert(scene.id);
+                max_scene_id = std::max(max_scene_id, scene.id);
+                out_config.scenes.push_back(std::move(scene));
+            }
+        }
+
         if (doc["windows"] && doc["windows"].IsSequence()) {
             for (const auto& win_node : doc["windows"]) {
                 WindowConfig win;
@@ -942,11 +970,43 @@ bool ConfigSerializer::LoadUIConfig(
                     ParseAspectRatioNode(
                         win_node["aspect_ratio"], win.aspect_ratio);
                 }
-                if (win_node["elements"] && win_node["elements"].IsSequence()) {
+                if (win_node["scene_id"]) {
+                    win.scene_id = win_node["scene_id"].as<int>();
+                }
+
+                // Migrate legacy window-level elements into a dedicated scene.
+                std::vector<ElementConfig> legacy_elements;
+                const bool has_legacy_elements =
+                    win_node["elements"] && win_node["elements"].IsSequence();
+                if (has_legacy_elements) {
                     for (const auto& el_node : win_node["elements"]) {
-                        win.elements.push_back(ParseElementNode(el_node));
+                        legacy_elements.push_back(ParseElementNode(el_node));
                     }
                 }
+
+                if (win.scene_id < 0 ||
+                    (has_legacy_elements &&
+                     out_config.FindScene(win.scene_id) == nullptr)) {
+                    SceneConfig migrated_scene;
+                    if (win.scene_id > 0 &&
+                        !used_scene_ids.contains(win.scene_id)) {
+                        migrated_scene.id = win.scene_id;
+                    } else if (win.id > 0 &&
+                               !used_scene_ids.contains(win.id)) {
+                        migrated_scene.id = win.id;
+                    } else {
+                        migrated_scene.id = max_scene_id + 1;
+                    }
+                    migrated_scene.name = !win.title.empty()
+                        ? win.title
+                        : ("Scene " + std::to_string(migrated_scene.id));
+                    migrated_scene.elements = std::move(legacy_elements);
+                    used_scene_ids.insert(migrated_scene.id);
+                    max_scene_id = std::max(max_scene_id, migrated_scene.id);
+                    win.scene_id = migrated_scene.id;
+                    out_config.scenes.push_back(std::move(migrated_scene));
+                }
+
                 out_config.windows.push_back(win);
             }
         }
@@ -1012,6 +1072,21 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
         }
         out << YAML::EndSeq;
 
+        // Scenes
+        out << YAML::Key << "scenes" << YAML::Value << YAML::BeginSeq;
+        for (const auto& scene : config.scenes) {
+            out << YAML::BeginMap;
+            out << YAML::Key << "id" << YAML::Value << scene.id;
+            out << YAML::Key << "name" << YAML::Value << scene.name;
+            out << YAML::Key << "elements" << YAML::Value << YAML::BeginSeq;
+            for (const auto& el : scene.elements) {
+                EmitElementNode(out, el);
+            }
+            out << YAML::EndSeq;
+            out << YAML::EndMap;
+        }
+        out << YAML::EndSeq;
+
         // Windows
         out << YAML::Key << "windows" << YAML::Value << YAML::BeginSeq;
         for (const auto& win : config.windows) {
@@ -1021,17 +1096,13 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
             out << YAML::Key << "rect" << YAML::Value << YAML::Flow << YAML::BeginSeq
                 << win.rect[0] << win.rect[1] << win.rect[2] << win.rect[3] << YAML::EndSeq;
             out << YAML::Key << "monitor_id" << YAML::Value << win.monitor_id;
+            out << YAML::Key << "scene_id" << YAML::Value << win.scene_id;
             if (win.HasAspectRatio()) {
                 out << YAML::Key << "aspect_ratio" << YAML::Value
                     << YAML::Flow << YAML::BeginSeq
                     << win.aspect_ratio[0] << win.aspect_ratio[1]
                     << YAML::EndSeq;
             }
-            out << YAML::Key << "elements" << YAML::Value << YAML::BeginSeq;
-            for (const auto& el : win.elements) {
-                EmitElementNode(out, el);
-            }
-            out << YAML::EndSeq;
             out << YAML::EndMap;
         }
         out << YAML::EndSeq;

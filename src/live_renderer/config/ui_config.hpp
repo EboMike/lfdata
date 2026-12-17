@@ -193,6 +193,33 @@ struct TemplateConfig {
 };
 
 /**
+ * @brief UI layout definition representing a reusable scene shown in a window.
+ */
+struct SceneConfig {
+    int id = 0;
+    std::string name;
+    std::vector<ElementConfig> elements;
+
+    /**
+     * @brief Finds the first element in this scene with the given non-empty name.
+     */
+    const ElementConfig* FindElementByName(
+        const std::string& element_name) const {
+        if (element_name.empty()) {
+            return nullptr;
+        }
+        for (const auto& el : elements) {
+            if (el.name == element_name) {
+                return &el;
+            }
+        }
+        return nullptr;
+    }
+
+    bool operator==(const SceneConfig&) const = default;
+};
+
+/**
  * @brief Window layout configuration for a single rendering window.
  */
 struct WindowConfig {
@@ -200,7 +227,7 @@ struct WindowConfig {
     std::string title;
     std::array<int, 4> rect{100, 100, 1280, 720}; // [x, y, width, height] in screen pixels
     int monitor_id = -1;                          // Preferred monitor (-1 for default/unspecified)
-    std::vector<ElementConfig> elements;
+    int scene_id = -1;                            // ID of the scene currently shown by this window
     // Optional enforced aspect ratio [width, height]; <= 0 means unspecified.
     std::array<float, 2> aspect_ratio{0.0f, 0.0f};
 
@@ -288,14 +315,51 @@ struct WindowConfig {
 };
 
 /**
- * @brief Complete UI configuration containing all templates and visualization windows.
+ * @brief Complete UI configuration containing all templates, scenes, and visualization windows.
  */
 struct UIConfig {
     std::string default_font = "default";         // Global default font
     float text_border_alpha = 1.0f;               // Global default text border alpha (0.0 to 1.0)
     float text_border_size = -1.0f;               // Global default text border size (<0 = auto, 0 = none, >0 = px)
     std::vector<TemplateConfig> templates;
+    std::vector<SceneConfig> scenes;
     std::vector<WindowConfig> windows;
+
+    SceneConfig* FindScene(int scene_id) {
+        for (auto& scene : scenes) {
+            if (scene.id == scene_id) {
+                return &scene;
+            }
+        }
+        return nullptr;
+    }
+
+    const SceneConfig* FindScene(int scene_id) const {
+        for (const auto& scene : scenes) {
+            if (scene.id == scene_id) {
+                return &scene;
+            }
+        }
+        return nullptr;
+    }
+
+    TemplateConfig* FindTemplate(int template_id) {
+        for (auto& tmpl : templates) {
+            if (tmpl.id == template_id) {
+                return &tmpl;
+            }
+        }
+        return nullptr;
+    }
+
+    const TemplateConfig* FindTemplate(int template_id) const {
+        for (const auto& tmpl : templates) {
+            if (tmpl.id == template_id) {
+                return &tmpl;
+            }
+        }
+        return nullptr;
+    }
 
     bool operator==(const UIConfig&) const = default;
 };

@@ -1088,9 +1088,9 @@ void ElementPropertyInspector::RenderMapControls(
         }
 
         std::vector<std::pair<std::string, std::string>> image_options;
-        auto collect_images = [&image_options](const WindowConfig& win) {
-            for (size_t i = 0; i < win.elements.size(); ++i) {
-                const auto& cand = win.elements[i];
+        auto collect_images = [&image_options](const SceneConfig& scene) {
+            for (size_t i = 0; i < scene.elements.size(); ++i) {
+                const auto& cand = scene.elements[i];
                 if (cand.type != "user_image" && cand.type != "image") {
                     continue;
                 }
@@ -1110,10 +1110,13 @@ void ElementPropertyInspector::RenderMapControls(
 
         if (active_window_index >= 0 &&
             active_window_index < static_cast<int>(ui_config.windows.size())) {
-            collect_images(ui_config.windows[active_window_index]);
+            if (const SceneConfig* scene = ui_config.FindScene(
+                    ui_config.windows[active_window_index].scene_id)) {
+                collect_images(*scene);
+            }
         } else {
-            for (const auto& win : ui_config.windows) {
-                collect_images(win);
+            for (const auto& scene : ui_config.scenes) {
+                collect_images(scene);
             }
         }
 

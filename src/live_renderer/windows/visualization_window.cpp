@@ -304,7 +304,120 @@ PlayerSnapshot ResolvePlayerHudPreviewPlayer(const GameStateSnapshot& state) {
 
 VisualizationWindow::VisualizationWindow(WindowConfig config, const UIConfig& ui_config)
     : config_(std::move(config)),
-      ui_config_(ui_config) {}
+      ui_config_(ui_config) {
+    SyncSceneFromUIConfig();
+}
+
+void VisualizationWindow::SetConfig(const WindowConfig& config) {
+    const bool scene_changed = (config_.scene_id != config.scene_id);
+    config_ = config;
+    if (scene_changed) {
+        transition_.reset();
+    }
+    if (!transition_.has_value()) {
+        SyncSceneFromUIConfig();
+    }
+}
+
+void VisualizationWindow::SetScene(const SceneConfig& scene) {
+    active_scene_ = scene;
+    config_.scene_id = scene.id;
+    transition_.reset();
+}
+
+bool VisualizationWindow::SwitchScene(int scene_id) {
+    const SceneConfig* target = ui_config_.FindScene(scene_id);
+    if (!target) {
+        return false;
+    }
+    active_scene_ = *target;
+    config_.scene_id = scene_id;
+    transition_.reset();
+    return true;
+}
+
+bool VisualizationWindow::TransitionToScene(
+    int scene_id,
+    float duration_s,
+    int64_t start_time_ms) {
+    const SceneConfig* target = ui_config_.FindScene(scene_id);
+    if (!target) {
+        return false;
+    }
+    const SceneConfig* current = GetActiveScene();
+    if (duration_s <= 0.0f || !current || current->id == scene_id) {
+        return SwitchScene(scene_id);
+    }
+
+    SceneTransitionState state;
+    state.from_scene = *current;
+    state.to_scene = *target;
+    state.duration_ms = std::max<int64_t>(
+        1, static_cast<int64_t>(std::lround(duration_s * 1000.0f)));
+    state.start_time_ms = start_time_ms;
+    state.start_on_next_frame = (start_time_ms < 0);
+
+    transition_ = std::move(state);
+    active_scene_ = *target;
+    config_.scene_id = scene_id;
+    return true;
+}
+
+void VisualizationWindow::SyncSceneFromUIConfig() {
+    if (const SceneConfig* scene = ui_config_.FindScene(config_.scene_id)) {
+        active_scene_ = *scene;
+    } else if (config_.scene_id < 0 && !ui_config_.scenes.empty()) {
+        active_scene_ = ui_config_.scenes.front();
+        config_.scene_id = active_scene_->id;
+    } else {
+        active_scene_.reset();
+    }
+}
+
+float VisualizationWindow::GetTransitionProgress(int64_t current_time_ms) const {
+    if (!transition_.has_value()) {
+        return 1.0f;
+    }
+    if (transition_->start_on_next_frame || transition_->duration_ms <= 0) {
+        return 0.0f;
+    }
+    const float raw = static_cast<float>(
+                          current_time_ms - transition_->start_time_ms) /
+                      static_cast<float>(transition_->duration_ms);
+    return std::clamp(raw, 0.0f, 1.0f);
+}
+
+int VisualizationWindow::GetActiveSceneId() const {
+    if (const SceneConfig* scene = GetActiveScene()) {
+        return scene->id;
+    }
+    return config_.scene_id;
+}
+
+const SceneConfig* VisualizationWindow::GetActiveScene() const {
+    if (!transition_.has_value()) {
+        if (const SceneConfig* live_scene =
+                ui_config_.FindScene(config_.scene_id)) {
+            return live_scene;
+        }
+    }
+    if (active_scene_.has_value()) {
+        return &(*active_scene_);
+    }
+    return nullptr;
+}
+
+const std::vector<ElementConfig>&
+VisualizationWindow::GetActiveElements() const {
+    static const std::vector<ElementConfig> empty_elements;
+    if (preview_template_.has_value()) {
+        return preview_template_->elements;
+    }
+    if (const SceneConfig* scene = GetActiveScene()) {
+        return scene->elements;
+    }
+    return empty_elements;
+}
 
 void VisualizationWindow::SetDimensions(int width, int height) {
     config_.rect[2] = std::max(100, width);
@@ -413,10 +526,83 @@ RenderBatch VisualizationWindow::GenerateBatch(
     batch.window_width = GetWidth();
     batch.window_height = GetHeight();
 
+    // Handle active scene transition if in progress (and not previewing a template).
+    if (!preview_template_.has_value() && transition_.has_value()) {
+        if (transition_->start_on_next_frame) {
+            transition_->start_time_ms = current_time_ms;
+            transition_->start_on_next_frame = false;
+        }
+        const float raw_t = GetTransitionProgress(current_time_ms);
+        if (raw_t >= 1.0f) {
+            transition_.reset();
+        } else {
+            const float alpha = raw_t * raw_t * (3.0f - 2.0f * raw_t);
+
+            struct TransitionElement {
+                ElementConfig element;
+                float opacity_scale = 1.0f;
+            };
+            std::vector<TransitionElement> transition_elements;
+            const auto& from_els = transition_->from_scene.elements;
+            const auto& to_els = transition_->to_scene.elements;
+            transition_elements.reserve(from_els.size() + to_els.size());
+
+            for (const auto& el : from_els) {
+                if (!el.name.empty() &&
+                    transition_->to_scene.FindElementByName(el.name) !=
+                        nullptr) {
+                    continue;
+                }
+                transition_elements.push_back({el, 1.0f - alpha});
+            }
+
+            for (const auto& el : to_els) {
+                const ElementConfig* from_el =
+                    transition_->from_scene.FindElementByName(el.name);
+                if (from_el != nullptr) {
+                    ElementConfig blended = el;
+                    for (size_t k = 0; k < 4; ++k) {
+                        blended.rect[k] = from_el->rect[k] +
+                            (el.rect[k] - from_el->rect[k]) * alpha;
+                    }
+                    blended.opacity = from_el->opacity +
+                        (el.opacity - from_el->opacity) * alpha;
+                    transition_elements.push_back({std::move(blended), 1.0f});
+                } else {
+                    transition_elements.push_back({el, alpha});
+                }
+            }
+
+            std::stable_sort(
+                transition_elements.begin(),
+                transition_elements.end(),
+                [](const TransitionElement& a, const TransitionElement& b) {
+                    return a.element.z_position < b.element.z_position;
+                });
+
+            for (const auto& item : transition_elements) {
+                const size_t cmd_start = batch.commands.size();
+                GenerateElementCommands(
+                    item.element, state, current_time_ms, batch);
+                if (item.opacity_scale < 1.0f) {
+                    const float s = std::clamp(item.opacity_scale, 0.0f, 1.0f);
+                    for (size_t c = cmd_start; c < batch.commands.size(); ++c) {
+                        batch.commands[c].opacity *= s;
+                        batch.commands[c].color_rgba[3] *= s;
+                        batch.commands[c].outline_alpha *= s;
+                    }
+                }
+            }
+            return batch;
+        }
+    }
+
+    const auto& active_elements = GetActiveElements();
+
     // Render elements in order of z_position (lower Z drawn first, higher Z on top)
     std::vector<const ElementConfig*> ordered_elements;
-    ordered_elements.reserve(config_.elements.size());
-    for (const auto& el : config_.elements) {
+    ordered_elements.reserve(active_elements.size());
+    for (const auto& el : active_elements) {
         ordered_elements.push_back(&el);
     }
     std::stable_sort(
@@ -453,8 +639,8 @@ RenderBatch VisualizationWindow::GenerateBatch(
     // If an element is highlighted (e.g. selected in UI Editor), append
     // orange rectangle outline around bounds (unfilled).
     if (highlight_element_index >= 0 &&
-        highlight_element_index < static_cast<int>(config_.elements.size())) {
-        const auto& el = config_.elements[highlight_element_index];
+        highlight_element_index < static_cast<int>(active_elements.size())) {
+        const auto& el = active_elements[highlight_element_index];
         const auto content_px = RelativeToPixelRect(el.rect);
         const auto px = ComputeExtentsPixelRect(el, content_px);
 
@@ -764,7 +950,7 @@ void VisualizationWindow::GenerateElementCommands(
         }
         if (!resolved_el.map_image_name.empty()) {
             (void)MapDefinition::FindTargetUserImage(
-                config_.elements, resolved_el.map_image_name);
+                GetActiveElements(), resolved_el.map_image_name);
         }
     } else if (resolved_el.type == "movie" ||
                resolved_el.type == "user_movie") {

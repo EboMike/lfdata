@@ -150,8 +150,13 @@ TEST(MapDefinitionTest, SerializesAndDeserializesMapAndNamedImageElements) {
     map_el.map_definition_file = "configs/maps/example_map.example.yaml";
     map_el.map_image_name = "arena_map_img";
 
-    win.elements.push_back(img);
-    win.elements.push_back(map_el);
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Map Scene";
+    scene.elements.push_back(img);
+    scene.elements.push_back(map_el);
+    win.scene_id = 1;
+    config.scenes.push_back(scene);
     config.windows.push_back(win);
 
     ScopedTempFile cfg_file("test_map_ui_config.yaml");
@@ -160,15 +165,16 @@ TEST(MapDefinitionTest, SerializesAndDeserializesMapAndNamedImageElements) {
     UIConfig loaded;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(cfg_file.Path(), loaded));
     ASSERT_EQ(loaded.windows.size(), 1u);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 2u);
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 2u);
 
-    EXPECT_EQ(loaded.windows[0].elements[0].name, "arena_map_img");
-    EXPECT_EQ(loaded.windows[0].elements[1].type, "map");
-    EXPECT_EQ(loaded.windows[0].elements[1].name, "arena_map_overlay");
+    EXPECT_EQ(loaded.scenes[0].elements[0].name, "arena_map_img");
+    EXPECT_EQ(loaded.scenes[0].elements[1].type, "map");
+    EXPECT_EQ(loaded.scenes[0].elements[1].name, "arena_map_overlay");
     EXPECT_EQ(
-        loaded.windows[0].elements[1].map_definition_file,
+        loaded.scenes[0].elements[1].map_definition_file,
         "configs/maps/example_map.example.yaml");
-    EXPECT_EQ(loaded.windows[0].elements[1].map_image_name, "arena_map_img");
+    EXPECT_EQ(loaded.scenes[0].elements[1].map_image_name, "arena_map_img");
 }
 
 TEST(MapDefinitionTest, MapIsRegisteredInTopLevelElementsAndRendersInInspector) {
@@ -188,8 +194,12 @@ TEST(MapDefinitionTest, MapIsRegisteredInTopLevelElementsAndRendersInInspector) 
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
 
     UIConfig ui_cfg;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Map Scene";
     WindowConfig win;
     win.id = 1;
+    win.scene_id = 1;
     ElementConfig img;
     img.type = "user_image";
     img.name = "arena_img";
@@ -197,13 +207,14 @@ TEST(MapDefinitionTest, MapIsRegisteredInTopLevelElementsAndRendersInInspector) 
     map_el.type = "map";
     map_el.map_definition_file = "configs/maps/example_map.example.yaml";
     map_el.map_image_name = "arena_img";
-    win.elements = {img, map_el};
+    scene.elements = {img, map_el};
+    ui_cfg.scenes.push_back(scene);
     ui_cfg.windows.push_back(win);
 
     ElementPropertyInspector inspector;
     ImGui::NewFrame();
     ImGui::Begin("TestInspector");
-    inspector.Render(win.elements[1], ui_cfg, {}, {}, 0);
+    inspector.Render(ui_cfg.scenes[0].elements[1], ui_cfg, {}, {}, 0);
     ImGui::End();
     ImGui::Render();
 

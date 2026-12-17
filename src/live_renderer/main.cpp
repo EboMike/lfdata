@@ -456,7 +456,8 @@ int main(int argc, char* argv[]) {
             control_window.IsInUIEditorMode(),
             editor_window.GetActiveWindowIndex(),
             editor_window.GetSelectedTemplateId(),
-            editor_window.GetSelectedElementIndex());
+            editor_window.GetSelectedElementIndex(),
+            editor_window.GetActiveSceneId());
 
         // Make control window context current before ImGui rendering
         SDL_GL_MakeCurrent(main_window, gl_context);

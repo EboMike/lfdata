@@ -40,6 +40,8 @@ TEST(VisualizationWindowTest, CoordinateTransformation) {
 
 TEST(VisualizationWindowTest, GeneratesTextAndTimerCommands) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1280, 800};
 
@@ -48,16 +50,17 @@ TEST(VisualizationWindowTest, GeneratesTextAndTimerCommands) {
     text_el.text = "Arena: {center} - Game: {game_type}";
     text_el.rect = {0.1f, 0.05f, 0.8f, 0.1f};
     text_el.font_size = 20.0f;
-    wcfg.elements.push_back(text_el);
+    wcfg_scene.elements.push_back(text_el);
 
     ElementConfig timer_el;
     timer_el.type = "game_timer";
     timer_el.rect = {0.4f, 0.0f, 0.2f, 0.08f};
     timer_el.font_size = 32.0f;
-    wcfg.elements.push_back(timer_el);
+    wcfg_scene.elements.push_back(timer_el);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 100000);
@@ -101,6 +104,8 @@ TEST(VisualizationWindowTest, GeneratesScorecardWithTemplateRows) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -111,9 +116,10 @@ TEST(VisualizationWindowTest, GeneratesScorecardWithTemplateRows) {
     sc_el.row_template_id = 2;
     sc_el.add_totals = true;
     sc_el.rect = {0.05f, 0.10f, 0.90f, 0.80f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -132,6 +138,8 @@ TEST(VisualizationWindowTest, GeneratesScorecardWithTemplateRows) {
 
 TEST(VisualizationWindowTest, HighlightElementAppendsHighlightCommands) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -139,10 +147,11 @@ TEST(VisualizationWindowTest, HighlightElementAppendsHighlightCommands) {
     text_el.type = "user_text";
     text_el.text = "Hello World";
     text_el.rect = {0.1f, 0.2f, 0.3f, 0.4f};
-    wcfg.elements.push_back(text_el);
+    wcfg_scene.elements.push_back(text_el);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
 
     // No highlight
@@ -179,6 +188,8 @@ TEST(VisualizationWindowTest, HighlightElementAppendsHighlightCommands) {
 
 TEST(VisualizationWindowTest, RespectsZPositionOrdering) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -187,17 +198,18 @@ TEST(VisualizationWindowTest, RespectsZPositionOrdering) {
     el_top.type = "user_text";
     el_top.text = "Top Text";
     el_top.z_position = 10;
-    wcfg.elements.push_back(el_top);
+    wcfg_scene.elements.push_back(el_top);
 
     // Second defined element has lower Z (should render first / underneath)
     ElementConfig el_bottom;
     el_bottom.type = "user_text";
     el_bottom.text = "Bottom Text";
     el_bottom.z_position = -1;
-    wcfg.elements.push_back(el_bottom);
+    wcfg_scene.elements.push_back(el_bottom);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
 
     auto batch = win.GenerateBatch(state, 0, -1);
@@ -208,6 +220,8 @@ TEST(VisualizationWindowTest, RespectsZPositionOrdering) {
 
 TEST(VisualizationWindowTest, EventScrollerPropertiesAndTilt) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 800};
 
@@ -218,10 +232,11 @@ TEST(VisualizationWindowTest, EventScrollerPropertiesAndTilt) {
     scroller.font_size = 24.0f;
     scroller.alignment = "center";
     scroller.tilt = 15.0f;
-    wcfg.elements.push_back(scroller);
+    wcfg_scene.elements.push_back(scroller);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     GameStateSnapshot state;
     state.in_session = false;
@@ -250,6 +265,8 @@ TEST(VisualizationWindowTest, EventScrollerPropertiesAndTilt) {
 
 TEST(VisualizationWindowTest, EventScrollerScrollsSmoothlyByDefault) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 800};
 
@@ -259,10 +276,11 @@ TEST(VisualizationWindowTest, EventScrollerScrollsSmoothlyByDefault) {
     scroller.font_size = 20.0f;
     // Default ElementConfig::change_animation is "none", yet event_scroller
     // must still scroll smoothly when new events arrive.
-    wcfg.elements.push_back(scroller);
+    wcfg_scene.elements.push_back(scroller);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     GameStateSnapshot state;
     state.in_session = true;
@@ -292,6 +310,8 @@ TEST(VisualizationWindowTest, EventScrollerScrollsSmoothlyByDefault) {
 
 TEST(VisualizationWindowTest, RendersTemplateElementsAndPlayerRoleDirectly) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 99;
     wcfg.title = "Template Window";
     wcfg.rect = {0, 0, 800, 200};
@@ -299,15 +319,16 @@ TEST(VisualizationWindowTest, RendersTemplateElementsAndPlayerRoleDirectly) {
     ElementConfig role_el;
     role_el.type = "player_role";
     role_el.rect = {0.05f, 0.1f, 0.2f, 0.8f};
-    wcfg.elements.push_back(role_el);
+    wcfg_scene.elements.push_back(role_el);
 
     ElementConfig name_el;
     name_el.type = "player_name";
     name_el.rect = {0.3f, 0.1f, 0.6f, 0.8f};
-    wcfg.elements.push_back(name_el);
+    wcfg_scene.elements.push_back(name_el);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 0, -1);
@@ -322,6 +343,8 @@ TEST(VisualizationWindowTest, RendersTemplateElementsAndPlayerRoleDirectly) {
 
 TEST(VisualizationWindowTest, AnimatesListOrderChanges) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 5;
     wcfg.title = "Scorecard Animation";
     wcfg.rect = {0, 0, 800, 600};
@@ -332,10 +355,11 @@ TEST(VisualizationWindowTest, AnimatesListOrderChanges) {
     sc.rect = {0.1f, 0.1f, 0.8f, 0.8f};
     sc.change_animation = "linear";
     sc.animation_duration = 1.0f;
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // Initial state: team 1 players rankings: 11, 12, 13, 14, 15
     auto state1 = MockGameState::CreateMockSM5State();
@@ -381,6 +405,8 @@ TEST(VisualizationWindowTest, AnimatesListOrderChanges) {
 
 TEST(VisualizationWindowTest, DefaultFontInheritanceAndOverride) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1280, 800};
 
@@ -389,18 +415,19 @@ TEST(VisualizationWindowTest, DefaultFontInheritanceAndOverride) {
     text_default.text = "Inherited Font Text";
     text_default.font = "default";
     text_default.rect = {0.1f, 0.1f, 0.8f, 0.1f};
-    wcfg.elements.push_back(text_default);
+    wcfg_scene.elements.push_back(text_default);
 
     ElementConfig text_override;
     text_override.type = "user_text";
     text_override.text = "Overridden Font Text";
     text_override.font = "Consolas";
     text_override.rect = {0.1f, 0.3f, 0.8f, 0.1f};
-    wcfg.elements.push_back(text_override);
+    wcfg_scene.elements.push_back(text_override);
 
     UIConfig ui;
     ui.default_font = "Verdana";
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 1000);
@@ -412,6 +439,8 @@ TEST(VisualizationWindowTest, DefaultFontInheritanceAndOverride) {
 
 TEST(VisualizationWindowTest, GameScorecardsVerticalListLayout) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1280, 800};
 
@@ -420,10 +449,11 @@ TEST(VisualizationWindowTest, GameScorecardsVerticalListLayout) {
     game_sc.orientation = "vertical";
     game_sc.rect = {0.1f, 0.1f, 0.8f, 0.8f};
     game_sc.vertical_spacing = 10.0f;
-    wcfg.elements.push_back(game_sc);
+    wcfg_scene.elements.push_back(game_sc);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 1000);
@@ -447,6 +477,8 @@ TEST(VisualizationWindowTest, GameScorecardsVerticalListLayout) {
 
 TEST(VisualizationWindowTest, ImportantGameMessagesRendering) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -456,10 +488,11 @@ TEST(VisualizationWindowTest, ImportantGameMessagesRendering) {
     msgs.lines = 3;
     msgs.display_time = 4.0f;
     msgs.fadeout_time = 1.0f;
-    wcfg.elements.push_back(msgs);
+    wcfg_scene.elements.push_back(msgs);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     GameStateSnapshot state;
     state.in_session = true;
@@ -500,6 +533,8 @@ TEST(VisualizationWindowTest, ImportantGameMessagesRendering) {
 
 TEST(VisualizationWindowTest, SeparateTeamAndPlayerRankingsAnimation) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 800};
 
@@ -511,10 +546,11 @@ TEST(VisualizationWindowTest, SeparateTeamAndPlayerRankingsAnimation) {
     sc.team_change_animation = "linear";
     sc.team_animation_duration = 1.0f;
     sc.player_change_animation = "none";
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state1 = MockGameState::CreateMockSM5State();
     auto batch1 = win.GenerateBatch(state1, 0, -1);
@@ -541,6 +577,8 @@ TEST(VisualizationWindowTest, SeparateTeamAndPlayerRankingsAnimation) {
 
 TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 8;
     wcfg.title = "Image Window";
     wcfg.rect = {0, 0, 1600, 900};
@@ -554,10 +592,11 @@ TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
     img.zoom = 1.8f;
     img.zoom_anchor_x = 0.2f;
     img.zoom_anchor_y = 0.9f;
-    wcfg.elements.push_back(img);
+    wcfg_scene.elements.push_back(img);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 0, -1);
@@ -573,8 +612,9 @@ TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
     EXPECT_EQ(batch.commands[0].aliasing, "trilinear");
     EXPECT_FALSE(batch.commands[0].is_movie);
 
-    wcfg.elements[0].aliasing = "nearest";
+    wcfg_scene.elements[0].aliasing = "nearest";
     VisualizationWindow nearest_win(wcfg, ui);
+    nearest_win.SetScene(wcfg_scene);
     auto nearest_batch = nearest_win.GenerateBatch(state, 0, -1);
     ASSERT_EQ(nearest_batch.commands.size(), 1u);
     EXPECT_EQ(nearest_batch.commands[0].aliasing, "nearest");
@@ -582,6 +622,8 @@ TEST(VisualizationWindowTest, UserImageWithFitModeAndOpacity) {
 
 TEST(VisualizationWindowTest, MovieComponentGeneratesMovieCommand) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 9;
     wcfg.title = "Movie Window";
     wcfg.rect = {0, 0, 1600, 900};
@@ -593,10 +635,11 @@ TEST(VisualizationWindowTest, MovieComponentGeneratesMovieCommand) {
     movie.opacity = 0.9f;
     movie.fit = "scale";
     movie.playback_speed = 1.25f;
-    wcfg.elements.push_back(movie);
+    wcfg_scene.elements.push_back(movie);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 0, -1);
@@ -635,6 +678,8 @@ TEST(VisualizationWindowTest, ImageAndMovieTintTeamColorInScorecard) {
     ui.templates.push_back(header_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1280, 800};
 
@@ -643,9 +688,10 @@ TEST(VisualizationWindowTest, ImageAndMovieTintTeamColorInScorecard) {
     sc.team_index = 0; // Team index 0 is Fire (#FF5000: 1.0, 80/255=0.3137, 0.0)
     sc.header_template_id = 1;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -672,6 +718,8 @@ TEST(VisualizationWindowTest, ImageAndMovieTintTeamColorInScorecard) {
 
 TEST(VisualizationWindowTest, TopLevelImageWithTeamTint) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1280, 800};
 
@@ -681,10 +729,11 @@ TEST(VisualizationWindowTest, TopLevelImageWithTeamTint) {
     img.team_index = 0;
     img.tint_team_color = 1.0f;
     img.rect = {0.1f, 0.1f, 0.3f, 0.3f};
-    wcfg.elements.push_back(img);
+    wcfg_scene.elements.push_back(img);
 
     UIConfig ui;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -728,33 +777,44 @@ TEST(VisualizationWindowTest,
     ui.templates.push_back(row_tmpl);
 
     // First window with container width = 0.50f, height = 0.40f
+    SceneConfig s1;
+    s1.id = 1;
     WindowConfig wcfg1;
     wcfg1.id = 1;
     wcfg1.rect = {0, 0, 1600, 900};
+    wcfg1.scene_id = 1;
     ElementConfig sc1;
     sc1.type = "team_scorecard";
     sc1.team_index = 0;
     sc1.header_template_id = 1;
     sc1.row_template_id = 2;
     sc1.rect = {0.10f, 0.10f, 0.50f, 0.40f};
-    wcfg1.elements.push_back(sc1);
+    s1.elements.push_back(sc1);
 
     // Second window with same width = 0.50f, different height = 0.75f
+    SceneConfig s2;
+    s2.id = 2;
     WindowConfig wcfg2;
     wcfg2.id = 2;
     wcfg2.rect = {0, 0, 1600, 900};
+    wcfg2.scene_id = 2;
     ElementConfig sc2;
     sc2.type = "team_scorecard";
     sc2.team_index = 0;
     sc2.header_template_id = 1;
     sc2.row_template_id = 2;
     sc2.rect = {0.10f, 0.10f, 0.50f, 0.75f};
-    wcfg2.elements.push_back(sc2);
+    s2.elements.push_back(sc2);
 
     // Third window with wider container width = 0.85f
+    SceneConfig s3 = s2;
+    s3.id = 3;
+    s3.elements[0].rect[2] = 0.85f;
     WindowConfig wcfg3 = wcfg2;
-    wcfg3.elements[0].rect[2] = 0.85f;
+    wcfg3.id = 3;
+    wcfg3.scene_id = 3;
 
+    ui.scenes = {s1, s2, s3};
     VisualizationWindow win1(wcfg1, ui);
     VisualizationWindow win2(wcfg2, ui);
     VisualizationWindow win3(wcfg3, ui);
@@ -793,6 +853,8 @@ TEST(VisualizationWindowTest,
 TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -812,9 +874,10 @@ TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
     sc.background.tint_team_color = 0.5f;
     sc.background.opacity = 0.8f;
     sc.background.corner_radius = 16.0f;
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -855,6 +918,8 @@ TEST(VisualizationWindowTest, RendersTeamScorecardBackgroundUnderneath) {
 TEST(VisualizationWindowTest, RendersGameScorecardBackgroundOnceUnderneath) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 2;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -865,9 +930,10 @@ TEST(VisualizationWindowTest, RendersGameScorecardBackgroundOnceUnderneath) {
     gsc.background.color = "#0000FF";
     gsc.background.opacity = 1.0f;
     gsc.background.corner_radius = 10.0f;
-    wcfg.elements.push_back(gsc);
+    wcfg_scene.elements.push_back(gsc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -882,6 +948,8 @@ TEST(VisualizationWindowTest, RendersGameScorecardBackgroundOnceUnderneath) {
 TEST(VisualizationWindowTest, GameScorecardRendersBothOuterAndTeamBackgrounds) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 2;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -898,9 +966,10 @@ TEST(VisualizationWindowTest, GameScorecardRendersBothOuterAndTeamBackgrounds) {
     gsc.team_background.opacity = 0.8f;
     gsc.team_background.tint_team_color = 0.5f;
     gsc.team_background.corner_radius = 4.0f;
-    wcfg.elements.push_back(gsc);
+    wcfg_scene.elements.push_back(gsc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -921,6 +990,8 @@ TEST(VisualizationWindowTest, GameScorecardRendersBothOuterAndTeamBackgrounds) {
 TEST(VisualizationWindowTest, DisabledBackgroundProducesNoCommands) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 2;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -932,9 +1003,10 @@ TEST(VisualizationWindowTest, DisabledBackgroundProducesNoCommands) {
     sc.background.color = "#FF0000";
     sc.background.image_file = "assets/bg.png";
     sc.background.movie_file = "assets/bg.mp4";
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -952,6 +1024,8 @@ TEST(VisualizationWindowTest, DisabledBackgroundProducesNoCommands) {
 TEST(VisualizationWindowTest, OnlyOneTotalsRowPerActiveTeam) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 3;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -959,9 +1033,10 @@ TEST(VisualizationWindowTest, OnlyOneTotalsRowPerActiveTeam) {
     gsc.type = "game_scorecard";
     gsc.rect = {0.05f, 0.05f, 0.9f, 0.9f};
     gsc.add_totals = true;
-    wcfg.elements.push_back(gsc);
+    wcfg_scene.elements.push_back(gsc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
 
     // Add Neutral team with 0 players and a dummy player
@@ -1022,6 +1097,8 @@ TEST(VisualizationWindowTest, TeamRosterRendersPlayerProfileTemplate) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 4;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -1030,9 +1107,10 @@ TEST(VisualizationWindowTest, TeamRosterRendersPlayerProfileTemplate) {
     roster.rect = {0.1f, 0.1f, 0.3f, 0.8f};
     roster.team_index = 0;
     roster.player_profile_template_id = 10;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -1071,6 +1149,8 @@ TEST(VisualizationWindowTest, PlayerProfilePictureUsesPictureUrl) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 5;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -1079,9 +1159,10 @@ TEST(VisualizationWindowTest, PlayerProfilePictureUsesPictureUrl) {
     roster.rect = {0.1f, 0.1f, 0.3f, 0.8f};
     roster.team_index = 0;
     roster.player_profile_template_id = 11;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     ASSERT_TRUE(state.players.contains(11));
     state.players[11].picture_url = "https://example.com/custom_avatar.png";
@@ -1150,6 +1231,8 @@ TEST(VisualizationWindowTest, RosterUsesTemplateExtentsInHorizontalList) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 5;
     wcfg.rect = {0, 0, 1600, 900};
 
@@ -1159,9 +1242,10 @@ TEST(VisualizationWindowTest, RosterUsesTemplateExtentsInHorizontalList) {
     roster.rect = {0.0f, 0.0f, 1.0f, 0.20f};
     roster.team_index = 0;
     roster.player_profile_template_id = 10;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -1199,6 +1283,8 @@ TEST(VisualizationWindowTest, RosterAppliesAlignmentInHorizontalList) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 6;
     wcfg.rect = {0, 0, 1600, 900};
 
@@ -1209,16 +1295,18 @@ TEST(VisualizationWindowTest, RosterAppliesAlignmentInHorizontalList) {
     roster_left.rect = {0.0f, 0.0f, 1.0f, 0.20f};
     roster_left.team_index = 0;
     roster_left.player_profile_template_id = 10;
-    wcfg.elements = {roster_left};
+    wcfg_scene.elements = {roster_left};
 
     VisualizationWindow win_left(wcfg, ui);
+    win_left.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch_left = win_left.GenerateBatch(state);
 
     ElementConfig roster_center = roster_left;
     roster_center.alignment = "center";
-    wcfg.elements = {roster_center};
+    wcfg_scene.elements = {roster_center};
     VisualizationWindow win_center(wcfg, ui);
+    win_center.SetScene(wcfg_scene);
     auto batch_center = win_center.GenerateBatch(state);
 
     ASSERT_FALSE(batch_left.commands.empty());
@@ -1244,6 +1332,8 @@ TEST(VisualizationWindowTest, ScorecardRowsUseTemplateExtents) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 7;
     wcfg.rect = {0, 0, 1600, 900};
 
@@ -1252,9 +1342,10 @@ TEST(VisualizationWindowTest, ScorecardRowsUseTemplateExtents) {
     sc.team_index = 0;
     sc.row_template_id = 2;
     sc.rect = {0.0f, 0.0f, 0.8f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -1305,7 +1396,6 @@ TEST(VisualizationWindowTest, TemplateFontSizeIsRelativeToTemplateHeightInPrevie
     WindowConfig preview_cfg;
     preview_cfg.id = -1000;
     preview_cfg.rect = {0, 0, 800, 80};
-    preview_cfg.elements = row_tmpl.elements;
     VisualizationWindow preview_win(preview_cfg, ui);
     preview_win.SetPreviewTemplate(row_tmpl);
     auto preview_batch = preview_win.GenerateBatch(state);
@@ -1317,6 +1407,8 @@ TEST(VisualizationWindowTest, TemplateFontSizeIsRelativeToTemplateHeightInPrevie
     // 2. Actual UI window with team_scorecard container width = 0.5 * 1600 = 800px
     //    -> row_height = 800 / 10 = 80px, and another with width = 400px -> 40px
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
     ElementConfig sc;
@@ -1324,29 +1416,32 @@ TEST(VisualizationWindowTest, TemplateFontSizeIsRelativeToTemplateHeightInPrevie
     sc.team_index = 0;
     sc.row_template_id = 1;
     sc.rect = {0.0f, 0.0f, 0.5f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
     ASSERT_FALSE(batch.commands.empty());
     EXPECT_NEAR(batch.commands[0].font_size_px / 80.0f, preview_row_ratio, 0.0001f);
 
-    wcfg.elements[0].rect[2] = 0.25f;  // container width = 400px -> row_h = 40px
+    wcfg_scene.elements[0].rect[2] = 0.25f;  // container width = 400px -> row_h = 40px
     VisualizationWindow win_small(wcfg, ui);
+    win_small.SetScene(wcfg_scene);
     auto batch_small = win_small.GenerateBatch(state);
     ASSERT_FALSE(batch_small.commands.empty());
     EXPECT_NEAR(
         batch_small.commands[0].font_size_px / 40.0f, preview_row_ratio, 0.0001f);
 
     // 3. Player profile template in team_roster (horizontal, height = 0.3 * 900 = 270px)
-    wcfg.elements.clear();
+    wcfg_scene.elements.clear();
     ElementConfig roster;
     roster.type = "team_roster";
     roster.orientation = "horizontal";
     roster.team_index = 0;
     roster.player_profile_template_id = 2;
     roster.rect = {0.0f, 0.0f, 1.0f, 0.3f};
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
     VisualizationWindow roster_win(wcfg, ui);
+    roster_win.SetScene(wcfg_scene);
     auto roster_batch = roster_win.GenerateBatch(state);
     ASSERT_FALSE(roster_batch.commands.empty());
     EXPECT_NEAR(
@@ -1357,6 +1452,8 @@ TEST(VisualizationWindowTest, TemplateFontSizeIsRelativeToTemplateHeightInPrevie
 
 TEST(VisualizationWindowTest, ComputesPaddingAndExtentsRects) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 10;
     wcfg.rect = {0, 0, 1600, 900};
     UIConfig ui;
@@ -1366,9 +1463,10 @@ TEST(VisualizationWindowTest, ComputesPaddingAndExtentsRects) {
     el.rect = {0.1f, 0.2f, 0.3f, 0.4f};
     el.padding = {0.01f, 0.02f, 0.03f, 0.04f};
     el.margin = {0.05f, 0.06f, 0.07f, 0.08f};
-    wcfg.elements.push_back(el);
+    wcfg_scene.elements.push_back(el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     const float win_h = 900.0f;
     const float unit_w = win_h * 16.0f / 9.0f;  // 1600.0f
 
@@ -1393,6 +1491,8 @@ TEST(VisualizationWindowTest, ComputesPaddingAndExtentsRects) {
 
 TEST(VisualizationWindowTest, BackgroundRendersInPaddingAreaNotMarginArea) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 11;
     wcfg.rect = {0, 0, 1600, 900};
     UIConfig ui;
@@ -1405,9 +1505,10 @@ TEST(VisualizationWindowTest, BackgroundRendersInPaddingAreaNotMarginArea) {
     el.margin = {0.05f, 0.05f, 0.03f, 0.03f};
     el.background.enabled = true;
     el.background.color = "#334455";
-    wcfg.elements.push_back(el);
+    wcfg_scene.elements.push_back(el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -1437,6 +1538,8 @@ TEST(VisualizationWindowTest, BackgroundRendersInPaddingAreaNotMarginArea) {
 
 TEST(VisualizationWindowTest, SelectionHighlightOutlinesTotalExtents) {
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 12;
     wcfg.rect = {0, 0, 1600, 900};
     UIConfig ui;
@@ -1447,9 +1550,10 @@ TEST(VisualizationWindowTest, SelectionHighlightOutlinesTotalExtents) {
     el.rect = {0.2f, 0.2f, 0.4f, 0.2f};
     el.padding = {0.02f, 0.02f, 0.01f, 0.01f};
     el.margin = {0.05f, 0.05f, 0.03f, 0.03f};
-    wcfg.elements.push_back(el);
+    wcfg_scene.elements.push_back(el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state, 0, 0);
 
@@ -1481,6 +1585,8 @@ TEST(VisualizationWindowTest, PlayerProfileEliminationImageOnlyWhenEliminated) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 50;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -1489,9 +1595,10 @@ TEST(VisualizationWindowTest, PlayerProfileEliminationImageOnlyWhenEliminated) {
     roster.rect = {0.1f, 0.1f, 0.4f, 0.8f};
     roster.team_index = 0;
     roster.player_profile_template_id = 50;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // Active players (lives > 0)
     auto state = MockGameState::CreateMockSM5State();
@@ -1545,6 +1652,8 @@ TEST(VisualizationWindowTest, PlayerProfileDimWhileDownHierarchical) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 51;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -1553,9 +1662,10 @@ TEST(VisualizationWindowTest, PlayerProfileDimWhileDownHierarchical) {
     roster.rect = {0.1f, 0.1f, 0.4f, 0.8f};
     roster.team_index = 0;
     roster.player_profile_template_id = 51;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // All players Up: brightness = 1.0
     auto state = MockGameState::CreateMockSM5State();
@@ -1615,6 +1725,8 @@ TEST(VisualizationWindowTest, PlayerProfileShakeOnDownHierarchical) {
     ui.templates.push_back(tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 52;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -1623,9 +1735,10 @@ TEST(VisualizationWindowTest, PlayerProfileShakeOnDownHierarchical) {
     roster.rect = {0.1f, 0.1f, 0.4f, 0.8f};
     roster.team_index = 0;
     roster.player_profile_template_id = 52;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // Player Up: no shake translation
     auto state = MockGameState::CreateMockSM5State();
@@ -1672,6 +1785,8 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 1000};
     ElementConfig sc_el;
@@ -1680,7 +1795,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     sc_el.row_template_id = 10;
     sc_el.add_totals = true;
     sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     GameStateSnapshot state;
     TeamSnapshot team;
@@ -1713,6 +1828,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersPlayerProfilePicture) {
     state.players[99] = dummy;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     std::vector<std::string> pics;
@@ -1744,6 +1860,8 @@ TEST(VisualizationWindowTest, ScorecardRowRendersTeamLogo) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 2;
     wcfg.rect = {0, 0, 1000, 1000};
     ElementConfig sc_el;
@@ -1752,7 +1870,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersTeamLogo) {
     sc_el.row_template_id = 11;
     sc_el.add_totals = true;
     sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     GameStateSnapshot state;
     TeamSnapshot team;
@@ -1785,6 +1903,7 @@ TEST(VisualizationWindowTest, ScorecardRowRendersTeamLogo) {
     state.players[99] = dummy;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     std::vector<std::string> logos;
@@ -1823,6 +1942,8 @@ TEST(VisualizationWindowTest, ScorecardRowRespectsZPositionAndOpacity) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 3;
     wcfg.rect = {0, 0, 1000, 1000};
     ElementConfig sc_el;
@@ -1830,7 +1951,7 @@ TEST(VisualizationWindowTest, ScorecardRowRespectsZPositionAndOpacity) {
     sc_el.team_index = 0;
     sc_el.row_template_id = 12;
     sc_el.rect = {0.0f, 0.0f, 0.5f, 0.5f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     GameStateSnapshot state;
     TeamSnapshot team;
@@ -1850,6 +1971,7 @@ TEST(VisualizationWindowTest, ScorecardRowRespectsZPositionAndOpacity) {
     state.players[1] = p1;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     std::vector<RenderCommand> quads;
@@ -1889,6 +2011,8 @@ TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
     ui.templates.push_back(prof_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 4;
     wcfg.rect = {0, 0, 1000, 1000};
     ElementConfig roster;
@@ -1896,7 +2020,7 @@ TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
     roster.team_index = 0;
     roster.player_profile_template_id = 13;
     roster.rect = {0.0f, 0.0f, 0.5f, 0.5f};
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     GameStateSnapshot state;
     TeamSnapshot team;
@@ -1916,6 +2040,7 @@ TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
     state.players[1] = p1;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     std::vector<RenderCommand> quads;
@@ -1934,6 +2059,8 @@ TEST(VisualizationWindowTest, PlayerProfileRespectsZPositionAndOpacity) {
 TEST(VisualizationWindowTest, TopLevelTeamLogoResolvesSelectedTeam) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 80;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -1944,26 +2071,26 @@ TEST(VisualizationWindowTest, TopLevelTeamLogoResolvesSelectedTeam) {
     logo0.fit = "scale";
     logo0.opacity = 0.75f;
     logo0.tint_team_color = 0.5f;
-    wcfg.elements.push_back(logo0);
+    wcfg_scene.elements.push_back(logo0);
 
     ElementConfig logo1;
     logo1.type = "team_logo";
     logo1.team_index = 1;
     logo1.rect = {0.3f, 0.0f, 0.2f, 0.2f};
-    wcfg.elements.push_back(logo1);
+    wcfg_scene.elements.push_back(logo1);
 
     ElementConfig logo_default;
     logo_default.type = "team_logo";
     logo_default.team_index = -1;
     logo_default.rect = {0.6f, 0.0f, 0.2f, 0.2f};
-    wcfg.elements.push_back(logo_default);
+    wcfg_scene.elements.push_back(logo_default);
 
     ElementConfig logo_missing;
     logo_missing.type = "team_logo";
     logo_missing.team_index = 2;  // out of range -> fallback image_file
     logo_missing.image_file = "assets/custom_team_fallback.png";
     logo_missing.rect = {0.8f, 0.0f, 0.2f, 0.2f};
-    wcfg.elements.push_back(logo_missing);
+    wcfg_scene.elements.push_back(logo_missing);
 
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 100, 0, {11}};
@@ -1984,6 +2111,7 @@ TEST(VisualizationWindowTest, TopLevelTeamLogoResolvesSelectedTeam) {
     state.players[21] = p2;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
     ASSERT_EQ(batch.commands.size(), 4u);
 
@@ -2008,6 +2136,8 @@ TEST(VisualizationWindowTest, TopLevelTeamLogoResolvesSelectedTeam) {
 TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -2018,10 +2148,11 @@ TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
     feed_el.fit = "scale";
     feed_el.opacity = 0.9f;
     feed_el.rect = {0.1f, 0.2f, 0.5f, 0.4f};
-    wcfg.elements.push_back(feed_el);
+    wcfg_scene.elements.push_back(feed_el);
 
     GameStateSnapshot state;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     ASSERT_EQ(batch.commands.size(), 1u);
@@ -2036,6 +2167,8 @@ TEST(VisualizationWindowTest, FeedElementEmitsFeedRenderCommand) {
 TEST(VisualizationWindowTest, ElementBorderEmitsCommandBetweenPaddingAndMargin) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     // unit_w = 1000 * 16 / 9, ref_h = 1000
     wcfg.rect = {0, 0, 1600, 1000};
@@ -2050,10 +2183,11 @@ TEST(VisualizationWindowTest, ElementBorderEmitsCommandBetweenPaddingAndMargin) 
     el.border.thickness = 0.01f;
     el.border.hardness = 0.35f;
     el.border.roundness = 0.02f;
-    wcfg.elements.push_back(el);
+    wcfg_scene.elements.push_back(el);
 
     GameStateSnapshot state;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     const RenderCommand* border_cmd = nullptr;
@@ -2087,6 +2221,8 @@ TEST(VisualizationWindowTest, ElementBorderEmitsCommandBetweenPaddingAndMargin) 
 TEST(VisualizationWindowTest, FeedWithoutSelectionStillEmitsCommandAndClipsToBorder) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1600, 1000};
 
@@ -2099,10 +2235,11 @@ TEST(VisualizationWindowTest, FeedWithoutSelectionStillEmitsCommandAndClipsToBor
     feed_el.background.corner_radius = 0.0f;
     feed_el.border.thickness = 0.01f;
     feed_el.border.roundness = 0.03f;
-    wcfg.elements.push_back(feed_el);
+    wcfg_scene.elements.push_back(feed_el);
 
     GameStateSnapshot state;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     ASSERT_EQ(batch.commands.size(), 3u);
@@ -2136,6 +2273,8 @@ TEST(VisualizationWindowTest, TeamIndexIsZeroBasedAndStableAcrossRankings) {
 
     auto render_for_index = [&](int idx) {
         WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
         wcfg.id = 1;
         wcfg.rect = {0, 0, 1000, 1000};
         ElementConfig sc;
@@ -2143,8 +2282,9 @@ TEST(VisualizationWindowTest, TeamIndexIsZeroBasedAndStableAcrossRankings) {
         sc.team_index = idx;
         sc.row_template_id = 1;
         sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-        wcfg.elements.push_back(sc);
+        wcfg_scene.elements.push_back(sc);
         VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
         return win.GenerateBatch(state);
     };
 
@@ -2183,6 +2323,8 @@ TEST(VisualizationWindowTest, TemplateRendersBackgroundBorderPaddingAndMargin) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
 
@@ -2191,9 +2333,10 @@ TEST(VisualizationWindowTest, TemplateRendersBackgroundBorderPaddingAndMargin) {
     sc.team_index = 0;
     sc.row_template_id = 1;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -2229,6 +2372,8 @@ TEST(VisualizationWindowTest, ScorecardRowTemplateSolidBackgroundTintsTeamColor)
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
 
@@ -2237,9 +2382,10 @@ TEST(VisualizationWindowTest, ScorecardRowTemplateSolidBackgroundTintsTeamColor)
     sc.team_index = 0; // Fire team (#FF5000)
     sc.row_template_id = 1;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto state = MockGameState::CreateMockSM5State();
     auto batch = win.GenerateBatch(state);
 
@@ -2267,6 +2413,8 @@ TEST(VisualizationWindowTest, PlayerProfileCircleCounterAndDimWhileDown) {
     ui.templates.push_back(prof_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
 
@@ -2275,7 +2423,7 @@ TEST(VisualizationWindowTest, PlayerProfileCircleCounterAndDimWhileDown) {
     roster.team_index = 0;
     roster.player_profile_template_id = 7;
     roster.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     GameStateSnapshot state;
     TeamSnapshot team;
@@ -2297,6 +2445,7 @@ TEST(VisualizationWindowTest, PlayerProfileCircleCounterAndDimWhileDown) {
     state.players[1] = p;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     // 3 Arcs + 1 TexturedQuad + 1 Text = 5 commands
@@ -2317,6 +2466,8 @@ TEST(VisualizationWindowTest, TextBorderGlobalDefaultAndPerElementOverride) {
     ui.text_border_size = 1.2f;
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.title = "TextBorder";
     wcfg.rect = {0, 0, 1280, 720};
@@ -2324,21 +2475,22 @@ TEST(VisualizationWindowTest, TextBorderGlobalDefaultAndPerElementOverride) {
     ElementConfig el_inherited;
     el_inherited.type = "user_text";
     el_inherited.text = "Inherited";
-    wcfg.elements.push_back(el_inherited);
+    wcfg_scene.elements.push_back(el_inherited);
 
     ElementConfig el_override;
     el_override.type = "user_text";
     el_override.text = "Overridden";
     el_override.text_border_alpha = 0.25f;
     el_override.text_border_size = 0.0f;
-    wcfg.elements.push_back(el_override);
+    wcfg_scene.elements.push_back(el_override);
 
     ElementConfig el_timer;
     el_timer.type = "game_timer";
-    wcfg.elements.push_back(el_timer);
+    wcfg_scene.elements.push_back(el_timer);
 
     GameStateSnapshot state;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     auto batch = win.GenerateBatch(state);
 
     ASSERT_EQ(batch.commands.size(), 3u);
@@ -2353,15 +2505,18 @@ TEST(VisualizationWindowTest, TextBorderGlobalDefaultAndPerElementOverride) {
 TEST(VisualizationWindowTest, TeamPointDiffElementBehavior) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1280, 720};
 
     ElementConfig diff_el;
     diff_el.type = "team_point_diff";
     diff_el.rect = {0.4f, 0.05f, 0.2f, 0.1f};
-    wcfg.elements.push_back(diff_el);
+    wcfg_scene.elements.push_back(diff_el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 5000, 0, {}};
@@ -2380,8 +2535,9 @@ TEST(VisualizationWindowTest, TeamPointDiffElementBehavior) {
     EXPECT_EQ(blue_batch.commands[0].hex_color, "#0000ff");
 
     // Team 1 ahead with custom text pattern -> shows "+500" in Red (#ff0000)
-    wcfg.elements[0].text = "+{team_point_diff}";
+    wcfg_scene.elements[0].text = "+{team_point_diff}";
     VisualizationWindow custom_win(wcfg, ui);
+    custom_win.SetScene(wcfg_scene);
     state.teams[1].score = 7000;
     auto red_batch = custom_win.GenerateBatch(state);
     ASSERT_EQ(red_batch.commands.size(), 1u);
@@ -2415,6 +2571,8 @@ TEST(VisualizationWindowTest, TeamScorecardRowShakeOnDownOnlyAffectsDownPlayer) 
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 70;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -2425,9 +2583,10 @@ TEST(VisualizationWindowTest, TeamScorecardRowShakeOnDownOnlyAffectsDownPlayer) 
     sc_el.rect = {0.1f, 0.1f, 0.5f, 0.5f};
     sc_el.shake_on_down.duration = 1.0f;
     sc_el.shake_on_down.strength = 12.0f;
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 5000, 0, {1, 2}};
     state.team_rankings = {1};
@@ -2516,6 +2675,8 @@ TEST(VisualizationWindowTest, ScorecardRowElementShakeOnDownShakesOnlyElement) {
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 71;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -2524,9 +2685,10 @@ TEST(VisualizationWindowTest, ScorecardRowElementShakeOnDownShakesOnlyElement) {
     sc_el.team_index = 0;
     sc_el.row_template_id = 71;
     sc_el.rect = {0.1f, 0.1f, 0.5f, 0.5f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 3000, 0, {1}};
     state.team_rankings = {1};
@@ -2576,6 +2738,8 @@ TEST(VisualizationWindowTest, ScorecardRowElementShakeOnDownShakesOnlyElement) {
 TEST(VisualizationWindowTest, StandalonePlayerElementShakesOnDown) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 72;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -2584,9 +2748,10 @@ TEST(VisualizationWindowTest, StandalonePlayerElementShakesOnDown) {
     el.rect = {0.2f, 0.2f, 0.2f, 0.1f};
     el.shake_on_down.duration = 1.0f;
     el.shake_on_down.strength = 10.0f;
-    wcfg.elements.push_back(el);
+    wcfg_scene.elements.push_back(el);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {1}};
     PlayerSnapshot p1;
@@ -2635,6 +2800,8 @@ TEST(VisualizationWindowTest, ResupplyDownDoesNotShakeButStillDims) {
     ui.templates.push_back(prof_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 73;
     wcfg.rect = {0, 0, 1600, 800};
 
@@ -2645,9 +2812,10 @@ TEST(VisualizationWindowTest, ResupplyDownDoesNotShakeButStillDims) {
     roster.player_profile_template_id = 73;
     roster.shake_on_down.duration = 1.0f;
     roster.shake_on_down.strength = 12.0f;
-    wcfg.elements.push_back(roster);
+    wcfg_scene.elements.push_back(roster);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {1}};
     PlayerSnapshot p1;
@@ -2707,6 +2875,8 @@ TEST(VisualizationWindowTest, ScorecardRowSingleHpResupplyThenNukeShakesOnlyOnNu
     ui_cfg.templates.push_back(row_tmpl);
 
     WindowConfig vis_cfg;
+    SceneConfig vis_scene;
+    vis_scene.id = 1;
     vis_cfg.id = 1;
     vis_cfg.rect = {0, 0, 1920, 1080};
     ElementConfig sc_el;
@@ -2714,9 +2884,10 @@ TEST(VisualizationWindowTest, ScorecardRowSingleHpResupplyThenNukeShakesOnlyOnNu
     sc_el.team_index = 0;
     sc_el.row_template_id = 20;
     sc_el.rect = {0.0f, 0.0f, 0.3f, 0.4f};
-    vis_cfg.elements.push_back(sc_el);
+    vis_scene.elements.push_back(sc_el);
 
     VisualizationWindow win(vis_cfg, ui_cfg);
+    win.SetScene(vis_scene);
 
     LiveStateStore store;
     ProtocolParser parser(store);
@@ -2793,6 +2964,8 @@ TEST(VisualizationWindowTest, PlayerNameAndTeamElementsRenderTeamTintedBorders) 
     ui_cfg.templates.push_back(prof_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1920, 1080};
 
@@ -2801,14 +2974,14 @@ TEST(VisualizationWindowTest, PlayerNameAndTeamElementsRenderTeamTintedBorders) 
     sc_el.team_index = 0;
     sc_el.row_template_id = 30;
     sc_el.rect = {0.0f, 0.0f, 0.3f, 0.4f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     ElementConfig roster_el;
     roster_el.type = "team_roster";
     roster_el.team_index = 0;
     roster_el.player_profile_template_id = 31;
     roster_el.rect = {0.4f, 0.0f, 0.3f, 0.4f};
-    wcfg.elements.push_back(roster_el);
+    wcfg_scene.elements.push_back(roster_el);
 
     ElementConfig top_text;
     top_text.type = "user_text";
@@ -2818,9 +2991,10 @@ TEST(VisualizationWindowTest, PlayerNameAndTeamElementsRenderTeamTintedBorders) 
     top_text.border.color = "#ffffff";
     top_text.border.thickness = 0.02f;
     top_text.border.tint_team_color = 1.0f;
-    wcfg.elements.push_back(top_text);
+    wcfg_scene.elements.push_back(top_text);
 
     VisualizationWindow win(wcfg, ui_cfg);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Blue", "#0000ff", 1000, 0, {1}};
     PlayerSnapshot p1;
@@ -2861,6 +3035,8 @@ TEST(VisualizationWindowTest, PlayerNameBackgroundRendersInScorecardRow) {
     ui_cfg.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1920, 1080};
     ElementConfig sc_el;
@@ -2868,9 +3044,10 @@ TEST(VisualizationWindowTest, PlayerNameBackgroundRendersInScorecardRow) {
     sc_el.team_index = 0;
     sc_el.row_template_id = 40;
     sc_el.rect = {0.0f, 0.0f, 0.3f, 0.4f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     VisualizationWindow win(wcfg, ui_cfg);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Green", "#00ff00", 1000, 0, {1}};
     PlayerSnapshot p1;
@@ -2916,6 +3093,8 @@ TEST(VisualizationWindowTest, PlayerProfileSupportsUserTextAndUserImage) {
     ui_cfg.templates.push_back(prof_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1920, 1080};
     ElementConfig roster_el;
@@ -2923,9 +3102,10 @@ TEST(VisualizationWindowTest, PlayerProfileSupportsUserTextAndUserImage) {
     roster_el.team_index = 0;
     roster_el.player_profile_template_id = 50;
     roster_el.rect = {0.0f, 0.0f, 0.4f, 0.5f};
-    wcfg.elements.push_back(roster_el);
+    wcfg_scene.elements.push_back(roster_el);
 
     VisualizationWindow win(wcfg, ui_cfg);
+    win.SetScene(wcfg_scene);
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 1000, 0, {1}};
     PlayerSnapshot p1;
@@ -2979,6 +3159,8 @@ TEST(VisualizationWindowTest, TeamScorecardAndRosterSortByRoleInSm5) {
     ui_cfg.templates.push_back(prof_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 1;
     wcfg.rect = {0, 0, 1920, 1080};
 
@@ -2988,7 +3170,7 @@ TEST(VisualizationWindowTest, TeamScorecardAndRosterSortByRoleInSm5) {
     sc_el.sort_order = "role";
     sc_el.row_template_id = 60;
     sc_el.rect = {0.0f, 0.0f, 0.4f, 0.8f};
-    wcfg.elements.push_back(sc_el);
+    wcfg_scene.elements.push_back(sc_el);
 
     ElementConfig roster_el;
     roster_el.type = "team_roster";
@@ -2996,9 +3178,10 @@ TEST(VisualizationWindowTest, TeamScorecardAndRosterSortByRoleInSm5) {
     roster_el.sort_order = "role";
     roster_el.player_profile_template_id = 61;
     roster_el.rect = {0.5f, 0.0f, 0.4f, 0.8f};
-    wcfg.elements.push_back(roster_el);
+    wcfg_scene.elements.push_back(roster_el);
 
     VisualizationWindow win(wcfg, ui_cfg);
+    win.SetScene(wcfg_scene);
 
     GameStateSnapshot state;
     state.game_type = "SM5";
@@ -3053,6 +3236,8 @@ TEST(VisualizationWindowTest, TeamScorecardAndRosterSortByRoleInSm5) {
 TEST(VisualizationWindowTest, TeamNameSelectsTeamAndAppliesTeamContext) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 81;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -3061,7 +3246,7 @@ TEST(VisualizationWindowTest, TeamNameSelectsTeamAndAppliesTeamContext) {
     name0.type = "team_name";
     name0.team_index = 0;
     name0.rect = {0.0f, 0.0f, 0.3f, 0.1f};
-    wcfg.elements.push_back(name0);
+    wcfg_scene.elements.push_back(name0);
 
     // 2. team_index 1 with custom user_text pattern, 50% tint, tinted background & border
     ElementConfig name1;
@@ -3076,7 +3261,7 @@ TEST(VisualizationWindowTest, TeamNameSelectsTeamAndAppliesTeamContext) {
     name1.border.thickness = 0.01f;
     name1.border.tint_team_color = 1.0f;
     name1.rect = {0.0f, 0.2f, 0.3f, 0.1f};
-    wcfg.elements.push_back(name1);
+    wcfg_scene.elements.push_back(name1);
 
     // 3. team_index -1 (defaults to first team) with 0.0 tint -> white
     ElementConfig name_default;
@@ -3084,14 +3269,14 @@ TEST(VisualizationWindowTest, TeamNameSelectsTeamAndAppliesTeamContext) {
     name_default.team_index = -1;
     name_default.text_tint_team_color = 0.0f;
     name_default.rect = {0.0f, 0.4f, 0.3f, 0.1f};
-    wcfg.elements.push_back(name_default);
+    wcfg_scene.elements.push_back(name_default);
 
     // 4. Out-of-range team_index -> emits nothing
     ElementConfig name_missing;
     name_missing.type = "team_name";
     name_missing.team_index = 3;
     name_missing.rect = {0.0f, 0.6f, 0.3f, 0.1f};
-    wcfg.elements.push_back(name_missing);
+    wcfg_scene.elements.push_back(name_missing);
 
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Fire", "#ff0000", 100, 0, {11}};
@@ -3112,6 +3297,7 @@ TEST(VisualizationWindowTest, TeamNameSelectsTeamAndAppliesTeamContext) {
     state.players[21] = p2;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     const auto batch = win.GenerateBatch(state);
 
     // Elements produce:
@@ -3158,6 +3344,8 @@ TEST(VisualizationWindowTest, TeamNameInScorecardHeaderUsesTeamContext) {
     ui.templates.push_back(header_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 82;
     wcfg.rect = {0, 0, 800, 600};
     ElementConfig sc;
@@ -3165,7 +3353,7 @@ TEST(VisualizationWindowTest, TeamNameInScorecardHeaderUsesTeamContext) {
     sc.team_index = 1;
     sc.header_template_id = 20;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Red", "#ff0000", 100, 0, {11}};
@@ -3174,6 +3362,7 @@ TEST(VisualizationWindowTest, TeamNameInScorecardHeaderUsesTeamContext) {
     state.players[21] = {21, "P2", "#201", 2, "commander", 200, 10, 10, 0, 0, 1, 0, false};
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     const auto batch = win.GenerateBatch(state);
     ASSERT_EQ(batch.commands.size(), 3u);
     EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Text);
@@ -3203,10 +3392,13 @@ TEST(VisualizationWindowTest, PlayerHudDowntimeBarRendersProgressAndStates) {
     ui.templates.push_back(hud_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 90;
     wcfg.rect = {0, 0, 1000, 500};
-    wcfg.elements = hud_tmpl.elements;
+    wcfg_scene.elements = hud_tmpl.elements;
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     GameStateSnapshot state;
     state.in_session = true;
@@ -3397,8 +3589,11 @@ TEST(
 
     // 1. Focus player index 0 (Player 11, down at 30%) renders downtime bar
     WindowConfig wcfg_focus;
+    SceneConfig scene_focus;
+    scene_focus.id = 91;
     wcfg_focus.id = 91;
     wcfg_focus.rect = {0, 0, 1280, 720};
+    wcfg_focus.scene_id = 91;
     ElementConfig hud_focus;
     hud_focus.type = "player_hud";
     hud_focus.player_hud_template_id = 40;
@@ -3406,7 +3601,8 @@ TEST(
     hud_focus.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     hud_focus.background.enabled = true;
     hud_focus.background.color = "#112233";
-    wcfg_focus.elements.push_back(hud_focus);
+    scene_focus.elements.push_back(hud_focus);
+    ui.scenes.push_back(scene_focus);
 
     VisualizationWindow win_focus(wcfg_focus, ui);
     const auto batch_focus = win_focus.GenerateBatch(snap, t_30pct);
@@ -3418,16 +3614,19 @@ TEST(
         batch_focus.commands[2].texture_asset, kDefaultDowntimeFullAsset);
 
     // 2. Focus player index 1 (Player 21, UP) renders bg but no downtime bar
-    wcfg_focus.elements[0].focus_player_index = 1;
-    win_focus.SetConfig(wcfg_focus);
+    ui.scenes.back().elements[0].focus_player_index = 1;
+    win_focus.SyncSceneFromUIConfig();
     const auto batch_up = win_focus.GenerateBatch(snap, t_30pct);
     ASSERT_EQ(batch_up.commands.size(), 1u);
     EXPECT_EQ(batch_up.commands[0].type, RenderCommand::Type::SolidQuad);
 
     // 3. Feed "GoPro 1" resolves through FeedStreamManager -> Focus Player 1 -> Player 11
+    SceneConfig scene_feed;
+    scene_feed.id = 92;
     WindowConfig wcfg_feed;
     wcfg_feed.id = 92;
     wcfg_feed.rect = {0, 0, 1280, 720};
+    wcfg_feed.scene_id = 92;
     ElementConfig hud_feed;
     hud_feed.type = "player_hud";
     hud_feed.player_hud_template_id = 40;
@@ -3435,7 +3634,8 @@ TEST(
     hud_feed.rect = {0.5f, 0.0f, 0.5f, 1.0f};
     hud_feed.background.enabled = true;
     hud_feed.background.color = "#112233";
-    wcfg_feed.elements.push_back(hud_feed);
+    scene_feed.elements.push_back(hud_feed);
+    ui.scenes.push_back(scene_feed);
 
     VisualizationWindow win_feed(wcfg_feed, ui);
     win_feed.SetFeeds(global_cfg.feeds);
@@ -3447,13 +3647,13 @@ TEST(
     EXPECT_FLOAT_EQ(batch_feed.commands[1].pixel_rect[0], 832.0f);
 
     // 4. Feed "Arena Cam" has no focus player -> resolves to nothing (even bg omitted)
-    wcfg_feed.elements[0].feed_name = "Arena Cam";
-    win_feed.SetConfig(wcfg_feed);
+    ui.scenes.back().elements[0].feed_name = "Arena Cam";
+    win_feed.SyncSceneFromUIConfig();
     const auto batch_unassigned = win_feed.GenerateBatch(snap, t_30pct);
     EXPECT_TRUE(batch_unassigned.commands.empty());
 
     // 5. Fallback via SetFeeds alone (without FeedStreamManager) also resolves feed->player
-    wcfg_feed.elements[0].feed_name = "GoPro 1";
+    ui.scenes.back().elements[0].feed_name = "GoPro 1";
     VisualizationWindow win_feeds_only(wcfg_feed, ui);
     win_feeds_only.SetFeeds(global_cfg.feeds);
     const auto batch_feeds_only = win_feeds_only.GenerateBatch(snap, t_30pct);
@@ -3485,13 +3685,15 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesAndBallCarrier) {
     ui.templates.push_back(hud_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
     ElementConfig hud_top;
     hud_top.type = "player_hud";
     hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     hud_top.player_hud_template_id = 50;
     hud_top.focus_player_index = 0;
-    wcfg.elements.push_back(hud_top);
+    wcfg_scene.elements.push_back(hud_top);
 
     LiveStateStore store;
     store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
@@ -3501,6 +3703,7 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesAndBallCarrier) {
     store.SetFocusPlayer(0, 11);
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // 1. No flashes yet -> no border commands emitted
     {
@@ -3578,13 +3781,15 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesWithSteadyClockTime) {
     ui.templates.push_back(hud_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
     ElementConfig hud_top;
     hud_top.type = "player_hud";
     hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     hud_top.player_hud_template_id = 52;
     hud_top.focus_player_index = 0;
-    wcfg.elements.push_back(hud_top);
+    wcfg_scene.elements.push_back(hud_top);
 
     LiveStateStore store;
     store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
@@ -3600,6 +3805,7 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesWithSteadyClockTime) {
     snap.game_start_time_local_ms = 500000000 - 2000;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // At steady clock = 500,000,250 ms -> game elapsed = 2250ms (50% of 500ms)
     const auto active_batch = win.GenerateBatch(snap, 500000250);
@@ -3629,13 +3835,15 @@ TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
     ui.templates.push_back(hud_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
     ElementConfig hud_top;
     hud_top.type = "player_hud";
     hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     hud_top.player_hud_template_id = 51;
     hud_top.focus_player_index = 0;
-    wcfg.elements.push_back(hud_top);
+    wcfg_scene.elements.push_back(hud_top);
 
     LiveStateStore store;
     store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
@@ -3650,6 +3858,7 @@ TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
     store.AddPlayerEventItem(11, 3, 2000, "Activated rapid fire");
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     const auto snap = store.GetSnapshot();
 
     // At t=2500ms, focus player 11 sees both of their events, not player 12's
@@ -3726,13 +3935,15 @@ TEST(VisualizationWindowTest, PlayerHudRendersPlayerAndTeamElements) {
     ui.templates.push_back(hud_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.rect = {0, 0, 1600, 900};
     ElementConfig hud_top;
     hud_top.type = "player_hud";
     hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
     hud_top.player_hud_template_id = 52;
     hud_top.focus_player_index = 0;
-    wcfg.elements.push_back(hud_top);
+    wcfg_scene.elements.push_back(hud_top);
 
     LiveStateStore store;
     store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
@@ -3765,6 +3976,7 @@ TEST(VisualizationWindowTest, PlayerHudRendersPlayerAndTeamElements) {
     p.team_name = "Fire Squad";
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     const auto batch = win.GenerateBatch(snap, 1000);
 
     auto has_text = [&](const std::string& needle) {
@@ -3812,6 +4024,8 @@ TEST(VisualizationWindowTest, PlayerHudRendersPlayerAndTeamElements) {
 TEST(VisualizationWindowTest, TeamScoreElementRendersWithTeamIndexAndCustomText) {
     UIConfig ui;
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 82;
     wcfg.rect = {0, 0, 1000, 1000};
 
@@ -3819,7 +4033,7 @@ TEST(VisualizationWindowTest, TeamScoreElementRendersWithTeamIndexAndCustomText)
     score0.type = "team_score";
     score0.team_index = 0;
     score0.rect = {0.0f, 0.0f, 0.3f, 0.1f};
-    wcfg.elements.push_back(score0);
+    wcfg_scene.elements.push_back(score0);
 
     ElementConfig score1;
     score1.type = "team_score";
@@ -3827,25 +4041,26 @@ TEST(VisualizationWindowTest, TeamScoreElementRendersWithTeamIndexAndCustomText)
     score1.text = "{team_name}: {team_score}";
     score1.text_tint_team_color = 0.0f;
     score1.rect = {0.0f, 0.2f, 0.3f, 0.1f};
-    wcfg.elements.push_back(score1);
+    wcfg_scene.elements.push_back(score1);
 
     ElementConfig score_default;
     score_default.type = "team_score";
     score_default.team_index = -1;
     score_default.rect = {0.0f, 0.4f, 0.3f, 0.1f};
-    wcfg.elements.push_back(score_default);
+    wcfg_scene.elements.push_back(score_default);
 
     ElementConfig score_missing;
     score_missing.type = "team_score";
     score_missing.team_index = 4;
     score_missing.rect = {0.0f, 0.6f, 0.3f, 0.1f};
-    wcfg.elements.push_back(score_missing);
+    wcfg_scene.elements.push_back(score_missing);
 
     GameStateSnapshot state;
     state.teams[1] = TeamSnapshot{1, "Fire", "#ff0000", 12340, 0, {11}};
     state.teams[2] = TeamSnapshot{2, "Ice", "#0000ff", 9870, 0, {21}};
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
     const auto batch = win.GenerateBatch(state);
 
     ASSERT_EQ(batch.commands.size(), 3u);
@@ -3881,6 +4096,8 @@ TEST(
     ui.templates.push_back(row_tmpl);
 
     WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
     wcfg.id = 92;
     wcfg.rect = {0, 0, 1000, 100};
 
@@ -3889,7 +4106,7 @@ TEST(
     sc.team_index = 0;
     sc.row_template_id = 91;
     sc.rect = {0.0f, 0.0f, 1.0f, 1.0f};
-    wcfg.elements.push_back(sc);
+    wcfg_scene.elements.push_back(sc);
 
     GameStateSnapshot state;
     state.game_type = "SM5";
@@ -3906,6 +4123,7 @@ TEST(
     state.players[11] = p;
 
     VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
 
     // At 25% progress (2000ms of 8000ms), visible region is [0.25*W, W]:
     // yellow [0.25*W, 0.50*W] and red [0.50*W, W].
@@ -3938,5 +4156,96 @@ TEST(
     EXPECT_FLOAT_EQ(batch_late.commands[0].color_rgba[0], 1.0f);
     EXPECT_FLOAT_EQ(batch_late.commands[0].color_rgba[1], 0.0f);
     EXPECT_FLOAT_EQ(batch_late.commands[0].color_rgba[2], 0.0f);
+}
+
+TEST(
+    VisualizationWindowTest,
+    SwitchSceneAndTransitionInterpolatesNamedElements) {
+    UIConfig ui;
+
+    SceneConfig scene_a;
+    scene_a.id = 1;
+    scene_a.name = "In-Game";
+    ElementConfig shared_a;
+    shared_a.type = "user_text";
+    shared_a.name = "shared_title";
+    shared_a.text = "Title";
+    shared_a.rect = {0.1f, 0.1f, 0.2f, 0.1f};
+    ElementConfig old_only;
+    old_only.type = "user_text";
+    old_only.name = "old_only";
+    old_only.text = "Old";
+    old_only.rect = {0.0f, 0.5f, 0.2f, 0.1f};
+    scene_a.elements = {shared_a, old_only};
+
+    SceneConfig scene_b;
+    scene_b.id = 2;
+    scene_b.name = "Post-Game";
+    ElementConfig shared_b = shared_a;
+    shared_b.rect = {0.5f, 0.5f, 0.4f, 0.2f};
+    ElementConfig new_only;
+    new_only.type = "user_text";
+    new_only.name = "new_only";
+    new_only.text = "New";
+    new_only.rect = {0.0f, 0.8f, 0.2f, 0.1f};
+    scene_b.elements = {shared_b, new_only};
+
+    ui.scenes = {scene_a, scene_b};
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.title = "Main";
+    wcfg.rect = {0, 0, 1600, 900};
+    wcfg.scene_id = 1;
+
+    VisualizationWindow win(wcfg, ui);
+    EXPECT_EQ(win.GetActiveSceneId(), 1);
+    EXPECT_FALSE(win.IsTransitioning());
+
+    // Instant switch to scene 2 and back to scene 1
+    EXPECT_TRUE(win.SwitchScene(2));
+    EXPECT_EQ(win.GetActiveSceneId(), 2);
+    EXPECT_FALSE(win.SwitchScene(999));
+    EXPECT_TRUE(win.SwitchScene(1));
+
+    // Transition from scene 1 to scene 2 over 1.0s starting at t = 1000ms
+    EXPECT_TRUE(win.TransitionToScene(2, 1.0f, 1000));
+    EXPECT_TRUE(win.IsTransitioning());
+
+    GameStateSnapshot state;
+    // At midpoint t = 1500ms (alpha = 0.5):
+    // - "old_only" fades out (alpha 0.5)
+    // - "shared_title" is rendered once at interpolated rect [0.3, 0.3, 0.3, 0.15]
+    // - "new_only" fades in (alpha 0.5)
+    const RenderBatch mid = win.GenerateBatch(state, 1500);
+    ASSERT_EQ(mid.commands.size(), 3u);
+
+    auto find_cmd = [&](const std::string& text) -> const RenderCommand* {
+        for (const auto& cmd : mid.commands) {
+            if (cmd.text == text) return &cmd;
+        }
+        return nullptr;
+    };
+
+    const RenderCommand* old_cmd = find_cmd("Old");
+    const RenderCommand* shared_cmd = find_cmd("Title");
+    const RenderCommand* new_cmd = find_cmd("New");
+    ASSERT_NE(old_cmd, nullptr);
+    ASSERT_NE(shared_cmd, nullptr);
+    ASSERT_NE(new_cmd, nullptr);
+
+    EXPECT_FLOAT_EQ(old_cmd->color_rgba[3], 0.5f);
+    EXPECT_FLOAT_EQ(new_cmd->color_rgba[3], 0.5f);
+    EXPECT_FLOAT_EQ(shared_cmd->color_rgba[3], 1.0f);
+    // 1600x900 window -> unit_w = 1600, unit_h = 900
+    EXPECT_FLOAT_EQ(shared_cmd->pixel_rect[0], 0.3f * 1600.0f);
+    EXPECT_FLOAT_EQ(shared_cmd->pixel_rect[1], 0.3f * 900.0f);
+    EXPECT_FLOAT_EQ(shared_cmd->pixel_rect[2], 0.3f * 1600.0f);
+    EXPECT_FLOAT_EQ(shared_cmd->pixel_rect[3], 0.15f * 900.0f);
+
+    // At t = 2000ms, transition completes
+    const RenderBatch end = win.GenerateBatch(state, 2000);
+    EXPECT_FALSE(win.IsTransitioning());
+    ASSERT_EQ(end.commands.size(), 2u);
 }
 

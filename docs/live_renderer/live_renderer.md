@@ -91,11 +91,14 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
 
 ### Top Controls
 
-* **New window**: Opens a modal to create a new visualization window with a
-  title and an optional **Enforce Aspect Ratio** setting.
+* **New window**: Opens a modal to create a new visualization window (with its
+  own initial scene) with a title and an optional **Enforce Aspect Ratio**
+  setting.
+* **New scene**: Opens a modal to create a new reusable scene and opens it for
+  editing.
 * **Previous / Next**: Cycles through configured visualization windows.
 * **Add element**: Opens a modal to insert a new render element into the active
-  window or template (filtered to types valid in the current context).
+  scene or template (filtered to types valid in the current context).
 * **New template**: Opens a modal to create a reusable `scorecard_row`,
   `scorecard_header_row`, `player_profile`, or `player_hud` template and opens
   it for editing.
@@ -109,6 +112,8 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
 * **Global Properties**: Sets the **Default Font** (with a **Select...** font
   picker where supported), **Text Border Alpha** (0.0–1.0, default `1.0`), and
   **Text Border Size** (`Auto` or explicit pixel radius, `0` to disable).
+* **Scenes**: Lists all scenes; click a scene to edit its layout and elements in
+  the active preview window.
 * **Templates**: Lists all templates; click a template to edit its layout,
   **Template Aspect Ratio** (with presets and custom `W : H` inputs; the
   template fills the preview window with the aspect ratio enforced, and in UI
@@ -117,8 +122,10 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   **Border**, **Background**, and template-wide **Shake on Down** (for
   `player_profile` and `scorecard_row`) and **Dim While Down** (for
   `player_profile`).
-* **Active Window**: Displays the active window's ID, title, resolution, and
-  element count, plus **Enforce Aspect Ratio** with presets (`16:9`, `4:3`,
+* **Active Window & Scene**: Displays the active window's ID, title,
+  resolution, **Window Scene** dropdown (to choose which scene the window
+  displays), editable **Scene Name** and element count for the active scene,
+  plus **Enforce Aspect Ratio** with presets (`16:9`, `4:3`,
   `16:10`, `21:9`, `1:1`, `9:16`, `Custom`) and custom `W : H` inputs. When an
   aspect ratio is specified, the window's dimensions are constrained to that
   ratio both in UI Editor Mode and in normal mode.

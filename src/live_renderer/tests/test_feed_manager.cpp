@@ -255,8 +255,12 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     };
 
     UIConfig ui_cfg;
+    SceneConfig scene1;
+    scene1.id = 1;
+    scene1.name = "Scene 1";
     WindowConfig win1;
     win1.id = 1;
+    win1.scene_id = 1;
     ElementConfig feed_el1;
     feed_el1.type = "feed";
     feed_el1.feed_container_name = "Main Arena";
@@ -265,17 +269,21 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     text_el.feed_container_name = "Ignored";
     ElementConfig unnamed_feed;
     unnamed_feed.type = "feed";
-    win1.elements = {feed_el1, text_el, unnamed_feed};
+    scene1.elements = {feed_el1, text_el, unnamed_feed};
 
+    SceneConfig scene2;
+    scene2.id = 2;
+    scene2.name = "Scene 2";
     WindowConfig win2;
     win2.id = 2;
+    win2.scene_id = 2;
     ElementConfig feed_el2;
     feed_el2.type = "feed";
     feed_el2.feed_container_name = "Side View";
     ElementConfig dup_feed;
     dup_feed.type = "feed";
     dup_feed.feed_container_name = "Main Arena";
-    win2.elements = {feed_el2, dup_feed};
+    scene2.elements = {feed_el2, dup_feed};
 
     TemplateConfig tpl;
     tpl.id = 10;
@@ -284,6 +292,7 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     tpl_feed.feed_container_name = "PiP Overlay";
     tpl.elements = {tpl_feed};
 
+    ui_cfg.scenes = {scene1, scene2};
     ui_cfg.windows = {win1, win2};
     ui_cfg.templates = {tpl};
 
@@ -310,35 +319,35 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     EXPECT_TRUE(mgr.AssignFeedToContainer(0, "Main Arena"));
     EXPECT_EQ(ui_changed_count, 1);
     EXPECT_EQ(mgr.GetAssignedContainerForFeed(0), "Main Arena");
-    EXPECT_EQ(ui_cfg.windows[0].elements[0].feed_name, "Cam 1");
-    EXPECT_EQ(ui_cfg.windows[1].elements[1].feed_name, "Cam 1");
+    EXPECT_EQ(ui_cfg.scenes[0].elements[0].feed_name, "Cam 1");
+    EXPECT_EQ(ui_cfg.scenes[1].elements[1].feed_name, "Cam 1");
 
     // Reassign Cam 1 to Side View (clears Main Arena, sets Side View)
     EXPECT_TRUE(mgr.AssignFeedToContainer(0, "Side View"));
     EXPECT_EQ(ui_changed_count, 2);
     EXPECT_EQ(mgr.GetAssignedContainerForFeed(0), "Side View");
-    EXPECT_TRUE(ui_cfg.windows[0].elements[0].feed_name.empty());
-    EXPECT_TRUE(ui_cfg.windows[1].elements[1].feed_name.empty());
-    EXPECT_EQ(ui_cfg.windows[1].elements[0].feed_name, "Cam 1");
+    EXPECT_TRUE(ui_cfg.scenes[0].elements[0].feed_name.empty());
+    EXPECT_TRUE(ui_cfg.scenes[1].elements[1].feed_name.empty());
+    EXPECT_EQ(ui_cfg.scenes[1].elements[0].feed_name, "Cam 1");
 
     // Assign Cam 2 to Side View (replaces Cam 1 in Side View)
     EXPECT_TRUE(mgr.AssignFeedToContainer(1, "Side View"));
     EXPECT_EQ(ui_changed_count, 3);
     EXPECT_TRUE(mgr.GetAssignedContainerForFeed(0).empty());
     EXPECT_EQ(mgr.GetAssignedContainerForFeed(1), "Side View");
-    EXPECT_EQ(ui_cfg.windows[1].elements[0].feed_name, "Cam 2");
+    EXPECT_EQ(ui_cfg.scenes[1].elements[0].feed_name, "Cam 2");
 
     // Clear Cam 2 assignment
     EXPECT_TRUE(mgr.AssignFeedToContainer(1, ""));
     EXPECT_EQ(ui_changed_count, 4);
     EXPECT_TRUE(mgr.GetAssignedContainerForFeed(1).empty());
-    EXPECT_TRUE(ui_cfg.windows[1].elements[0].feed_name.empty());
+    EXPECT_TRUE(ui_cfg.scenes[1].elements[0].feed_name.empty());
 
     // Renaming and removing an assigned feed updates UIConfig (feed & player_hud)
     ElementConfig hud_el;
     hud_el.type = "player_hud";
     hud_el.feed_name = "Cam 1";
-    ui_cfg.windows[0].elements.push_back(hud_el);
+    ui_cfg.scenes[0].elements.push_back(hud_el);
 
     EXPECT_TRUE(mgr.AssignFeedToContainer(0, "PiP Overlay"));
     EXPECT_EQ(ui_cfg.templates[0].elements[0].feed_name, "Cam 1");
@@ -346,12 +355,12 @@ TEST(FeedManagerWindowTest, ListsFeedContainersAndAssignsFeed) {
     mgr.SetDialogFields("Cam 1 Renamed", "rtsp://10.0.0.1/stream1");
     EXPECT_TRUE(mgr.ConfirmFeedDialog());
     EXPECT_EQ(ui_cfg.templates[0].elements[0].feed_name, "Cam 1 Renamed");
-    EXPECT_EQ(ui_cfg.windows[0].elements.back().feed_name, "Cam 1 Renamed");
+    EXPECT_EQ(ui_cfg.scenes[0].elements.back().feed_name, "Cam 1 Renamed");
 
     mgr.OpenEditFeedDialog(0);
     EXPECT_TRUE(mgr.RemoveEditingFeed());
     EXPECT_TRUE(ui_cfg.templates[0].elements[0].feed_name.empty());
-    EXPECT_TRUE(ui_cfg.windows[0].elements.back().feed_name.empty());
+    EXPECT_TRUE(ui_cfg.scenes[0].elements.back().feed_name.empty());
 }
 
 TEST(FeedStreamManagerTest, ConnectsImmediatelyMaintainsAndSharesReaders) {

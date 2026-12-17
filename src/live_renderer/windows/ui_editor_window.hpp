@@ -25,6 +25,7 @@ public:
         std::function<void()> on_save_and_back;
         std::function<void(int window_index)> on_active_window_changed;
         std::function<void(int template_id)> on_active_template_changed;
+        std::function<void(int scene_id)> on_active_scene_changed;
     };
 
     explicit UIEditorWindow(UIConfig& ui_config, std::string ui_config_file = "");
@@ -63,6 +64,10 @@ public:
     void ClickNewTemplate();
     bool ConfirmNewTemplate(const std::string& name, const std::string& type);
     void CancelNewTemplate();
+
+    void ClickNewScene();
+    bool ConfirmNewScene(const std::string& name);
+    void CancelNewScene();
 
     void SelectTemplateForEditing(int template_id);
     void DoneWithTemplate();
@@ -107,6 +112,12 @@ public:
     std::array<float, 2> GetActiveWindowAspectRatio() const;
     bool IsActiveWindowAspectRatioEnforced() const;
     void UpdateWindowDimensions(int window_id, int width, int height);
+    bool SetActiveWindowScene(int scene_id);
+
+    int GetActiveSceneId() const { return active_scene_id_; }
+    void SetActiveSceneId(int scene_id);
+    SceneConfig* GetActiveScene();
+    const SceneConfig* GetActiveScene() const;
 
     int GetSelectedTemplateId() const { return selected_template_id_; }
     bool IsEditingTemplate() const { return selected_template_id_ >= 0; }
@@ -117,10 +128,12 @@ public:
     std::array<float, 2> GetActiveTemplateAspectRatio() const;
 
     bool IsNewWindowModalOpen() const { return show_new_window_modal_; }
+    bool IsNewSceneModalOpen() const { return show_new_scene_modal_; }
     bool IsNewTemplateModalOpen() const { return show_new_template_modal_; }
     bool IsAddElementModalOpen() const { return show_add_element_modal_; }
     bool IsAnyModalOpen() const {
         return show_new_window_modal_ ||
+               show_new_scene_modal_ ||
                show_new_template_modal_ ||
                show_add_element_modal_;
     }
@@ -132,6 +145,7 @@ private:
     struct UndoEntry {
         UIConfig ui_config;
         int active_window_index = 0;
+        int active_scene_id = -1;
         int selected_template_id = -1;
         int selected_element_index = -1;
     };
@@ -144,6 +158,7 @@ private:
 
     void RenderTopControls();
     void RenderGlobalProperties();
+    void RenderScenesListBox();
     void RenderTemplatesListBox();
     void RenderActiveDetails();
     void RenderActiveWindowProperties(WindowConfig& win);
@@ -152,6 +167,7 @@ private:
     void RenderModals();
 
     int GenerateNextWindowId() const;
+    int GenerateNextSceneId() const;
     int GenerateNextTemplateId() const;
 
     UIConfig& ui_config_;
@@ -159,7 +175,8 @@ private:
     Callbacks callbacks_;
 
     int active_window_index_ = 0;
-    int selected_template_id_ = -1; // -1 means viewing/editing windows
+    int active_scene_id_ = -1;
+    int selected_template_id_ = -1; // -1 means viewing/editing scenes
     int selected_element_index_ = -1; // -1 means no element selected
 
     ElementPropertyInspector property_inspector_;
@@ -177,6 +194,10 @@ private:
     bool pending_open_new_template_ = false;
     char new_template_name_buf_[256]{};
     int new_template_type_index_ = 0;
+
+    bool show_new_scene_modal_ = false;
+    bool pending_open_new_scene_ = false;
+    char new_scene_name_buf_[256]{};
 
     bool show_add_element_modal_ = false;
     bool pending_open_add_element_ = false;

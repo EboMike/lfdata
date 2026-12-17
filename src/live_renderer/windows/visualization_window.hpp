@@ -32,7 +32,19 @@ public:
     ~VisualizationWindow() = default;
 
     const WindowConfig& GetConfig() const { return config_; }
-    void SetConfig(const WindowConfig& config) { config_ = config; }
+    void SetConfig(const WindowConfig& config);
+
+    void SetScene(const SceneConfig& scene);
+    bool SwitchScene(int scene_id);
+    bool TransitionToScene(
+        int scene_id,
+        float duration_s,
+        int64_t start_time_ms = -1);
+    void SyncSceneFromUIConfig();
+    bool IsTransitioning() const { return transition_.has_value(); }
+    float GetTransitionProgress(int64_t current_time_ms) const;
+    int GetActiveSceneId() const;
+    const SceneConfig* GetActiveScene() const;
 
     int GetId() const { return config_.id; }
     const std::string& GetTitle() const { return config_.title; }
@@ -239,6 +251,7 @@ private:
         RenderBatch& batch) const;
 
     const TemplateConfig* FindTemplate(int template_id) const;
+    const std::vector<ElementConfig>& GetActiveElements() const;
     ElementConfig ResolveElementFont(const ElementConfig& element) const;
     float ComputeTeamScorecardHeightPx(
         const ElementConfig& element,
@@ -247,8 +260,18 @@ private:
     const MapDefinition* GetOrLoadMapDefinition(
         const std::string& path) const;
 
+    struct SceneTransitionState {
+        SceneConfig from_scene;
+        SceneConfig to_scene;
+        int64_t start_time_ms = 0;
+        int64_t duration_ms = 0;
+        bool start_on_next_frame = false;
+    };
+
     WindowConfig config_;
     const UIConfig& ui_config_;
+    std::optional<SceneConfig> active_scene_;
+    mutable std::optional<SceneTransitionState> transition_;
     std::vector<FeedConfig> feeds_;
     const FeedStreamManager* stream_manager_ = nullptr;
     std::optional<TemplateConfig> preview_template_;

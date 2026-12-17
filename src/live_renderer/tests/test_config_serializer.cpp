@@ -50,17 +50,22 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     tmpl.elements.push_back(el);
     ui.templates.push_back(tmpl);
 
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Arena 1 Scene";
+
     WindowConfig win;
     win.id = 1;
     win.title = "Arena 1";
     win.rect = {50, 50, 1920, 1080};
     win.monitor_id = 1;
+    win.scene_id = scene.id;
 
     ElementConfig timer;
     timer.type = "game_timer";
     timer.rect = {0.4f, 0.0f, 0.2f, 0.1f};
     timer.font_size = 36.0f;
-    win.elements.push_back(timer);
+    scene.elements.push_back(timer);
 
     ElementConfig scorecard;
     scorecard.type = "team_scorecard";
@@ -91,14 +96,14 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     scorecard.team_background.tint_team_color = 0.5f;
     scorecard.team_background.opacity = 0.85f;
     scorecard.team_background.corner_radius = 4.0f;
-    win.elements.push_back(scorecard);
+    scene.elements.push_back(scorecard);
 
     ElementConfig msgs;
     msgs.type = "important_game_messages";
     msgs.lines = 5;
     msgs.display_time = 6.0f;
     msgs.fadeout_time = 1.5f;
-    win.elements.push_back(msgs);
+    scene.elements.push_back(msgs);
 
     ElementConfig img;
     img.type = "user_image";
@@ -109,15 +114,16 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     img.zoom_anchor_y = 0.65f;
     img.aliasing = "nearest";
     img.tint_team_color = 0.75f;
-    win.elements.push_back(img);
+    scene.elements.push_back(img);
 
     ElementConfig movie;
     movie.type = "movie";
     movie.movie_file = "assets/clip.mp4";
     movie.fit = "scale";
     movie.playback_speed = 1.5f;
-    win.elements.push_back(movie);
+    scene.elements.push_back(movie);
 
+    ui.scenes.push_back(scene);
     ui.windows.push_back(win);
 
     std::string path = "test_ui_config.yaml";
@@ -138,85 +144,92 @@ TEST(ConfigSerializerTest, RoundTripUIConfig) {
     ASSERT_EQ(loaded.windows.size(), 1);
     EXPECT_EQ(loaded.windows[0].title, "Arena 1");
     EXPECT_EQ(loaded.windows[0].rect[2], 1920);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 5);
-    EXPECT_EQ(loaded.windows[0].elements[0].type, "game_timer");
-    EXPECT_EQ(loaded.windows[0].elements[1].type, "team_scorecard");
-    EXPECT_EQ(loaded.windows[0].elements[1].sort_order, "role");
+    EXPECT_EQ(loaded.windows[0].scene_id, 1);
+    ASSERT_EQ(loaded.scenes.size(), 1);
+    EXPECT_EQ(loaded.scenes[0].name, "Arena 1 Scene");
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 5);
+    EXPECT_EQ(loaded.scenes[0].elements[0].type, "game_timer");
+    EXPECT_EQ(loaded.scenes[0].elements[1].type, "team_scorecard");
+    EXPECT_EQ(loaded.scenes[0].elements[1].sort_order, "role");
     EXPECT_EQ(
-        loaded.windows[0].elements[1].player_change_animation,
+        loaded.scenes[0].elements[1].player_change_animation,
         "linear");
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].player_animation_duration, 0.4f);
+        loaded.scenes[0].elements[1].player_animation_duration, 0.4f);
     EXPECT_EQ(
-        loaded.windows[0].elements[1].team_change_animation,
+        loaded.scenes[0].elements[1].team_change_animation,
         "ease-in-and-ease-out");
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].team_animation_duration, 0.8f);
+        loaded.scenes[0].elements[1].team_animation_duration, 0.8f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].vertical_spacing, 6.0f);
-    EXPECT_TRUE(loaded.windows[0].elements[1].background.enabled);
-    EXPECT_EQ(loaded.windows[0].elements[1].background.color, "#112233");
+        loaded.scenes[0].elements[1].vertical_spacing, 6.0f);
+    EXPECT_TRUE(loaded.scenes[0].elements[1].background.enabled);
+    EXPECT_EQ(loaded.scenes[0].elements[1].background.color, "#112233");
     EXPECT_EQ(
-        loaded.windows[0].elements[1].background.image_file, "assets/bg.png");
+        loaded.scenes[0].elements[1].background.image_file, "assets/bg.png");
     EXPECT_EQ(
-        loaded.windows[0].elements[1].background.movie_file, "assets/bg.mp4");
-    EXPECT_EQ(loaded.windows[0].elements[1].background.fit, "crop");
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[1].background.zoom, 1.75f);
+        loaded.scenes[0].elements[1].background.movie_file, "assets/bg.mp4");
+    EXPECT_EQ(loaded.scenes[0].elements[1].background.fit, "crop");
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[1].background.zoom, 1.75f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].background.zoom_anchor_x, 0.25f);
+        loaded.scenes[0].elements[1].background.zoom_anchor_x, 0.25f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].background.zoom_anchor_y, 0.8f);
-    EXPECT_EQ(loaded.windows[0].elements[1].background.aliasing, "nearest");
+        loaded.scenes[0].elements[1].background.zoom_anchor_y, 0.8f);
+    EXPECT_EQ(loaded.scenes[0].elements[1].background.aliasing, "nearest");
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].background.playback_speed, 0.5f);
+        loaded.scenes[0].elements[1].background.playback_speed, 0.5f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].background.tint_team_color, 0.8f);
+        loaded.scenes[0].elements[1].background.tint_team_color, 0.8f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].background.opacity, 0.9f);
+        loaded.scenes[0].elements[1].background.opacity, 0.9f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].background.corner_radius, 8.0f);
-    EXPECT_TRUE(loaded.windows[0].elements[1].team_background.enabled);
-    EXPECT_EQ(loaded.windows[0].elements[1].team_background.color, "#445566");
+        loaded.scenes[0].elements[1].background.corner_radius, 8.0f);
+    EXPECT_TRUE(loaded.scenes[0].elements[1].team_background.enabled);
+    EXPECT_EQ(loaded.scenes[0].elements[1].team_background.color, "#445566");
     EXPECT_EQ(
-        loaded.windows[0].elements[1].team_background.image_file,
+        loaded.scenes[0].elements[1].team_background.image_file,
         "assets/team_bg.png");
-    EXPECT_EQ(loaded.windows[0].elements[1].team_background.fit, "scale");
+    EXPECT_EQ(loaded.scenes[0].elements[1].team_background.fit, "scale");
     EXPECT_EQ(
-        loaded.windows[0].elements[1].team_background.aliasing, "bilinear");
+        loaded.scenes[0].elements[1].team_background.aliasing, "bilinear");
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].team_background.tint_team_color, 0.5f);
+        loaded.scenes[0].elements[1].team_background.tint_team_color, 0.5f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].team_background.opacity, 0.85f);
+        loaded.scenes[0].elements[1].team_background.opacity, 0.85f);
     EXPECT_FLOAT_EQ(
-        loaded.windows[0].elements[1].team_background.corner_radius, 4.0f);
-    EXPECT_EQ(loaded.windows[0].elements[2].type, "important_game_messages");
-    EXPECT_EQ(loaded.windows[0].elements[2].lines, 5);
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[2].display_time, 6.0f);
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[2].fadeout_time, 1.5f);
+        loaded.scenes[0].elements[1].team_background.corner_radius, 4.0f);
+    EXPECT_EQ(loaded.scenes[0].elements[2].type, "important_game_messages");
+    EXPECT_EQ(loaded.scenes[0].elements[2].lines, 5);
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[2].display_time, 6.0f);
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[2].fadeout_time, 1.5f);
 
-    EXPECT_EQ(loaded.windows[0].elements[3].type, "user_image");
-    EXPECT_EQ(loaded.windows[0].elements[3].image_file, "assets/logo.png");
-    EXPECT_EQ(loaded.windows[0].elements[3].fit, "crop");
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].zoom, 2.5f);
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].zoom_anchor_x, 0.35f);
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].zoom_anchor_y, 0.65f);
-    EXPECT_EQ(loaded.windows[0].elements[3].aliasing, "nearest");
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[3].tint_team_color, 0.75f);
+    EXPECT_EQ(loaded.scenes[0].elements[3].type, "user_image");
+    EXPECT_EQ(loaded.scenes[0].elements[3].image_file, "assets/logo.png");
+    EXPECT_EQ(loaded.scenes[0].elements[3].fit, "crop");
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[3].zoom, 2.5f);
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[3].zoom_anchor_x, 0.35f);
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[3].zoom_anchor_y, 0.65f);
+    EXPECT_EQ(loaded.scenes[0].elements[3].aliasing, "nearest");
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[3].tint_team_color, 0.75f);
 
-    EXPECT_EQ(loaded.windows[0].elements[4].type, "movie");
-    EXPECT_EQ(loaded.windows[0].elements[4].movie_file, "assets/clip.mp4");
-    EXPECT_EQ(loaded.windows[0].elements[4].fit, "scale");
-    EXPECT_FLOAT_EQ(loaded.windows[0].elements[4].playback_speed, 1.5f);
+    EXPECT_EQ(loaded.scenes[0].elements[4].type, "movie");
+    EXPECT_EQ(loaded.scenes[0].elements[4].movie_file, "assets/clip.mp4");
+    EXPECT_EQ(loaded.scenes[0].elements[4].fit, "scale");
+    EXPECT_FLOAT_EQ(loaded.scenes[0].elements[4].playback_speed, 1.5f);
 
     std::filesystem::remove(path);
 }
 
 TEST(ConfigSerializerTest, RoundTripPaddingAndMargin) {
     UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Test Insets";
     WindowConfig win;
     win.id = 1;
     win.title = "Test Insets";
     win.rect = {0, 0, 1280, 720};
+    win.scene_id = 1;
 
     ElementConfig el;
     el.type = "user_text";
@@ -224,7 +237,8 @@ TEST(ConfigSerializerTest, RoundTripPaddingAndMargin) {
     el.rect = {0.1f, 0.2f, 0.3f, 0.4f};
     el.padding = {0.01f, 0.02f, 0.03f, 0.04f};
     el.margin = {0.05f, 0.06f, 0.07f, 0.08f};
-    win.elements.push_back(el);
+    scene.elements.push_back(el);
+    ui.scenes.push_back(scene);
     ui.windows.push_back(win);
 
     std::string path = "test_insets_config.yaml";
@@ -233,8 +247,9 @@ TEST(ConfigSerializerTest, RoundTripPaddingAndMargin) {
     UIConfig loaded;
     EXPECT_TRUE(ConfigSerializer::LoadUIConfig(path, loaded));
     ASSERT_EQ(loaded.windows.size(), 1);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 1);
-    const auto& loaded_el = loaded.windows[0].elements[0];
+    ASSERT_EQ(loaded.scenes.size(), 1);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 1);
+    const auto& loaded_el = loaded.scenes[0].elements[0];
     EXPECT_FLOAT_EQ(loaded_el.padding.left, 0.01f);
     EXPECT_FLOAT_EQ(loaded_el.padding.right, 0.02f);
     EXPECT_FLOAT_EQ(loaded_el.padding.up, 0.03f);
@@ -434,10 +449,14 @@ TEST(ConfigSerializerTest, RoundTripSelectedCompetitionSlugInPreferences) {
 TEST(ConfigSerializerTest, RoundTripFeedElement) {
     const std::string ui_path = "test_feed_ui.yaml";
     UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Feed Scene";
     WindowConfig win;
     win.id = 1;
     win.title = "Feed Window";
     win.rect = {0, 0, 1280, 720};
+    win.scene_id = 1;
 
     ElementConfig feed_el;
     feed_el.type = "feed";
@@ -445,7 +464,8 @@ TEST(ConfigSerializerTest, RoundTripFeedElement) {
     feed_el.feed_container_name = "MainStream";
     feed_el.fit = "crop";
     feed_el.opacity = 0.8f;
-    win.elements.push_back(feed_el);
+    scene.elements.push_back(feed_el);
+    ui.scenes.push_back(scene);
     ui.windows.push_back(win);
 
     ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
@@ -454,8 +474,9 @@ TEST(ConfigSerializerTest, RoundTripFeedElement) {
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
     ASSERT_EQ(loaded.windows.size(), 1u);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 1u);
-    const auto& loaded_el = loaded.windows[0].elements[0];
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 1u);
+    const auto& loaded_el = loaded.scenes[0].elements[0];
     EXPECT_EQ(loaded_el.type, "feed");
     EXPECT_EQ(loaded_el.feed_name, "Arena Cam 1");
     EXPECT_EQ(loaded_el.feed_container_name, "MainStream");
@@ -468,10 +489,14 @@ TEST(ConfigSerializerTest, RoundTripFeedElement) {
 TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     const std::string ui_path = "test_border_ui.yaml";
     UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Border Scene";
     WindowConfig win;
     win.id = 1;
     win.title = "Border Window";
     win.rect = {0, 0, 1280, 720};
+    win.scene_id = 1;
 
     ElementConfig el;
     el.type = "user_text";
@@ -482,7 +507,8 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     el.border.roundness = 0.03f;
     el.border.tint_team_color = 0.8f;
     el.text_tint_team_color = 0.4f;
-    win.elements.push_back(el);
+    scene.elements.push_back(el);
+    ui.scenes.push_back(scene);
     ui.windows.push_back(win);
 
     ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
@@ -491,15 +517,16 @@ TEST(ConfigSerializerTest, RoundTripElementBorderConfig) {
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
     ASSERT_EQ(loaded.windows.size(), 1u);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 1u);
-    const auto& b = loaded.windows[0].elements[0].border;
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 1u);
+    const auto& b = loaded.scenes[0].elements[0].border;
     EXPECT_EQ(b.color, "#ff8800");
     EXPECT_FLOAT_EQ(b.thickness, 0.015f);
     EXPECT_FLOAT_EQ(b.hardness, 0.25f);
     EXPECT_FLOAT_EQ(b.roundness, 0.03f);
     EXPECT_FLOAT_EQ(b.tint_team_color, 0.8f);
-    ASSERT_TRUE(loaded.windows[0].elements[0].text_tint_team_color.has_value());
-    EXPECT_FLOAT_EQ(*loaded.windows[0].elements[0].text_tint_team_color, 0.4f);
+    ASSERT_TRUE(loaded.scenes[0].elements[0].text_tint_team_color.has_value());
+    EXPECT_FLOAT_EQ(*loaded.scenes[0].elements[0].text_tint_team_color, 0.4f);
 
     std::filesystem::remove(ui_path);
 }
@@ -625,22 +652,28 @@ TEST(ConfigSerializerTest, RoundTripTextBorderOptions) {
     ui.text_border_alpha = 0.45f;
     ui.text_border_size = 1.25f;
 
+    SceneConfig sc;
+    sc.id = 1;
+    sc.name = "Main";
+
     WindowConfig wcfg;
     wcfg.id = 1;
     wcfg.title = "Main";
+    wcfg.scene_id = 1;
 
     ElementConfig el_default;
     el_default.type = "user_text";
     el_default.text = "Default";
-    wcfg.elements.push_back(el_default);
+    sc.elements.push_back(el_default);
 
     ElementConfig el_override;
     el_override.type = "user_text";
     el_override.text = "Override";
     el_override.text_border_alpha = 0.2f;
     el_override.text_border_size = 0.0f;
-    wcfg.elements.push_back(el_override);
+    sc.elements.push_back(el_override);
 
+    ui.scenes.push_back(sc);
     ui.windows.push_back(wcfg);
 
     ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
@@ -651,13 +684,14 @@ TEST(ConfigSerializerTest, RoundTripTextBorderOptions) {
     EXPECT_FLOAT_EQ(loaded.text_border_alpha, 0.45f);
     EXPECT_FLOAT_EQ(loaded.text_border_size, 1.25f);
     ASSERT_EQ(loaded.windows.size(), 1u);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 2u);
-    EXPECT_FALSE(loaded.windows[0].elements[0].text_border_alpha.has_value());
-    EXPECT_FALSE(loaded.windows[0].elements[0].text_border_size.has_value());
-    ASSERT_TRUE(loaded.windows[0].elements[1].text_border_alpha.has_value());
-    ASSERT_TRUE(loaded.windows[0].elements[1].text_border_size.has_value());
-    EXPECT_FLOAT_EQ(*loaded.windows[0].elements[1].text_border_alpha, 0.2f);
-    EXPECT_FLOAT_EQ(*loaded.windows[0].elements[1].text_border_size, 0.0f);
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 2u);
+    EXPECT_FALSE(loaded.scenes[0].elements[0].text_border_alpha.has_value());
+    EXPECT_FALSE(loaded.scenes[0].elements[0].text_border_size.has_value());
+    ASSERT_TRUE(loaded.scenes[0].elements[1].text_border_alpha.has_value());
+    ASSERT_TRUE(loaded.scenes[0].elements[1].text_border_size.has_value());
+    EXPECT_FLOAT_EQ(*loaded.scenes[0].elements[1].text_border_alpha, 0.2f);
+    EXPECT_FLOAT_EQ(*loaded.scenes[0].elements[1].text_border_size, 0.0f);
 
     std::filesystem::remove(ui_path);
 }
@@ -665,9 +699,13 @@ TEST(ConfigSerializerTest, RoundTripTextBorderOptions) {
 TEST(ConfigSerializerTest, RoundTripTopLevelTeamLogoWithTeamIndex) {
     const std::string ui_path = "test_team_logo_ui.yaml";
     UIConfig ui;
+    SceneConfig sc;
+    sc.id = 1;
+    sc.name = "Main";
     WindowConfig wcfg;
     wcfg.id = 1;
     wcfg.title = "Main";
+    wcfg.scene_id = 1;
 
     ElementConfig logo_el;
     logo_el.type = "team_logo";
@@ -675,7 +713,8 @@ TEST(ConfigSerializerTest, RoundTripTopLevelTeamLogoWithTeamIndex) {
     logo_el.fit = "scale";
     logo_el.opacity = 0.85f;
     logo_el.image_file = "assets/fallback_logo.png";
-    wcfg.elements.push_back(logo_el);
+    sc.elements.push_back(logo_el);
+    ui.scenes.push_back(sc);
     ui.windows.push_back(wcfg);
 
     ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
@@ -684,8 +723,9 @@ TEST(ConfigSerializerTest, RoundTripTopLevelTeamLogoWithTeamIndex) {
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
     ASSERT_EQ(loaded.windows.size(), 1u);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 1u);
-    const auto& el = loaded.windows[0].elements[0];
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 1u);
+    const auto& el = loaded.scenes[0].elements[0];
     EXPECT_EQ(el.type, "team_logo");
     EXPECT_EQ(el.team_index, 1);
     EXPECT_EQ(el.fit, "scale");
@@ -782,24 +822,29 @@ TEST(ConfigSerializerTest, RoundTripTopLevelPlayerHudElement) {
     tmpl.type = "player_hud";
     ui.templates.push_back(tmpl);
 
+    SceneConfig sc;
+    sc.id = 1;
+    sc.name = "Main";
     WindowConfig win;
     win.id = 1;
     win.title = "Main";
+    win.scene_id = 1;
 
     ElementConfig hud_focus;
     hud_focus.type = "player_hud";
     hud_focus.player_hud_template_id = 12;
     hud_focus.focus_player_index = 1;
     hud_focus.rect = {0.0f, 0.0f, 0.5f, 1.0f};
-    win.elements.push_back(hud_focus);
+    sc.elements.push_back(hud_focus);
 
     ElementConfig hud_feed;
     hud_feed.type = "player_hud";
     hud_feed.player_hud_template_id = 12;
     hud_feed.feed_name = "GoPro 1";
     hud_feed.rect = {0.5f, 0.0f, 0.5f, 1.0f};
-    win.elements.push_back(hud_feed);
+    sc.elements.push_back(hud_feed);
 
+    ui.scenes.push_back(sc);
     ui.windows.push_back(win);
     ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
 
@@ -807,15 +852,16 @@ TEST(ConfigSerializerTest, RoundTripTopLevelPlayerHudElement) {
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
     ASSERT_EQ(loaded.windows.size(), 1u);
-    ASSERT_EQ(loaded.windows[0].elements.size(), 2u);
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 2u);
 
-    const auto& l_focus = loaded.windows[0].elements[0];
+    const auto& l_focus = loaded.scenes[0].elements[0];
     EXPECT_EQ(l_focus.type, "player_hud");
     EXPECT_EQ(l_focus.player_hud_template_id, 12);
     EXPECT_EQ(l_focus.focus_player_index, 1);
     EXPECT_TRUE(l_focus.feed_name.empty());
 
-    const auto& l_feed = loaded.windows[0].elements[1];
+    const auto& l_feed = loaded.scenes[0].elements[1];
     EXPECT_EQ(l_feed.type, "player_hud");
     EXPECT_EQ(l_feed.player_hud_template_id, 12);
     EXPECT_EQ(l_feed.focus_player_index, -1);
@@ -906,6 +952,49 @@ TEST(ConfigSerializerTest, RoundTripPlayerHudPlayerEventsConfig) {
     EXPECT_FLOAT_EQ(l.fadeout_time, 0.75f);
     EXPECT_FLOAT_EQ(l.vertical_spacing, 0.01f);
     EXPECT_EQ(l.alignment, "right");
+
+    std::filesystem::remove(ui_path);
+}
+
+TEST(ConfigSerializerTest, MigratesLegacyWindowElementsToScenes) {
+    const std::string ui_path = "test_legacy_windows_ui.yaml";
+    {
+        std::ofstream fout(ui_path);
+        fout << "templates: []\n"
+             << "windows:\n"
+             << "  - id: 1\n"
+             << "    title: Main Window\n"
+             << "    rect: [10, 20, 1280, 720]\n"
+             << "    elements:\n"
+             << "      - type: game_timer\n"
+             << "        name: timer_el\n"
+             << "  - id: 2\n"
+             << "    title: Side Window\n"
+             << "    rect: [30, 40, 800, 600]\n"
+             << "    elements:\n"
+             << "      - type: user_text\n"
+             << "        text: Hello\n";
+    }
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.windows.size(), 2u);
+    ASSERT_EQ(loaded.scenes.size(), 2u);
+
+    EXPECT_EQ(loaded.windows[0].scene_id, 1);
+    EXPECT_EQ(loaded.scenes[0].id, 1);
+    EXPECT_EQ(loaded.scenes[0].name, "Main Window");
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 1u);
+    EXPECT_EQ(loaded.scenes[0].elements[0].type, "game_timer");
+    EXPECT_EQ(loaded.scenes[0].elements[0].name, "timer_el");
+
+    EXPECT_EQ(loaded.windows[1].scene_id, 2);
+    EXPECT_EQ(loaded.scenes[1].id, 2);
+    EXPECT_EQ(loaded.scenes[1].name, "Side Window");
+    ASSERT_EQ(loaded.scenes[1].elements.size(), 1u);
+    EXPECT_EQ(loaded.scenes[1].elements[0].type, "user_text");
+    EXPECT_EQ(loaded.scenes[1].elements[0].text, "Hello");
 
     std::filesystem::remove(ui_path);
 }

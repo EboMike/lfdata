@@ -20,8 +20,8 @@ std::vector<ElementConfig>& UIEditorWindow::GetActiveElements() {
         }
         return empty_elements;
     }
-    if (active_window_index_ >= 0 && active_window_index_ < static_cast<int>(ui_config_.windows.size())) {
-        return ui_config_.windows[active_window_index_].elements;
+    if (SceneConfig* scene = GetActiveScene()) {
+        return scene->elements;
     }
     return empty_elements;
 }
@@ -38,8 +38,8 @@ const std::vector<ElementConfig>& UIEditorWindow::GetActiveElements() const {
         }
         return empty_elements;
     }
-    if (active_window_index_ >= 0 && active_window_index_ < static_cast<int>(ui_config_.windows.size())) {
-        return ui_config_.windows[active_window_index_].elements;
+    if (const SceneConfig* scene = GetActiveScene()) {
+        return scene->elements;
     }
     return empty_elements;
 }

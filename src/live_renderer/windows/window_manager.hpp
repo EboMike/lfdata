@@ -74,7 +74,22 @@ public:
         bool is_editor_mode,
         int active_editor_window_index,
         int active_editor_template_id,
-        int selected_element_index = -1);
+        int selected_element_index = -1,
+        int active_editor_scene_id = -1);
+
+    /**
+     * @brief Switches the visualization window at index to show the given scene.
+     */
+    bool SwitchWindowScene(size_t index, int scene_id);
+
+    /**
+     * @brief Transitions the visualization window at index to the given scene.
+     */
+    bool TransitionWindowScene(
+        size_t index,
+        int scene_id,
+        float duration_s,
+        int64_t start_time_ms = -1);
 
     /**
      * @brief Gets the number of managed visualization windows.

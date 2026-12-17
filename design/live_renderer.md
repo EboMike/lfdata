@@ -747,6 +747,16 @@ A list of template definitions. For each one:
 - Margin, padding, border, and background (same box model as UI elements)
 - List of render elements
 
+### Scenes
+
+A list of UI scene definitions. Each scene is a reusable UI layout that can be
+shown by a window (and switched or transitioned between). For each one:
+
+- Scene ID (numerical primary key)
+- Scene name (Display name)
+- List of render elements (elements with matching non-empty `name` across two
+  scenes are matched and interpolated during scene transitions)
+
 ### Windows
 
 A list of windows to render. For each one:
@@ -759,7 +769,8 @@ A list of windows to render. For each one:
   mode)
 - Preferred monitor ID, if available (depends on the host OS, and whether
   physical devices have permanent IDs)
-- List of render elements
+- Scene ID (`scene_id` referencing a scene in `scenes`; legacy configs with
+  `elements` directly on a window are migrated to a dedicated scene on load)
 
 ## Main configuration file
 
@@ -961,20 +972,24 @@ In this mode, only one UI window is shown at a time.
 
 It has the following buttons:
 
-- **New window**: Creates a new window. Opens a modal dialog to ask for the name
-  of the window title.
+- **New window**: Creates a new window (and an initial scene for it). Opens a
+  modal dialog to ask for the name of the window title.
+- **New scene**: Creates a new scene. Opens a modal dialog to ask for the scene
+  name.
 - **Next**: Cycles to the next window to be the one visible.
 - **Previous**: Cycles to the previous window to be the one visible.
-- **Add element**: Adds a new render element.
+- **Add element**: Adds a new render element to the active scene or template.
 - **New template**: Creates a new template. Opens a modal dialog to ask for the
   template name, and a dropbox with possible template types.
 - **Save & Exit**: Saves all changes and goes back to the main view. Closing the
   UI editor window is equivalent to clicking "Save & Exit".
 
-There is also a list box with all templates. Clicking on one will hide all
-windows and only show that template so it can be edited. While editing
-templates, the following buttons are disabled: "New window", "next", "previous",
-"new template". "Save & Exit" will change to "Done with template".
+There is also a list box with all scenes (clicking one selects it for editing in
+the active preview window) and a list box with all templates. Clicking on a
+template will hide all windows and only show that template so it can be edited.
+While editing templates, the following buttons are disabled: "New window", "New
+scene", "next", "previous", "new template". "Save & Exit" will change to "Done
+with template".
 
 There is also a list box with all elements in the current window. Selecting them
 highlights them in the window, and shows all their properties and allows them to

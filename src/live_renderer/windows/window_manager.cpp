@@ -543,6 +543,34 @@ void WindowManager::SyncWithConfig(const UIConfig& ui_config) {
     }
 }
 
+bool WindowManager::SwitchWindowScene(size_t index, int scene_id) {
+    if (index >= instances_.size() || !instances_[index].vis_window) {
+        return false;
+    }
+    const bool ok = instances_[index].vis_window->SwitchScene(scene_id);
+    if (ok && index < windows_.size() && windows_[index]) {
+        windows_[index]->SwitchScene(scene_id);
+    }
+    return ok;
+}
+
+bool WindowManager::TransitionWindowScene(
+    size_t index,
+    int scene_id,
+    float duration_s,
+    int64_t start_time_ms) {
+    if (index >= instances_.size() || !instances_[index].vis_window) {
+        return false;
+    }
+    const bool ok = instances_[index].vis_window->TransitionToScene(
+        scene_id, duration_s, start_time_ms);
+    if (ok && index < windows_.size() && windows_[index]) {
+        windows_[index]->TransitionToScene(
+            scene_id, duration_s, start_time_ms);
+    }
+    return ok;
+}
+
 void WindowManager::SyncTemplateWindow(
     int active_template_id, const TemplateConfig* tmpl) {
     if (active_template_id < 0 || tmpl == nullptr) {
@@ -609,7 +637,6 @@ void WindowManager::SyncTemplateWindow(
         cfg.title = tmpl->name;
         cfg.rect = {x, y, w, h};
         cfg.aspect_ratio = tmpl->aspect_ratio;
-        cfg.elements = tmpl->elements;
 
         template_instance_ = std::make_unique<WindowInstance>();
         template_instance_->id = -1000;
@@ -634,7 +661,6 @@ void WindowManager::SyncTemplateWindow(
             cfg.rect[3] = cur_h;
         }
         cfg.aspect_ratio = tmpl->aspect_ratio;
-        cfg.elements = tmpl->elements;
         template_instance_->vis_window->SetConfig(cfg);
         template_instance_->vis_window->SetPreviewTemplate(*tmpl);
         EnforceInstanceAspectRatio(
@@ -713,10 +739,11 @@ bool WindowManager::HandleEvent(
                     ref_h);
                 if (handled) {
                     editor_window->SetSelectedElementIndex(sel_idx);
-                    WindowConfig cfg =
-                        template_instance_->vis_window->GetConfig();
-                    cfg.elements = elements;
-                    template_instance_->vis_window->SetConfig(cfg);
+                    if (TemplateConfig* tmpl =
+                            editor_window->GetActiveTemplate()) {
+                        template_instance_->vis_window->SetPreviewTemplate(
+                            *tmpl);
+                    }
                     return true;
                 }
             }
@@ -1009,7 +1036,8 @@ void WindowManager::RenderAllWindows(
     bool is_editor_mode,
     int active_editor_window_index,
     int active_editor_template_id,
-    int selected_element_index) {
+    int selected_element_index,
+    int active_editor_scene_id) {
     const auto now_steady =
         std::chrono::steady_clock::now().time_since_epoch();
     const int64_t now_ms =
@@ -1031,7 +1059,6 @@ void WindowManager::RenderAllWindows(
                 WindowConfig cfg =
                     template_instance_->vis_window->GetConfig();
                 cfg.aspect_ratio = tmpl->aspect_ratio;
-                cfg.elements = tmpl->elements;
                 template_instance_->vis_window->SetConfig(cfg);
                 template_instance_->vis_window->SetPreviewTemplate(*tmpl);
                 EnforceInstanceAspectRatio(
@@ -1075,7 +1102,11 @@ void WindowManager::RenderAllWindows(
             if (i < ui_config_.windows.size()) {
                 const int prev_w = inst.vis_window->GetWidth();
                 const int prev_h = inst.vis_window->GetHeight();
-                inst.vis_window->SetConfig(ui_config_.windows[i]);
+                WindowConfig cfg = ui_config_.windows[i];
+                if (active_editor_scene_id >= 0) {
+                    cfg.scene_id = active_editor_scene_id;
+                }
+                inst.vis_window->SetConfig(cfg);
                 if (prev_w > 0 && prev_h > 0) {
                     inst.vis_window->SetDimensions(prev_w, prev_h);
                 }

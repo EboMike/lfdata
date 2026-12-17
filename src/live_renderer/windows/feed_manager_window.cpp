@@ -30,8 +30,8 @@ constexpr float kCellDropdownPadding = 8.0f;
 
 template <typename Callback>
 void ForEachFeedNamedElement(UIConfig& ui_config, Callback&& cb) {
-    for (auto& win : ui_config.windows) {
-        for (auto& el : win.elements) {
+    for (auto& scene : ui_config.scenes) {
+        for (auto& el : scene.elements) {
             if (el.type == "feed" || el.type == "player_hud") {
                 cb(el);
             }
@@ -48,8 +48,8 @@ void ForEachFeedNamedElement(UIConfig& ui_config, Callback&& cb) {
 
 template <typename Callback>
 void ForEachFeedElement(UIConfig& ui_config, Callback&& cb) {
-    for (auto& win : ui_config.windows) {
-        for (auto& el : win.elements) {
+    for (auto& scene : ui_config.scenes) {
+        for (auto& el : scene.elements) {
             if (el.type == "feed") {
                 cb(el);
             }
@@ -66,8 +66,8 @@ void ForEachFeedElement(UIConfig& ui_config, Callback&& cb) {
 
 template <typename Callback>
 void ForEachFeedElement(const UIConfig& ui_config, Callback&& cb) {
-    for (const auto& win : ui_config.windows) {
-        for (const auto& el : win.elements) {
+    for (const auto& scene : ui_config.scenes) {
+        for (const auto& el : scene.elements) {
             if (el.type == "feed") {
                 cb(el);
             }

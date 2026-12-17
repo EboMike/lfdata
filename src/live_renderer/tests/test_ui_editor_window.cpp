@@ -134,8 +134,9 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
     EXPECT_TRUE(editor.IsAddElementModalOpen());
     EXPECT_TRUE(editor.ConfirmAddElement("game_timer"));
     EXPECT_FALSE(editor.IsAddElementModalOpen());
-    ASSERT_FALSE(ui.windows[editor.GetActiveWindowIndex()].elements.empty());
-    EXPECT_EQ(ui.windows[editor.GetActiveWindowIndex()].elements.back().type, "game_timer");
+    ASSERT_NE(editor.GetActiveScene(), nullptr);
+    ASSERT_FALSE(editor.GetActiveScene()->elements.empty());
+    EXPECT_EQ(editor.GetActiveScene()->elements.back().type, "game_timer");
 
     // Switch to scorecard_row template context
     editor.SelectTemplateForEditing(1);
@@ -264,8 +265,9 @@ TEST(UIEditorWindowTest, SelectElementAndInspectProperties) {
     el->color = "#ff8800";
     el->rect = {0.1f, 0.2f, 0.5f, 0.15f};
 
-    // Verify properties updated on underlying window element
-    const auto& active_win_elems = ui.windows[editor.GetActiveWindowIndex()].elements;
+    // Verify properties updated on underlying scene element
+    ASSERT_NE(editor.GetActiveScene(), nullptr);
+    const auto& active_win_elems = editor.GetActiveScene()->elements;
     ASSERT_EQ(active_win_elems.size(), 1u);
     EXPECT_EQ(active_win_elems[0].text, "Live Match Countdown");
     EXPECT_FLOAT_EQ(active_win_elems[0].font_size, 36.0f);
@@ -627,11 +629,13 @@ TEST(UIEditorWindowTest, UndoRestoresWindowAndTemplateContextAndCallbacks) {
 
 TEST(UIEditorWindowTest, CoalescesInteractionEditsIntoSingleUndoStep) {
     UIConfig ui;
-    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}};
+    SceneConfig s1{1, "Scene 1"};
+    WindowConfig w1{1, "Window 1", {0, 0, 1280, 720}, -1, 1};
     ElementConfig el;
     el.type = "user_text";
     el.rect = {0.10f, 0.10f, 0.20f, 0.10f};
-    w1.elements.push_back(el);
+    s1.elements.push_back(el);
+    ui.scenes = {s1};
     ui.windows = {w1};
 
     UIEditorWindow editor(ui);
@@ -646,15 +650,15 @@ TEST(UIEditorWindowTest, CoalescesInteractionEditsIntoSingleUndoStep) {
 
     // Multi-step drag ends as a single undo entry
     editor.BeginInteractionEdit();
-    ui.windows[0].elements[0].rect[0] = 0.25f;
-    ui.windows[0].elements[0].rect[1] = 0.30f;
-    ui.windows[0].elements[0].rect[0] = 0.45f;
+    ui.scenes[0].elements[0].rect[0] = 0.25f;
+    ui.scenes[0].elements[0].rect[1] = 0.30f;
+    ui.scenes[0].elements[0].rect[0] = 0.45f;
     editor.EndInteractionEdit();
 
     EXPECT_EQ(editor.GetUndoStackSize(), 1u);
     EXPECT_TRUE(editor.Undo());
-    EXPECT_FLOAT_EQ(ui.windows[0].elements[0].rect[0], 0.10f);
-    EXPECT_FLOAT_EQ(ui.windows[0].elements[0].rect[1], 0.10f);
+    EXPECT_FLOAT_EQ(ui.scenes[0].elements[0].rect[0], 0.10f);
+    EXPECT_FLOAT_EQ(ui.scenes[0].elements[0].rect[1], 0.10f);
     EXPECT_FALSE(editor.CanUndo());
 }
 
@@ -816,12 +820,43 @@ TEST(UIEditorWindowTest, PlayerHudTemplateTypeAndDowntimeBarElement) {
         std::find(top_types.begin(), top_types.end(), "player_hud"),
         top_types.end());
     EXPECT_TRUE(editor.ConfirmAddElement("player_hud"));
-    ASSERT_FALSE(ui.windows[editor.GetActiveWindowIndex()].elements.empty());
-    const auto& top_hud =
-        ui.windows[editor.GetActiveWindowIndex()].elements.back();
+    ASSERT_NE(editor.GetActiveScene(), nullptr);
+    ASSERT_FALSE(editor.GetActiveScene()->elements.empty());
+    const auto& top_hud = editor.GetActiveScene()->elements.back();
     EXPECT_EQ(top_hud.type, "player_hud");
     EXPECT_FLOAT_EQ(top_hud.rect[0], 0.0f);
     EXPECT_FLOAT_EQ(top_hud.rect[1], 0.0f);
     EXPECT_FLOAT_EQ(top_hud.rect[2], 1.0f);
     EXPECT_FLOAT_EQ(top_hud.rect[3], 1.0f);
+}
+
+TEST(UIEditorWindowTest, CreateAndAssignScenesWithUndo) {
+    UIConfig ui;
+    UIEditorWindow editor(ui);
+    ASSERT_EQ(ui.scenes.size(), 1u);
+    ASSERT_EQ(ui.windows.size(), 1u);
+    EXPECT_EQ(ui.windows[0].scene_id, ui.scenes[0].id);
+    EXPECT_EQ(editor.GetActiveSceneId(), ui.scenes[0].id);
+
+    editor.ClickNewScene();
+    EXPECT_TRUE(editor.IsNewSceneModalOpen());
+    EXPECT_FALSE(editor.ConfirmNewScene(""));
+    EXPECT_TRUE(editor.ConfirmNewScene("Intermission Scene"));
+    EXPECT_FALSE(editor.IsNewSceneModalOpen());
+    ASSERT_EQ(ui.scenes.size(), 2u);
+    const int intermission_id = ui.scenes[1].id;
+    EXPECT_EQ(editor.GetActiveSceneId(), intermission_id);
+
+    // Adding an element adds to the active scene
+    EXPECT_TRUE(editor.ConfirmAddElement("user_text"));
+    ASSERT_EQ(ui.scenes[1].elements.size(), 1u);
+    EXPECT_TRUE(ui.scenes[0].elements.empty());
+
+    // Assign the new scene to the active window
+    EXPECT_TRUE(editor.SetActiveWindowScene(intermission_id));
+    EXPECT_EQ(ui.windows[0].scene_id, intermission_id);
+
+    // Undo restores window's previous scene assignment
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_EQ(ui.windows[0].scene_id, ui.scenes[0].id);
 }
