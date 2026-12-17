@@ -116,6 +116,7 @@ set(CORE_SOURCES
     feeds/rtsp_feed_reader.cpp
     audio/audio_mixer.cpp
     audio/audio_output.cpp
+    audio/sdl_audio_output.cpp
     windows/ui_editor_window.cpp
     windows/ui_editor_window_elements.cpp
     windows/ui_editor_interaction.cpp

@@ -1389,6 +1389,7 @@ void MainControlWindow::ClickStreamControl() {
 }
 
 void MainControlWindow::OpenStreamControlDialog() {
+    RefreshAvailableAudioDevices();
     show_stream_control_modal_ = true;
     pending_open_stream_control_modal_ = true;
 }
@@ -1571,6 +1572,13 @@ void MainControlWindow::RenderStreamControlModal() {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
+        ImGui::TextUnformatted("Audio");
+        ImGui::Spacing();
+        RenderAudioOutputSelector();
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
 
         if (ImGui::Button("Close", ImVec2(120.0f, 0.0f))) {
             CloseStreamControlDialog();
@@ -1580,6 +1588,92 @@ void MainControlWindow::RenderStreamControlModal() {
     }
     if (!modal_open && show_stream_control_modal_) {
         CloseStreamControlDialog();
+    }
+}
+
+void MainControlWindow::SetAudioOutput(IAudioOutput* audio_output) {
+    audio_output_ = audio_output;
+    if (audio_output_ != nullptr) {
+        selected_audio_device_ = audio_output_->GetDeviceName();
+        RefreshAvailableAudioDevices();
+    }
+}
+
+void MainControlWindow::RefreshAvailableAudioDevices() {
+    if (audio_output_ != nullptr) {
+        available_audio_devices_ = audio_output_->GetAvailableDevices();
+    }
+}
+
+void MainControlWindow::SetAvailableAudioDevices(
+    const std::vector<std::string>& devices) {
+    available_audio_devices_ = devices;
+}
+
+bool MainControlWindow::SelectAudioOutputDevice(
+    const std::string& device_name) {
+    audio_output_error_message_.clear();
+    if (audio_output_ != nullptr) {
+        if (!audio_output_->SetDevice(device_name)) {
+            audio_output_error_message_ = audio_output_->GetLastError();
+            return false;
+        }
+        selected_audio_device_ = audio_output_->GetDeviceName();
+    } else {
+        selected_audio_device_ = device_name;
+    }
+
+    if (on_audio_device_changed_callback_) {
+        on_audio_device_changed_callback_(selected_audio_device_);
+    }
+    return true;
+}
+
+std::string MainControlWindow::GetAudioOutputDeviceDropdownText() const {
+    if (selected_audio_device_.empty()) {
+        return "System Default";
+    }
+    for (const auto& device : available_audio_devices_) {
+        if (device == selected_audio_device_) {
+            return selected_audio_device_;
+        }
+    }
+    return selected_audio_device_ + " (Unavailable)";
+}
+
+void MainControlWindow::SetOnAudioDeviceChangedCallback(
+    std::function<void(const std::string&)> callback) {
+    on_audio_device_changed_callback_ = std::move(callback);
+}
+
+void MainControlWindow::RenderAudioOutputSelector() {
+    ImGui::TextUnformatted("Output Device:");
+    ImGui::SetNextItemWidth(320.0f);
+    const std::string preview = GetAudioOutputDeviceDropdownText();
+    if (ImGui::BeginCombo("##AudioOutputDeviceDropdown", preview.c_str())) {
+        const bool is_default = selected_audio_device_.empty();
+        if (ImGui::Selectable("System Default", is_default)) {
+            SelectAudioOutputDevice("");
+        }
+        if (is_default) {
+            ImGui::SetItemDefaultFocus();
+        }
+        for (const auto& device : available_audio_devices_) {
+            const bool is_selected = (device == selected_audio_device_);
+            if (ImGui::Selectable(device.c_str(), is_selected)) {
+                SelectAudioOutputDevice(device);
+            }
+            if (is_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (!audio_output_error_message_.empty()) {
+        ImGui::TextColored(
+            ImVec4(1.0f, 0.35f, 0.35f, 1.0f),
+            "%s",
+            audio_output_error_message_.c_str());
     }
 }
 
@@ -1755,6 +1849,13 @@ void MainControlWindow::RenderTournamentModal() {
             sorted_schedule,
             [this](bool enabled) { SetNextMatchOverrideEnabled(enabled); },
             [this](int idx) { SelectNextMatchOverride(idx); });
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Audio");
+        ImGui::Spacing();
+        RenderAudioOutputSelector();
 
         ImGui::Spacing();
         ImGui::Separator();

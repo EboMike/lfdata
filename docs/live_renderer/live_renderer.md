@@ -53,7 +53,7 @@ local preferences file.
 * **Stream Settings**: Opens the **Stream Settings** dialog to configure
   realtime event delay.
 * **Stream Control**: Opens the **Stream Control** dialog to select live
-  focus players.
+  focus players and audio output device.
 * **Quit**: Opens a confirmation dialog to exit the application.
 
 ## Tournament Settings
@@ -224,3 +224,7 @@ settings for the active game:
 * **Focus Player 1** / **Focus Player 2**: Dropdowns listing all players
   currently playing in the active game (plus `(None)` to clear a slot),
   assigning the first two focus player slots.
+* **Audio** — **Output Device**: Dropdown listing `System Default` and all
+  available audio playback devices on the host. Selecting a device routes
+  mixed feed audio to that device and saves the selection in local
+  preferences.

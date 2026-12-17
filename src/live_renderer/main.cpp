@@ -14,7 +14,7 @@
 #include <thread>
 
 #include "live_renderer/audio/audio_mixer.hpp"
-#include "live_renderer/audio/audio_output.hpp"
+#include "live_renderer/audio/sdl_audio_output.hpp"
 #include "live_renderer/config/config_serializer.hpp"
 #include "live_renderer/config/env_loader.hpp"
 #include "live_renderer/config/global_config.hpp"
@@ -203,18 +203,8 @@ int main(int argc, char* argv[]) {
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
     live_renderer::AudioMixer audio_mixer;
-    // Placeholder audio output sink; replace NullAudioOutput with a host audio
-    // backend (e.g. SDL2 audio or WASAPI) when enabling hardware playback.
     std::unique_ptr<live_renderer::IAudioOutput> audio_output =
-        std::make_unique<live_renderer::NullAudioOutput>();
-    audio_output->Open(
-        audio_mixer.GetFormat(),
-        [&audio_mixer](
-            float* out_interleaved,
-            size_t frame_count,
-            const live_renderer::AudioFormat&) {
-            audio_mixer.MixFrames(out_interleaved, frame_count);
-        });
+        std::make_unique<live_renderer::SdlAudioOutput>();
 
     live_renderer::FeedStreamManager feed_stream_manager;
     feed_stream_manager.SetAudioMixer(&audio_mixer);
@@ -227,10 +217,44 @@ int main(int argc, char* argv[]) {
     feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
 
     SDL_SetMainReady();
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_AUDIO) != 0) {
         std::cerr << "[live_renderer] SDL_Init Error: " << SDL_GetError() << "\n";
         return 1;
     }
+
+    auto audio_pull_cb = [&audio_mixer](
+                             float* out_interleaved,
+                             size_t frame_count,
+                             const live_renderer::AudioFormat&) {
+        audio_mixer.MixFrames(out_interleaved, frame_count);
+    };
+    const std::string& saved_audio_device =
+        pref_manager.GetPreferences().audio_output_device;
+    if (!saved_audio_device.empty()) {
+        audio_output->SetDevice(saved_audio_device);
+    }
+    if (!audio_output->Open(audio_mixer.GetFormat(), audio_pull_cb)) {
+        if (!saved_audio_device.empty()) {
+            std::cerr << "[live_renderer] Saved audio device '"
+                      << saved_audio_device << "' unavailable ("
+                      << audio_output->GetLastError()
+                      << "); falling back to System Default.\n";
+            audio_output->SetDevice("");
+            if (!audio_output->Open(audio_mixer.GetFormat(), audio_pull_cb)) {
+                std::cerr << "[live_renderer] Warning: Audio output disabled: "
+                          << audio_output->GetLastError() << "\n";
+            }
+        } else {
+            std::cerr << "[live_renderer] Warning: Audio output disabled: "
+                      << audio_output->GetLastError() << "\n";
+        }
+    }
+    control_window.SetAudioOutput(audio_output.get());
+    control_window.SetOnAudioDeviceChangedCallback(
+        [&](const std::string& device_name) {
+            pref_manager.GetPreferences().audio_output_device = device_name;
+            pref_manager.Save();
+        });
 
     // OpenGL 3.3 Core context attributes
     const char* glsl_version = "#version 330";

@@ -222,7 +222,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.156");
+        MainControlWindow::GetApplicationVersion(), "0.1.157");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1003,6 +1003,89 @@ TEST(MainControlWindowTest, RenderImGuiWithStreamControlDialogOpen) {
     EXPECT_EQ(win.GetFocusPlayerId(0), 11);
 
     ImGui::DestroyContext(ctx);
+}
+
+namespace {
+
+class FakeAudioOutputForControlTest : public IAudioOutput {
+public:
+    std::vector<std::string> devices = {"Speakers (Realtek)", "OBS Virtual Audio"};
+    bool fail_on_set_device = false;
+
+    bool Open(const AudioFormat& format, AudioRenderCallback callback) override {
+        format_ = format;
+        callback_ = std::move(callback);
+        open_ = true;
+        return true;
+    }
+    void Close() override { open_ = false; }
+    bool IsOpen() const override { return open_; }
+    AudioFormat GetFormat() const override { return format_; }
+    std::vector<std::string> GetAvailableDevices() const override {
+        return devices;
+    }
+    bool SetDevice(const std::string& device_name) override {
+        if (fail_on_set_device) {
+            last_error_ = "Simulated device open failure";
+            return false;
+        }
+        device_name_ = device_name;
+        last_error_.clear();
+        return true;
+    }
+    std::string GetDeviceName() const override { return device_name_; }
+    std::string GetLastError() const override { return last_error_; }
+
+private:
+    bool open_ = false;
+    AudioFormat format_;
+    AudioRenderCallback callback_;
+    std::string device_name_;
+    std::string last_error_;
+};
+
+}  // namespace
+
+TEST(MainControlWindowTest, StreamControlAudioOutputDeviceSelection) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow win(
+        "test_stream_control_audio.yaml", global_cfg, ui_cfg, store, client);
+
+    FakeAudioOutputForControlTest fake_audio;
+    std::string callback_device;
+    int callback_count = 0;
+    win.SetAudioOutput(&fake_audio);
+    win.SetOnAudioDeviceChangedCallback([&](const std::string& dev) {
+        callback_device = dev;
+        ++callback_count;
+    });
+
+    EXPECT_EQ(win.GetAvailableAudioDevices().size(), 2u);
+    EXPECT_TRUE(win.GetSelectedAudioOutputDevice().empty());
+    EXPECT_EQ(win.GetAudioOutputDeviceDropdownText(), "System Default");
+
+    EXPECT_TRUE(win.SelectAudioOutputDevice("Speakers (Realtek)"));
+    EXPECT_EQ(fake_audio.GetDeviceName(), "Speakers (Realtek)");
+    EXPECT_EQ(win.GetSelectedAudioOutputDevice(), "Speakers (Realtek)");
+    EXPECT_EQ(win.GetAudioOutputDeviceDropdownText(), "Speakers (Realtek)");
+    EXPECT_EQ(callback_count, 1);
+    EXPECT_EQ(callback_device, "Speakers (Realtek)");
+
+    // Unavailable device still displays clearly if not in enumerated list.
+    EXPECT_TRUE(win.SelectAudioOutputDevice("Disconnected USB Headset"));
+    EXPECT_EQ(
+        win.GetAudioOutputDeviceDropdownText(),
+        "Disconnected USB Headset (Unavailable)");
+
+    // Simulated backend failure preserves previous selection and records error.
+    fake_audio.fail_on_set_device = true;
+    EXPECT_FALSE(win.SelectAudioOutputDevice("OBS Virtual Audio"));
+    EXPECT_FALSE(win.GetAudioOutputErrorMessage().empty());
+    EXPECT_EQ(win.GetSelectedAudioOutputDevice(), "Disconnected USB Headset");
 }
 
 TEST(

@@ -5,6 +5,7 @@
 #include "live_renderer/audio/audio_format.hpp"
 #include "live_renderer/audio/audio_mixer.hpp"
 #include "live_renderer/audio/audio_output.hpp"
+#include "live_renderer/audio/sdl_audio_output.hpp"
 
 namespace {
 
@@ -146,6 +147,30 @@ TEST(AudioOutputTest, NullAudioOutputLifecycleAndMixerPull) {
     output.Close();
     EXPECT_FALSE(output.IsOpen());
     EXPECT_TRUE(output.PullFramesForTest(1).empty());
+}
+
+TEST(AudioOutputTest, SdlAudioOutputValidatesInputsAndEnumeratesDevices) {
+    SdlAudioOutput output;
+    EXPECT_FALSE(output.IsOpen());
+    EXPECT_TRUE(output.GetDeviceName().empty());
+
+    EXPECT_FALSE(output.Open(
+        AudioFormat{0, 2}, [](float*, size_t, const AudioFormat&) {}));
+    EXPECT_FALSE(output.GetLastError().empty());
+
+    EXPECT_FALSE(output.Open(AudioFormat{}, nullptr));
+    EXPECT_FALSE(output.GetLastError().empty());
+
+    // Enumerating devices should succeed without crashing even if empty in CI.
+    const auto devices = output.GetAvailableDevices();
+    for (const auto& d : devices) {
+        EXPECT_FALSE(d.empty());
+    }
+
+    EXPECT_TRUE(output.SetDevice("Test Device"));
+    EXPECT_EQ(output.GetDeviceName(), "Test Device");
+    EXPECT_TRUE(output.SetDevice(""));
+    EXPECT_TRUE(output.GetDeviceName().empty());
 }
 
 }  // namespace

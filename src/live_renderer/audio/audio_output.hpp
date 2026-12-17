@@ -75,6 +75,29 @@ public:
     virtual AudioFormat GetFormat() const = 0;
 
     /**
+     * @brief Returns available host audio output device names.
+     */
+    virtual std::vector<std::string> GetAvailableDevices() const { return {}; }
+
+    /**
+     * @brief Selects the target output device (empty string = system default).
+     *
+     * If the output is currently open, reopens it on the newly selected device.
+     *
+     * @param device_name Output device name, or empty for system default.
+     * @return True if the selection succeeded (and reopened if previously open).
+     */
+    virtual bool SetDevice(const std::string& device_name) {
+        (void)device_name;
+        return true;
+    }
+
+    /**
+     * @brief Returns the currently selected output device name (empty = default).
+     */
+    virtual std::string GetDeviceName() const { return {}; }
+
+    /**
      * @brief Returns the last error message, if any.
      */
     virtual std::string GetLastError() const = 0;
@@ -95,6 +118,8 @@ public:
     void Close() override;
     bool IsOpen() const override;
     AudioFormat GetFormat() const override;
+    bool SetDevice(const std::string& device_name) override;
+    std::string GetDeviceName() const override;
     std::string GetLastError() const override;
 
     /**
@@ -112,6 +137,7 @@ private:
     bool open_ = false;
     AudioFormat format_;
     AudioRenderCallback callback_;
+    std::string device_name_;
     std::string last_error_;
 };
 

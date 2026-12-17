@@ -412,17 +412,21 @@ TEST(ConfigSerializerTest, RoundTripSelectedCompetitionSlugInPreferences) {
     const std::string pref_path = "test_prefs_comp_slug.yaml";
     LocalPreferences prefs;
     prefs.selected_competition_slug = "syracuse_trios_2026";
+    prefs.audio_output_device = "Headphones (USB Audio)";
     ASSERT_TRUE(ConfigSerializer::SavePreferences(pref_path, prefs));
 
     LocalPreferences loaded;
     std::string err;
     ASSERT_TRUE(ConfigSerializer::LoadPreferences(pref_path, loaded, &err));
     EXPECT_EQ(loaded.selected_competition_slug, "syracuse_trios_2026");
+    EXPECT_EQ(loaded.audio_output_device, "Headphones (USB Audio)");
 
     prefs.selected_competition_slug.clear();
+    prefs.audio_output_device.clear();
     ASSERT_TRUE(ConfigSerializer::SavePreferences(pref_path, prefs));
     ASSERT_TRUE(ConfigSerializer::LoadPreferences(pref_path, loaded, &err));
     EXPECT_TRUE(loaded.selected_competition_slug.empty());
+    EXPECT_TRUE(loaded.audio_output_device.empty());
 
     std::filesystem::remove(pref_path);
 }

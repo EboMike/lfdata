@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "live_renderer/audio/audio_output.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/iplaylaserforce/iplaylaserforce_fetcher.hpp"
@@ -198,6 +199,58 @@ public:
      */
     std::optional<PlayerSnapshot> GetFocusPlayer(size_t slot_index) const;
 
+    /**
+     * @brief Sets the audio output backend controlled by Stream Control.
+     */
+    void SetAudioOutput(IAudioOutput* audio_output);
+
+    /**
+     * @brief Refreshes the cached list of available audio output devices.
+     */
+    void RefreshAvailableAudioDevices();
+
+    /**
+     * @brief Sets the list of available audio output devices (for UI/tests).
+     */
+    void SetAvailableAudioDevices(const std::vector<std::string>& devices);
+
+    /**
+     * @brief Returns the cached list of available audio output devices.
+     */
+    const std::vector<std::string>& GetAvailableAudioDevices() const {
+        return available_audio_devices_;
+    }
+
+    /**
+     * @brief Selects the target audio output device (empty = system default).
+     */
+    bool SelectAudioOutputDevice(const std::string& device_name);
+
+    /**
+     * @brief Returns the currently selected audio output device name.
+     */
+    const std::string& GetSelectedAudioOutputDevice() const {
+        return selected_audio_device_;
+    }
+
+    /**
+     * @brief Returns the display text shown in the Output Device dropdown.
+     */
+    std::string GetAudioOutputDeviceDropdownText() const;
+
+    /**
+     * @brief Returns the last audio device selection error, if any.
+     */
+    const std::string& GetAudioOutputErrorMessage() const {
+        return audio_output_error_message_;
+    }
+
+    /**
+     * @brief Registers a callback invoked when the output device changes.
+     */
+    void SetOnAudioDeviceChangedCallback(
+        std::function<void(const std::string&)> callback);
+
     void OpenAboutDialog();
     void CloseAboutDialog();
 
@@ -239,6 +292,7 @@ private:
         const char* combo_id,
         size_t slot_index,
         const std::vector<std::pair<int, std::string>>& available_players);
+    void RenderAudioOutputSelector();
     void RenderTournamentMatchSelector(
         const char* label,
         const char* combo_id,
@@ -313,6 +367,11 @@ private:
 
     bool show_stream_control_modal_ = false;
     bool pending_open_stream_control_modal_ = false;
+    IAudioOutput* audio_output_ = nullptr;
+    std::vector<std::string> available_audio_devices_;
+    std::string selected_audio_device_;
+    std::string audio_output_error_message_;
+    std::function<void(const std::string&)> on_audio_device_changed_callback_;
 
     bool show_about_modal_ = false;
     bool pending_open_about_modal_ = false;

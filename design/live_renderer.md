@@ -809,7 +809,11 @@ Underneath, it has buttons with the following options:
   players and resets when a session is cleared or reset).
   `MainControlWindow::GetFocusPlayerSlotOptions()` defines the focus player
   slots shared with Feed Settings, and `MainControlWindow::GetFocusPlayer()`
-  resolves the `PlayerSnapshot` for a given slot index.
+  resolves the `PlayerSnapshot` for a given slot index. Below the focus player
+  selectors, an **Audio** section provides an **Output Device** dropdown
+  (`"System Default"` or any enumerated host audio playback device) backed by
+  `IAudioOutput` / `SdlAudioOutput` and persisted in
+  `LocalPreferences::audio_output_device`.
 - **Quit**: Terminate the program, with a confirmation dialog.
 
 The main window also has a menu:
@@ -858,9 +862,9 @@ and decodes the audio stream alongside video into canonical 48 kHz stereo 32-bit
 float PCM samples. `DelayedFeedBuffer` delays audio chunks by the same
 effective feed delay as video frames, and `FeedStreamManager` routes decoded
 audio into `AudioMixer`, which supports per-stream volume/mute controls, master
-volume/mute, and mixing into a single clamped output stream. `IAudioOutput` (with
-a `NullAudioOutput` placeholder) provides the output sink interface for future
-host audio hardware playback.
+volume/mute, and mixing into a single clamped output stream. `IAudioOutput` (with `SdlAudioOutput` for host playback and
+`NullAudioOutput` for headless tests) outputs the mixed stream to the selected
+host audio device.
 
 Clicking on "Add new feed" opens a dialog to add a feed. The dialog has a "Name"
 edit field, a text field for the RTSP/RTMP URL or video file path (with a

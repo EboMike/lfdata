@@ -46,6 +46,17 @@ AudioFormat NullAudioOutput::GetFormat() const {
     return format_;
 }
 
+bool NullAudioOutput::SetDevice(const std::string& device_name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    device_name_ = device_name;
+    return true;
+}
+
+std::string NullAudioOutput::GetDeviceName() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return device_name_;
+}
+
 std::string NullAudioOutput::GetLastError() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return last_error_;
