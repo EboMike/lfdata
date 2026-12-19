@@ -55,6 +55,25 @@ std::string ResolveFromCallerDir(
     }
     return (std::filesystem::path(caller_dir) / p).lexically_normal().string();
 }
+
+std::vector<std::string> BuildFeedSearchDirs(
+    const std::string& config_path,
+    const std::string& caller_dir) {
+    std::vector<std::string> dirs;
+    std::filesystem::path cfg(config_path);
+    if (cfg.has_parent_path()) {
+        std::string cfg_dir = cfg.parent_path().lexically_normal().string();
+        if (!cfg_dir.empty()) {
+            dirs.push_back(cfg_dir);
+        }
+    }
+    if (!caller_dir.empty()) {
+        if (std::find(dirs.begin(), dirs.end(), caller_dir) == dirs.end()) {
+            dirs.push_back(caller_dir);
+        }
+    }
+    return dirs;
+}
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -147,10 +166,8 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    global_cfg.ui_config_file = ResolveFromCallerDir(
-        caller_dir, global_cfg.ui_config_file);
-    global_cfg.preferences_file = ResolveFromCallerDir(
-        caller_dir, global_cfg.preferences_file);
+    live_renderer::ConfigSerializer::ResolveGlobalConfigPaths(
+        global_cfg, config_path, caller_dir);
 
     std::string env_pic =
         live_renderer::EnvLoader::Get("DEFAULT_PROFILE_PICTURE_URL");
@@ -201,13 +218,16 @@ int main(int argc, char* argv[]) {
     live_renderer::MainControlWindow control_window(
         config_path, global_cfg, ui_cfg, state_store, client,
         stats_fetcher, iplay_fetcher);
+    control_window.SetCallerDirectory(caller_dir);
     live_renderer::UIEditorWindow editor_window(ui_cfg, global_cfg.ui_config_file);
     editor_window.SetAvailableFeeds(global_cfg.feeds);
     live_renderer::AudioMixer audio_mixer;
     std::unique_ptr<live_renderer::IAudioOutput> audio_output =
         std::make_unique<live_renderer::SdlAudioOutput>();
 
+    const auto initial_feed_dirs = BuildFeedSearchDirs(config_path, caller_dir);
     live_renderer::FeedStreamManager feed_stream_manager;
+    feed_stream_manager.SetSearchDirectories(initial_feed_dirs);
     feed_stream_manager.SetAudioMixer(&audio_mixer);
     feed_stream_manager.SetStreamControl(&control_window);
     feed_stream_manager.SetFeeds(global_cfg.feeds);
@@ -215,6 +235,7 @@ int main(int argc, char* argv[]) {
         global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);
     live_renderer::FeedManagerWindow feed_manager_window(
         global_cfg.feeds, nullptr, &ui_cfg);
+    feed_manager_window.SetSearchDirectories(initial_feed_dirs);
     feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
 
     SDL_SetMainReady();
@@ -327,7 +348,12 @@ int main(int argc, char* argv[]) {
         .on_open_feeds = [&]() {
             feed_manager_window.Open();
         },
-        .on_open_configuration = [&](const std::string&) {
+        .on_open_configuration = [&](const std::string& opened_config_path) {
+            config_path = opened_config_path;
+            const auto updated_dirs =
+                BuildFeedSearchDirs(config_path, caller_dir);
+            feed_stream_manager.SetSearchDirectories(updated_dirs);
+            feed_manager_window.SetSearchDirectories(updated_dirs);
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
             editor_window.ResetUndoHistory();
             editor_window.SetAvailableFeeds(global_cfg.feeds);

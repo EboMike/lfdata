@@ -196,10 +196,11 @@ Click **Feeds** in the Control window to manage live RTSP/RTMP camera feeds or
 looping video files shown in a responsive grid:
 
 * Click **Add new feed** to open **Feed Settings** and enter a **Name**,
-  either an **RTSP/RTMP URL** or pick a local **Video File** using
-  **Browse...** (video files play on repeat as a feed), an optional
-  **Latency (ms)** offset (defaults to `0`), and an optional **Focus Player**
-  assignment (`No focus player`, `Focus Player 1`, or `Focus Player 2`,
+  either an **RTSP/RTMP URL** or a local **Video File** path (or pick one using
+  **Browse...**; video files play on repeat as a feed, and relative paths like
+  `my_video.mp4` or `folder/my_video.mp4` are resolved automatically), an
+  optional **Latency (ms)** offset (defaults to `0`), and an optional **Focus
+  Player** assignment (`No focus player`, `Focus Player 1`, or `Focus Player 2`,
   matching the focus player slots in **Stream Control**). The dialog validates
   and previews the stream live.
 * Use **Automatic latency** (measures delay directly against the feed's stream

@@ -1064,4 +1064,70 @@ TEST(FeedStreamManagerTest, RoutesDelayedAudioToMixerAndRemovesClosedFeeds) {
     EXPECT_FALSE(mixer.HasStream("Cam 1"));
 }
 
+TEST(RtspFeedReaderTest, ResolvesRelativeVideoPathsAcrossSearchDirs) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path base_dir = fs::current_path(ec) / "test_feed_search_dirs";
+    const fs::path sub_dir = base_dir / "folder";
+    fs::remove_all(base_dir, ec);
+    fs::create_directories(sub_dir, ec);
+
+    const fs::path video_root = base_dir / "my_video.mp4";
+    const fs::path video_sub = sub_dir / "nested.mp4";
+    {
+        std::ofstream f1(video_root);
+        f1 << "dummy";
+        std::ofstream f2(video_sub);
+        f2 << "dummy";
+    }
+
+    const std::vector<std::string> search_dirs = {base_dir.string()};
+    std::string err;
+    EXPECT_TRUE(
+        RtspFeedReader::ValidateFeedSource("my_video.mp4", err, search_dirs));
+    EXPECT_TRUE(
+        RtspFeedReader::ValidateFeedSource(
+            "folder/nested.mp4", err, search_dirs));
+    EXPECT_EQ(
+        RtspFeedReader::ResolveFeedSource("my_video.mp4", search_dirs),
+        video_root.lexically_normal().generic_string());
+    EXPECT_EQ(
+        RtspFeedReader::ResolveFeedSource("folder/nested.mp4", search_dirs),
+        video_sub.lexically_normal().generic_string());
+    EXPECT_EQ(
+        RtspFeedReader::ResolveFeedSource("rtsp://10.0.0.1/live", search_dirs),
+        "rtsp://10.0.0.1/live");
+
+    // FeedStreamManager resolves relative feed paths using its search dirs.
+    std::vector<FakeFeedReader*> created_readers;
+    FeedStreamManager stream_mgr([&]() -> std::unique_ptr<IFeedReader> {
+        auto r = std::make_unique<FakeFeedReader>();
+        created_readers.push_back(r.get());
+        return r;
+    });
+    stream_mgr.SetSearchDirectories(search_dirs);
+    stream_mgr.SetFeeds({
+        FeedConfig{"Video Cam", "folder/nested.mp4", 0, -1},
+    });
+    ASSERT_EQ(created_readers.size(), 1u);
+    EXPECT_EQ(
+        created_readers[0]->GetUrl(),
+        video_sub.lexically_normal().generic_string());
+
+    // FeedManagerWindow resolves relative paths when validating & saving feeds.
+    std::vector<FeedConfig> feeds;
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+    mgr.SetSearchDirectories(search_dirs);
+    mgr.OpenAddFeedDialog();
+    mgr.SetDialogFields("Local Clip", "my_video.mp4");
+    EXPECT_TRUE(mgr.ValidateAndConnectDialogUrl());
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].url, video_root.lexically_normal().generic_string());
+
+    fs::remove_all(base_dir, ec);
+}
+
 }  // namespace

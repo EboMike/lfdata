@@ -55,6 +55,7 @@ public:
     void SetLatencyBeepCallback(LatencyMeterWindow::BeepCallback callback);
     void SetUIConfig(UIConfig* ui_config);
     void SetFeedStreamManager(FeedStreamManager* stream_manager);
+    void SetSearchDirectories(std::vector<std::string> dirs);
 
     /**
      * @brief Synchronizes active feed entries with the underlying feeds vector.
@@ -211,6 +212,7 @@ private:
     FeedReaderFactory reader_factory_;
     UIConfig* ui_config_ = nullptr;
     FeedStreamManager* stream_manager_ = nullptr;
+    std::vector<std::string> search_dirs_;
     Callbacks callbacks_;
 
     bool is_open_ = false;

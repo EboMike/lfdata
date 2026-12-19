@@ -908,7 +908,10 @@ host audio device.
 
 Clicking on "Add new feed" opens a dialog to add a feed. The dialog has a "Name"
 edit field, a text field for the RTSP/RTMP URL or video file path (with a
-"Browse..." button to pick a local video file, which plays on repeat), a
+"Browse..." button to pick a local video file, which plays on repeat; relative
+video paths such as `my_video.mp4` or `folder/my_video.mp4` are expanded
+relative to the global config directory or caller directory and normalized back
+to config-relative paths on save via `ConfigSerializer`), a
 "Latency (ms)" text field (defaulting to `0`), and a "Focus Player" dropdown
 listing "No focus player" (`-1`) plus every focus player slot available in
 Stream Control (currently "Focus Player 1" and "Focus Player 2", stored by

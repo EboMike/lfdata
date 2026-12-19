@@ -1098,6 +1098,60 @@ TEST(ConfigSerializerTest, RoundTripsAutomationsInUIConfig) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, ResolvesAndNormalizesRelativeFeedVideoPaths) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path base_dir = fs::current_path(ec) / "test_feed_rel_cfg";
+    const fs::path cfg_dir = base_dir / "configs";
+    const fs::path caller_dir = base_dir / "caller";
+    const fs::path folder_dir = cfg_dir / "folder";
+    fs::remove_all(base_dir, ec);
+    fs::create_directories(folder_dir, ec);
+    fs::create_directories(caller_dir, ec);
+
+    const fs::path video_in_cfg = cfg_dir / "my_video.mp4";
+    const fs::path video_in_subfolder = folder_dir / "sub_video.mp4";
+    const fs::path video_in_caller = caller_dir / "caller_video.mp4";
+    {
+        std::ofstream f1(video_in_cfg);
+        f1 << "dummy";
+        std::ofstream f2(video_in_subfolder);
+        f2 << "dummy";
+        std::ofstream f3(video_in_caller);
+        f3 << "dummy";
+    }
+
+    const fs::path cfg_path = cfg_dir / "live_renderer_config.yaml";
+    GlobalConfig cfg;
+    cfg.feeds.push_back(FeedConfig{"Local 1", video_in_cfg.string(), 0, -1});
+    cfg.feeds.push_back(
+        FeedConfig{"Local 2", video_in_subfolder.string(), 0, -1});
+    cfg.feeds.push_back(FeedConfig{"Caller", "caller_video.mp4", 0, -1});
+    cfg.feeds.push_back(FeedConfig{"Stream", "rtsp://10.0.0.1/live", 0, -1});
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(cfg_path.string(), cfg));
+
+    GlobalConfig loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path.string(), loaded));
+    ASSERT_EQ(loaded.feeds.size(), 4u);
+    EXPECT_EQ(loaded.feeds[0].url, "my_video.mp4");
+    EXPECT_EQ(loaded.feeds[1].url, "folder/sub_video.mp4");
+    EXPECT_EQ(loaded.feeds[2].url, "caller_video.mp4");
+    EXPECT_EQ(loaded.feeds[3].url, "rtsp://10.0.0.1/live");
+
+    ConfigSerializer::ResolveGlobalConfigPaths(
+        loaded, cfg_path.string(), caller_dir.string());
+    EXPECT_EQ(loaded.feeds[0].url, video_in_cfg.lexically_normal().generic_string());
+    EXPECT_EQ(
+        loaded.feeds[1].url,
+        video_in_subfolder.lexically_normal().generic_string());
+    EXPECT_EQ(
+        loaded.feeds[2].url,
+        video_in_caller.lexically_normal().generic_string());
+    EXPECT_EQ(loaded.feeds[3].url, "rtsp://10.0.0.1/live");
+
+    fs::remove_all(base_dir, ec);
+}
+
 
 
 

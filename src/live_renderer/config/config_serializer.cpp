@@ -43,7 +43,83 @@ std::string NormalizeConfigFileReference(
     return target.generic_string();
 }
 
+std::string ResolveFromCallerDirFallback(
+    const std::string& ref_path,
+    const std::filesystem::path& cfg_dir,
+    const std::string& caller_dir) {
+    namespace fs = std::filesystem;
+    const fs::path p = fs::u8path(ref_path);
+    if (!caller_dir.empty()) {
+        return (fs::u8path(caller_dir) / p).lexically_normal().generic_string();
+    }
+    if (!cfg_dir.empty()) {
+        return (cfg_dir / p).lexically_normal().generic_string();
+    }
+    return ref_path;
+}
+
 }  // namespace
+
+bool ConfigSerializer::IsStreamUrl(const std::string& value) {
+    return value.find("://") != std::string::npos;
+}
+
+std::string ConfigSerializer::ResolvePathReference(
+    const std::string& ref_path,
+    const std::string& config_path,
+    const std::string& caller_dir) {
+    if (ref_path.empty() || IsStreamUrl(ref_path)) {
+        return ref_path;
+    }
+    namespace fs = std::filesystem;
+    const fs::path p = fs::u8path(ref_path);
+    if (p.is_absolute()) {
+        return ref_path;
+    }
+
+    std::error_code ec;
+    const fs::path cfg = fs::u8path(config_path);
+    const fs::path cfg_dir = cfg.has_parent_path() ? cfg.parent_path() : fs::path();
+    if (!cfg_dir.empty()) {
+        const fs::path cfg_candidate = cfg_dir / p;
+        if (fs::exists(cfg_candidate, ec)) {
+            return cfg_candidate.lexically_normal().generic_string();
+        }
+    }
+    if (!caller_dir.empty()) {
+        const fs::path caller_candidate = fs::u8path(caller_dir) / p;
+        if (fs::exists(caller_candidate, ec)) {
+            return caller_candidate.lexically_normal().generic_string();
+        }
+    }
+    if (fs::exists(p, ec)) {
+        return p.lexically_normal().generic_string();
+    }
+    const fs::path parent_candidate = fs::path("..") / p;
+    if (fs::exists(parent_candidate, ec)) {
+        return parent_candidate.lexically_normal().generic_string();
+    }
+    const fs::path grandparent_candidate = fs::path("../..") / p;
+    if (fs::exists(grandparent_candidate, ec)) {
+        return grandparent_candidate.lexically_normal().generic_string();
+    }
+    return ResolveFromCallerDirFallback(ref_path, cfg_dir, caller_dir);
+}
+
+void ConfigSerializer::ResolveGlobalConfigPaths(
+    GlobalConfig& config,
+    const std::string& config_path,
+    const std::string& caller_dir) {
+    config.ui_config_file =
+        ResolvePathReference(config.ui_config_file, config_path, caller_dir);
+    config.preferences_file =
+        ResolvePathReference(config.preferences_file, config_path, caller_dir);
+    for (auto& feed : config.feeds) {
+        if (!feed.url.empty() && !IsStreamUrl(feed.url)) {
+            feed.url = ResolvePathReference(feed.url, config_path, caller_dir);
+        }
+    }
+}
 
 bool ConfigSerializer::LoadGlobalConfig(
     const std::string& path,
@@ -147,7 +223,10 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
             for (const auto& feed : config.feeds) {
                 out << YAML::BeginMap;
                 out << YAML::Key << "name" << YAML::Value << feed.name;
-                out << YAML::Key << "url" << YAML::Value << feed.url;
+                out << YAML::Key << "url" << YAML::Value
+                    << (IsStreamUrl(feed.url)
+                            ? feed.url
+                            : NormalizeConfigFileReference(feed.url, path));
                 out << YAML::Key << "latency_ms" << YAML::Value
                     << feed.latency_ms;
                 if (feed.focus_player_index >= 0) {

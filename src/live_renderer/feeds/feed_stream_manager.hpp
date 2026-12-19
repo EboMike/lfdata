@@ -51,6 +51,11 @@ public:
     void SetFeeds(const std::vector<FeedConfig>& feeds);
 
     /**
+     * @brief Sets base directories used to resolve relative local feed paths.
+     */
+    void SetSearchDirectories(std::vector<std::string> dirs);
+
+    /**
      * @brief Sets global stream realtime delay parameters applied to feeds.
      */
     void SetStreamDelay(bool enabled, int64_t stream_latency_ms);
@@ -145,6 +150,7 @@ private:
     int64_t stream_latency_ms_ = 0;
     const MainControlWindow* stream_control_ = nullptr;
     AudioMixer* audio_mixer_ = nullptr;
+    std::vector<std::string> search_dirs_;
     std::vector<float> audio_scratch_;
     std::unordered_map<std::string, StreamEntry> entries_;
 };

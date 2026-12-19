@@ -694,6 +694,8 @@ bool MainControlWindow::ConfirmOpenConfiguration(const std::string& new_config_p
             "Failed to load configuration file: " + load_err;
         return false;
     }
+    ConfigSerializer::ResolveGlobalConfigPaths(
+        loaded_global, new_config_path, caller_dir_);
 
     UIConfig loaded_ui;
     std::string ui_err;
@@ -796,6 +798,8 @@ bool MainControlWindow::SaveSettingsDialog() {
         (global_config_.ui_config_file != draft_settings_.ui_config_file);
 
     global_config_ = draft_settings_;
+    ConfigSerializer::ResolveGlobalConfigPaths(
+        global_config_, global_config_path_, caller_dir_);
     state_store_.SetDefaultProfilePictureUrl(global_config_.default_profile_picture_url);
 
     if (ui_file_changed) {

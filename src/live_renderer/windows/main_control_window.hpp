@@ -227,6 +227,9 @@ public:
      */
     bool SelectWindowScene(size_t window_index, int scene_id);
 
+    void SetCallerDirectory(const std::string& dir) { caller_dir_ = dir; }
+    const std::string& GetCallerDirectory() const { return caller_dir_; }
+
     void ClickAutomations();
     void OpenAutomationsDialog();
     void CloseAutomationsDialog();
@@ -380,6 +383,7 @@ private:
     std::string GetCompetitionDropdownTextLocked() const;
 
     std::string global_config_path_;
+    std::string caller_dir_;
     GlobalConfig& global_config_;
     UIConfig& ui_config_;
     LiveStateStore& state_store_;

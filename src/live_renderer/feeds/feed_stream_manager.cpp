@@ -63,6 +63,10 @@ void FeedStreamManager::UpdateEntryDelays() {
     }
 }
 
+void FeedStreamManager::SetSearchDirectories(std::vector<std::string> dirs) {
+    search_dirs_ = std::move(dirs);
+}
+
 void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
     // Close and erase entries that were removed or had their URL changed.
     for (auto it = entries_.begin(); it != entries_.end(); ) {
@@ -70,8 +74,11 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
             feeds.begin(),
             feeds.end(),
             [&](const FeedConfig& f) { return f.name == it->first; });
-        if (cfg_it == feeds.end() || cfg_it->url.empty() ||
-            cfg_it->url != it->second.url) {
+        const std::string resolved = (cfg_it == feeds.end())
+            ? ""
+            : RtspFeedReader::ResolveFeedSource(cfg_it->url, search_dirs_);
+        if (cfg_it == feeds.end() || resolved.empty() ||
+            resolved != it->second.url) {
             if (it->second.reader) {
                 it->second.reader->Close();
             }
@@ -85,13 +92,15 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
     }
 
     for (const auto& feed : feeds) {
-        if (feed.name.empty() || feed.url.empty()) {
+        const std::string resolved_url =
+            RtspFeedReader::ResolveFeedSource(feed.url, search_dirs_);
+        if (feed.name.empty() || resolved_url.empty()) {
             continue;
         }
         auto it = entries_.find(feed.name);
         if (it == entries_.end()) {
             StreamEntry entry;
-            entry.url = feed.url;
+            entry.url = resolved_url;
             entry.feed_latency_ms = feed.latency_ms;
             entry.focus_player_index = feed.focus_player_index;
             entry.reader = CreateReader();

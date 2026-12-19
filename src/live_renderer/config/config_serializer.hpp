@@ -49,6 +49,30 @@ public:
         const GlobalConfig& config);
 
     /**
+     * @brief Returns true if value looks like a URL with a scheme (e.g. rtsp://).
+     */
+    static bool IsStreamUrl(const std::string& value);
+
+    /**
+     * @brief Expands a relative file reference against config_path or caller_dir.
+     *
+     * Leaves empty strings, stream URLs, and absolute paths unchanged.
+     */
+    static std::string ResolvePathReference(
+        const std::string& ref_path,
+        const std::string& config_path,
+        const std::string& caller_dir = "");
+
+    /**
+     * @brief Expands relative path fields in GlobalConfig (ui_config_file,
+     *        preferences_file, and non-stream feed URLs).
+     */
+    static void ResolveGlobalConfigPaths(
+        GlobalConfig& config,
+        const std::string& config_path,
+        const std::string& caller_dir = "");
+
+    /**
      * @brief Loads UI layout configuration from a YAML file.
      *
      * Reads templates, elements, and window definitions.

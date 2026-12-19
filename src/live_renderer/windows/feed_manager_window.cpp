@@ -153,6 +153,10 @@ void FeedManagerWindow::SetFeedStreamManager(FeedStreamManager* stream_manager) 
     stream_manager_ = stream_manager;
 }
 
+void FeedManagerWindow::SetSearchDirectories(std::vector<std::string> dirs) {
+    search_dirs_ = std::move(dirs);
+}
+
 std::shared_ptr<IFeedReader> FeedManagerWindow::GetReaderForIndex(
     size_t index) const {
     if (stream_manager_ && index < feeds_.size()) {
@@ -199,7 +203,8 @@ void FeedManagerWindow::StartAllFeeds() {
             runtimes_[i].reader = CreateReader();
         }
         if (runtimes_[i].reader && !feeds_[i].url.empty()) {
-            runtimes_[i].reader->Open(feeds_[i].url);
+            runtimes_[i].reader->Open(
+                RtspFeedReader::ResolveFeedSource(feeds_[i].url, search_dirs_));
         }
     }
 }
@@ -965,9 +970,11 @@ std::string FeedManagerWindow::GetDialogFocusPlayerDropdownText() const {
 bool FeedManagerWindow::StartDialogAutomaticLatency(
     bool open_window,
     int64_t now_ms) {
-    const std::string url = TrimCopy(dialog_url_buf_);
+    const std::string raw_url = TrimCopy(dialog_url_buf_);
+    const std::string url =
+        RtspFeedReader::ResolveFeedSource(raw_url, search_dirs_);
     std::string err;
-    if (!RtspFeedReader::ValidateFeedSource(url, err)) {
+    if (!RtspFeedReader::ValidateFeedSource(url, err, search_dirs_)) {
         dialog_error_message_ = err;
         return false;
     }
@@ -1024,9 +1031,11 @@ FeedConnectionState FeedManagerWindow::GetDialogConnectionState() const {
 }
 
 bool FeedManagerWindow::ValidateAndConnectDialogUrl() {
-    const std::string url = TrimCopy(dialog_url_buf_);
+    const std::string raw_url = TrimCopy(dialog_url_buf_);
+    const std::string url =
+        RtspFeedReader::ResolveFeedSource(raw_url, search_dirs_);
     std::string err;
-    if (!RtspFeedReader::ValidateFeedSource(url, err)) {
+    if (!RtspFeedReader::ValidateFeedSource(url, err, search_dirs_)) {
         dialog_error_message_ = err;
         if (dialog_preview_reader_) {
             if (!dialog_preview_is_shared_) {
@@ -1082,7 +1091,9 @@ bool FeedManagerWindow::ValidateAndConnectDialogUrl() {
 
 bool FeedManagerWindow::ConfirmFeedDialog() {
     const std::string name = TrimCopy(dialog_name_buf_);
-    const std::string url = TrimCopy(dialog_url_buf_);
+    const std::string raw_url = TrimCopy(dialog_url_buf_);
+    const std::string url =
+        RtspFeedReader::ResolveFeedSource(raw_url, search_dirs_);
 
     if (name.empty()) {
         dialog_error_message_ = "Feed name cannot be empty.";
@@ -1090,7 +1101,7 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     }
 
     std::string url_err;
-    if (!RtspFeedReader::ValidateFeedSource(url, url_err)) {
+    if (!RtspFeedReader::ValidateFeedSource(url, url_err, search_dirs_)) {
         dialog_error_message_ = url_err;
         return false;
     }

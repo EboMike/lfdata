@@ -187,15 +187,30 @@ public:
         std::string& out_error);
 
     /**
+     * @brief Expands a relative local video file path against search directories
+     *        (or CWD / ../ / ../../), leaving stream URLs unchanged.
+     */
+    static std::string ResolveFeedSource(
+        const std::string& source,
+        const std::vector<std::string>& search_dirs = {});
+
+    /**
      * @brief Validates whether a string is a valid RTSP/RTMP URL or existing video file.
      *
      * @param source RTSP/RTMP URL or local video file path.
      * @param out_error Receives a human-readable error message on failure.
+     * @param search_dirs Optional base directories for relative file paths.
      * @return True if valid, false otherwise.
      */
     static bool ValidateFeedSource(
         const std::string& source,
-        std::string& out_error);
+        std::string& out_error,
+        const std::vector<std::string>& search_dirs = {});
+
+    void SetSearchDirectories(std::vector<std::string> dirs);
+    const std::vector<std::string>& GetSearchDirectories() const {
+        return search_dirs_;
+    }
 
     /**
      * @brief Parses ffprobe key=value stream output for video size and audio presence.
@@ -254,6 +269,7 @@ private:
     void AppendAudioSamples(const float* samples, size_t sample_count);
 
     bool allow_rtmp_ = false;
+    std::vector<std::string> search_dirs_;
     mutable std::mutex mutex_;
     std::string url_;
     FeedConnectionState state_ = FeedConnectionState::kDisconnected;

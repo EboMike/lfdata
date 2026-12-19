@@ -248,22 +248,70 @@ bool RtspFeedReader::ValidateRtspUrl(const std::string& url, std::string& out_er
     return ValidateStreamUrl(url, false, out_error);
 }
 
+void RtspFeedReader::SetSearchDirectories(std::vector<std::string> dirs) {
+    search_dirs_ = std::move(dirs);
+}
+
+std::string RtspFeedReader::ResolveFeedSource(
+    const std::string& source,
+    const std::vector<std::string>& search_dirs) {
+    std::string trimmed = TrimAscii(source);
+    if (trimmed.size() >= 2 && trimmed.front() == '"' &&
+        trimmed.back() == '"') {
+        trimmed = TrimAscii(trimmed.substr(1, trimmed.size() - 2));
+    }
+    if (trimmed.empty() || trimmed.find("://") != std::string::npos) {
+        return trimmed;
+    }
+
+    namespace fs = std::filesystem;
+    const fs::path p = fs::u8path(trimmed);
+    if (p.is_absolute()) {
+        return trimmed;
+    }
+
+    std::error_code ec;
+    for (const auto& dir : search_dirs) {
+        if (dir.empty()) {
+            continue;
+        }
+        const fs::path cand = fs::u8path(dir) / p;
+        if (fs::exists(cand, ec) && fs::is_regular_file(cand, ec)) {
+            return cand.lexically_normal().generic_string();
+        }
+    }
+    if (fs::exists(p, ec) && fs::is_regular_file(p, ec)) {
+        return p.lexically_normal().generic_string();
+    }
+    const fs::path parent_cand = fs::path("..") / p;
+    if (fs::exists(parent_cand, ec) && fs::is_regular_file(parent_cand, ec)) {
+        return parent_cand.lexically_normal().generic_string();
+    }
+    const fs::path grandparent_cand = fs::path("../..") / p;
+    if (fs::exists(grandparent_cand, ec) &&
+        fs::is_regular_file(grandparent_cand, ec)) {
+        return grandparent_cand.lexically_normal().generic_string();
+    }
+    return trimmed;
+}
+
 bool RtspFeedReader::ValidateFeedSource(
     const std::string& source,
-    std::string& out_error) {
-    const std::string trimmed = TrimAscii(source);
-    if (trimmed.empty()) {
+    std::string& out_error,
+    const std::vector<std::string>& search_dirs) {
+    const std::string resolved = ResolveFeedSource(source, search_dirs);
+    if (resolved.empty()) {
         out_error = "Stream URL or video file path cannot be empty.";
         return false;
     }
-    if (trimmed.find("://") != std::string::npos) {
-        return ValidateStreamUrl(trimmed, true, out_error);
+    if (resolved.find("://") != std::string::npos) {
+        return ValidateStreamUrl(resolved, true, out_error);
     }
     std::error_code ec;
-    const std::filesystem::path file_path = std::filesystem::u8path(trimmed);
+    const std::filesystem::path file_path = std::filesystem::u8path(resolved);
     if (!std::filesystem::exists(file_path, ec) ||
         !std::filesystem::is_regular_file(file_path, ec)) {
-        out_error = "Video file not found: " + trimmed;
+        out_error = "Video file not found: " + resolved;
         return false;
     }
     out_error.clear();
@@ -466,11 +514,13 @@ std::string RtspFeedReader::BuildFfmpegCommand(
 bool RtspFeedReader::Open(const std::string& url) {
     Close();
 
-    std::string trimmed = TrimAscii(url);
+    std::string trimmed = allow_rtmp_
+        ? TrimAscii(url)
+        : ResolveFeedSource(url, search_dirs_);
     std::string validation_error;
     const bool valid = allow_rtmp_
         ? ValidateStreamUrl(trimmed, true, validation_error)
-        : ValidateFeedSource(trimmed, validation_error);
+        : ValidateFeedSource(trimmed, validation_error, search_dirs_);
     if (!valid) {
         std::lock_guard<std::mutex> lock(mutex_);
         url_ = trimmed;
