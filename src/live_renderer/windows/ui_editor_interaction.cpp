@@ -187,13 +187,8 @@ bool UIEditorInteraction::HandleMouseMove(
         float new_px_x = mx - drag_offset_x_;
         float new_px_y = my - drag_offset_y_;
 
-        float rel_w = el.rect[2];
-        float rel_h = el.rect[3];
         float rel_x = new_px_x / unit_w;
         float rel_y = new_px_y / unit_h;
-
-        rel_x = std::max(0.0f, rel_x);
-        rel_y = std::clamp(rel_y, 0.0f, std::max(0.0f, 1.0f - rel_h));
 
         el.rect[0] = rel_x;
         el.rect[1] = rel_y;
@@ -220,7 +215,7 @@ bool UIEditorInteraction::HandleMouseMove(
         float rel_h = new_px_h / unit_h;
 
         rel_w = std::max(0.005f, rel_w);
-        rel_h = std::clamp(rel_h, 0.01f, 1.0f - el.rect[1]);
+        rel_h = std::max(0.01f, rel_h);
 
         el.rect[2] = rel_w;
         el.rect[3] = rel_h;

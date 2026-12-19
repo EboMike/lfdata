@@ -215,4 +215,40 @@ TEST_F(UIEditorInteractionTest, SelectsElementInMarginArea) {
     EXPECT_EQ(selected_index, 0);
 }
 
+TEST_F(UIEditorInteractionTest, AllowsOutOfBoundsMoveAndResize) {
+    UIEditorInteraction interaction;
+    int selected_index = 0;
+
+    // Element 0 starts at [160, 90, 320, 180] in 1000x900 (unit_w=1600, unit_h=900)
+    // Grab at (200, 150) -> drag offset (40, 60)
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        200, 150, win_w_, win_h_, elements_, selected_index));
+
+    // Drag to (-120, -30) -> top-left at (-160, -90) => rel (-0.10, -0.10)
+    ASSERT_TRUE(interaction.HandleMouseMove(
+        -120, -30, win_w_, win_h_, elements_, selected_index));
+    EXPECT_NEAR(elements_[0].rect[0], -0.10f, 0.001f);
+    EXPECT_NEAR(elements_[0].rect[1], -0.10f, 0.001f);
+
+    // Drag past bottom-right to (1800, 960) -> top-left at (1760, 900) => rel (1.10, 1.00)
+    ASSERT_TRUE(interaction.HandleMouseMove(
+        1800, 960, win_w_, win_h_, elements_, selected_index));
+    EXPECT_NEAR(elements_[0].rect[0], 1.10f, 0.001f);
+    EXPECT_NEAR(elements_[0].rect[1], 1.00f, 0.001f);
+    interaction.HandleMouseUp(1800, 960);
+
+    // Reset element 0 to [0.5, 0.5, 0.2, 0.2] -> [800, 450, 320, 180]
+    elements_[0].rect = {0.5f, 0.5f, 0.2f, 0.2f};
+    // Grab bottom-right corner (1120, 630) and resize past bottom-right (1920, 1080)
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        1118, 628, win_w_, win_h_, elements_, selected_index));
+    ASSERT_EQ(interaction.GetDragMode(), DragMode::Resize);
+    ASSERT_TRUE(interaction.HandleMouseMove(
+        1920, 1080, win_w_, win_h_, elements_, selected_index));
+    // width = (1920 - 800)/1600 = 0.70, height = (1080 - 450)/900 = 0.70 (total y+h = 1.20 > 1.0)
+    EXPECT_NEAR(elements_[0].rect[2], 0.70f, 0.001f);
+    EXPECT_NEAR(elements_[0].rect[3], 0.70f, 0.001f);
+    interaction.HandleMouseUp(1920, 1080);
+}
+
 

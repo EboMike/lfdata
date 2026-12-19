@@ -236,19 +236,19 @@ void ElementPropertyInspector::RenderGeometryControls(
 
         bool changed = false;
         changed |= ImGui::DragFloat(
-            "X (rel)", &x, 0.005f, 0.0f, 10.0f, "%.3f");
+            "X (rel)", &x, 0.005f, 0.0f, 0.0f, "%.3f");
         changed |= ImGui::DragFloat(
-            "Y (rel)", &y, 0.005f, 0.0f, 1.0f, "%.3f");
+            "Y (rel)", &y, 0.005f, 0.0f, 0.0f, "%.3f");
         changed |= ImGui::DragFloat(
-            "Width (rel)", &w, 0.005f, 0.001f, 10.0f, "%.3f");
+            "Width (rel)", &w, 0.005f, 0.001f, 0.0f, "%.3f");
         changed |= ImGui::DragFloat(
-            "Height (rel)", &h, 0.005f, 0.001f, 1.0f, "%.3f");
+            "Height (rel)", &h, 0.005f, 0.001f, 0.0f, "%.3f");
 
         if (changed) {
-            element.rect[0] = std::max(0.0f, x);
-            element.rect[1] = std::clamp(y, 0.0f, 1.0f);
+            element.rect[0] = x;
+            element.rect[1] = y;
             element.rect[2] = std::max(0.001f, w);
-            element.rect[3] = std::clamp(h, 0.001f, 1.0f);
+            element.rect[3] = std::max(0.001f, h);
         }
 
         ImGui::InputInt("Z Position (Order)", &element.z_position);
