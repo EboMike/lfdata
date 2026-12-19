@@ -212,7 +212,9 @@ private:
         int64_t current_time_ms = 0,
         const ShakeConfig& container_shake = ShakeConfig{},
         const std::string& resolved_team_name = "",
-        int team_score = 0) const;
+        int team_score = 0,
+        const std::string& game_type = "",
+        const std::string& center = "") const;
 
     void GenerateEventScrollerCommands(
         const ElementConfig& element,

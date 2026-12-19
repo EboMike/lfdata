@@ -1179,4 +1179,74 @@ TEST(TextComponentTest, ResolvesPlayerCompetitionRoleStatsPlaceholders) {
         "");
 }
 
+TEST(
+    TextComponentTest,
+    ResolvePlayerTotalGamesThisFormatAndCenterAndPlayerPrefixedAliases) {
+    PlayerSnapshot p;
+    p.name = "Alpha";
+    p.role = "Commander";
+    p.score = 1234;
+    p.lives = 7;
+    p.shots = 42;
+    p.missiles = 3;
+    p.special_points = 15;
+    p.goals = 2;
+    p.assists = 1;
+    p.clears = 4;
+    p.steals = 5;
+    p.blocks = 6;
+    p.medic_hits = "8";
+    p.shots_fired = 100;
+    p.shots_hit = 50;
+    p.accuracy = "50%";
+    p.missiles_fired = 4;
+    p.missiles_landed = 3;
+
+    MemberDetails details;
+    MemberCentreDetails c1;
+    c1.name = "The Fun Warehouse, Syracuse";
+    c1.missions = 300;
+    c1.summary.push_back({"Space Marines", 155, "", 0, 0});
+    c1.summary.push_back({"Laserball", 45, "", 0, 0});
+
+    MemberCentreDetails c2;
+    c2.name = "Loveland Laser Tag Fun Center";
+    c2.missions = 500;
+    c2.summary.push_back({"Space Marines", 400, "", 0, 0});
+    details.centres = {c1, c2};
+    p.member_details = details;
+
+    // Element types directly
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_total_games_this_format", p, "", "SM5", "Syracuse"),
+        "555");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_total_games_this_format_center", p, "", "SM5", "Syracuse"),
+        "155");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "player_total_games_this_format_center",
+            p,
+            "",
+            "Laserball",
+            "Syracuse"),
+        "45");
+
+    // Placeholders in user_text pattern
+    const std::string pattern =
+        "{player_total_games_this_format}|"
+        "{player_total_games_this_format_center}|"
+        "{player_lives}|{player_ammo}|{player_missiles}|"
+        "{player_special_points}|{player_role}|{player_goals}|"
+        "{player_assists}|{player_clears}|{player_steals}|{player_zaps}|"
+        "{player_medic_hits}|{player_shots_fired}|{player_shots_landed}|"
+        "{player_accuracy}|{player_missiles_fired}|{player_missiles_landed}";
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText(
+            "user_text", p, pattern, "SM5", "Syracuse"),
+        "555|155|7|42|3|15|Commander|2|1|4|5|6|8|100|50|50%|4|3");
+}
+
 

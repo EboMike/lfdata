@@ -249,7 +249,9 @@ void EmitPlayerContextElementCommands(
             team_rgb,
             pixel_rect,
             ref_height_px,
-            batch);
+            batch,
+            state.game_type,
+            state.center_name);
     }
 }
 
@@ -1228,7 +1230,9 @@ void VisualizationWindow::GenerateElementCommands(
             team_color,
             content_px_rect,
             static_cast<float>(GetHeight()),
-            batch);
+            batch,
+            state.game_type,
+            state.center_name);
     }
 
     if (resolved_el.border.IsEnabled()) {
@@ -1877,7 +1881,9 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         team.rgb,
                         rpx_rect,
                         row_height_px,
-                        batch);
+                        batch,
+                        state.game_type,
+                        state.center_name);
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),
@@ -1885,7 +1891,9 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                         team.rgb,
                         rpx_rect,
                         row_height_px,
-                        batch);
+                        batch,
+                        state.game_type,
+                        state.center_name);
                 }
                 if (rel.border.IsEnabled()) {
                     const auto rel_pad_rect = ComputePaddingRect(
@@ -2048,7 +2056,9 @@ void VisualizationWindow::RenderPlayerProfileCard(
     int64_t current_time_ms,
     const ShakeConfig& container_shake,
     const std::string& resolved_team_name,
-    int team_score) const {
+    int team_score,
+    const std::string& game_type,
+    const std::string& center) const {
     const bool is_down = IsPlayerDown(player);
     const bool should_shake = ShouldShakeOnDown(player);
 
@@ -2324,7 +2334,9 @@ void VisualizationWindow::RenderPlayerProfileCard(
                 team_rgb,
                 pel_rect,
                 inner_card_rect[3],
-                batch);
+                batch,
+                game_type,
+                center);
         }
 
         if (pel.border.IsEnabled()) {
@@ -2862,7 +2874,9 @@ void VisualizationWindow::GenerateTeamRosterCommands(
                 current_time_ms,
                 element.shake_on_down,
                 ScorecardHelper::ResolveTeamName(state, team_id),
-                team.score);
+                team.score,
+                state.game_type,
+                state.center_name);
         }
     } else {
         const float total_h = static_cast<float>(num_players) * card_h +
@@ -2898,7 +2912,9 @@ void VisualizationWindow::GenerateTeamRosterCommands(
                 current_time_ms,
                 element.shake_on_down,
                 ScorecardHelper::ResolveTeamName(state, team_id),
-                team.score);
+                team.score,
+                state.game_type,
+                state.center_name);
         }
     }
 }

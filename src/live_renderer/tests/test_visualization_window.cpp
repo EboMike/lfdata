@@ -4262,7 +4262,10 @@ TEST(
 
     ElementConfig utext;
     utext.type = "user_text";
-    utext.text = "{team_name}: {player_name} ({player_score})";
+    utext.text =
+        "{team_name}: {player_name} ({player_score}) "
+        "[{player_total_games_this_format_center}/"
+        "{player_total_games_this_format}]";
     utext.rect = {0.0f, 0.0f, 0.7f, 1.0f};
     row_tmpl.elements.push_back(utext);
 
@@ -4292,6 +4295,8 @@ TEST(
 
     GameStateSnapshot state;
     state.in_session = true;
+    state.game_type = "SM5";
+    state.center_name = "Syracuse";
     TeamSnapshot team;
     team.id = 1;
     team.name = "Red";
@@ -4309,13 +4314,24 @@ TEST(
     player.score = 1500;
     player.lives = 5;
     player.state = 0;
+    MemberDetails md;
+    MemberCentreDetails mc;
+    mc.name = "The Fun Warehouse, Syracuse";
+    mc.missions = 200;
+    mc.summary.push_back({"Space Marines", 120, "", 0, 0});
+    MemberCentreDetails mc2;
+    mc2.name = "Loveland Laser Tag Fun Center";
+    mc2.missions = 300;
+    mc2.summary.push_back({"Space Marines", 250, "", 0, 0});
+    md.centres = {mc, mc2};
+    player.member_details = md;
     state.players[10] = player;
 
     VisualizationWindow win(wcfg, ui);
     const RenderBatch batch = win.GenerateBatch(state, 1000);
     ASSERT_EQ(batch.commands.size(), 2u);
     EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Text);
-    EXPECT_EQ(batch.commands[0].text, "Red: Alpha (1500)");
+    EXPECT_EQ(batch.commands[0].text, "Red: Alpha (1500) [120/370]");
     EXPECT_EQ(batch.commands[1].type, RenderCommand::Type::TexturedQuad);
     EXPECT_EQ(batch.commands[1].texture_asset, "assets/badge.png");
     EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[0], 1.0f);

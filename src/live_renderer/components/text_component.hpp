@@ -43,7 +43,9 @@ public:
     static std::string ResolvePlayerText(
         std::string_view element_type,
         const PlayerSnapshot& player,
-        std::string_view default_text = "");
+        std::string_view default_text = "",
+        std::string_view game_type = "",
+        std::string_view center = "");
 
     /**
      * @brief Generates render commands for a text string within target pixel coordinates.
@@ -117,7 +119,9 @@ public:
         const std::string& team_color,
         const std::array<float, 4>& pixel_rect,
         float window_height,
-        RenderBatch& batch);
+        RenderBatch& batch,
+        std::string_view game_type = "",
+        std::string_view center = "");
 };
 
 }  // namespace live_renderer

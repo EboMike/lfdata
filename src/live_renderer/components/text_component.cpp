@@ -21,6 +21,47 @@ void ReplaceAll(std::string& str, const std::string& from, const std::string& to
     }
 }
 
+std::string ToLowerTrimmed(std::string_view input) {
+    size_t start = 0;
+    while (start < input.size() &&
+           std::isspace(static_cast<unsigned char>(input[start]))) {
+        ++start;
+    }
+    size_t end = input.size();
+    while (end > start &&
+           std::isspace(static_cast<unsigned char>(input[end - 1]))) {
+        --end;
+    }
+    std::string out;
+    out.reserve(end - start);
+    for (size_t i = start; i < end; ++i) {
+        out.push_back(static_cast<char>(
+            std::tolower(static_cast<unsigned char>(input[i]))));
+    }
+    return out;
+}
+
+std::string NormalizeGameFormat(std::string_view fmt) {
+    std::string lower = ToLowerTrimmed(fmt);
+    if (lower == "sm5" || lower == "space marines" ||
+        lower == "space marines 5") {
+        return "sm5";
+    }
+    return lower;
+}
+
+bool MatchesCenter(std::string_view centre_name, std::string_view target_center) {
+    const std::string norm_target = ToLowerTrimmed(target_center);
+    if (norm_target.empty()) {
+        return false;
+    }
+    if (ToLowerTrimmed(centre_name) == norm_target) {
+        return true;
+    }
+    const std::string short_name = CenterShortNames::GetShortName(centre_name);
+    return ToLowerTrimmed(short_name) == norm_target;
+}
+
 std::string FormatPlayerTotalGames(const PlayerSnapshot& player) {
     if (player.is_dummy || !player.member_details.has_value() ||
         player.member_details->centres.empty()) {
@@ -31,6 +72,56 @@ std::string FormatPlayerTotalGames(const PlayerSnapshot& player) {
         total_missions += centre.missions;
     }
     return std::to_string(total_missions);
+}
+
+std::string FormatPlayerTotalGamesThisFormat(
+    const PlayerSnapshot& player,
+    std::string_view game_type) {
+    if (player.is_dummy || !player.member_details.has_value() ||
+        player.member_details->centres.empty()) {
+        return "";
+    }
+    const std::string target_fmt = NormalizeGameFormat(game_type);
+    if (target_fmt.empty()) {
+        return "";
+    }
+    int total_missions = 0;
+    for (const auto& centre : player.member_details->centres) {
+        for (const auto& summary : centre.summary) {
+            if (NormalizeGameFormat(summary.game_type) == target_fmt) {
+                total_missions += summary.missions;
+            }
+        }
+    }
+    return std::to_string(total_missions);
+}
+
+std::string FormatPlayerTotalGamesThisFormatCenter(
+    const PlayerSnapshot& player,
+    std::string_view game_type,
+    std::string_view center) {
+    if (player.is_dummy || !player.member_details.has_value() ||
+        player.member_details->centres.empty()) {
+        return "";
+    }
+    const std::string target_fmt = NormalizeGameFormat(game_type);
+    if (target_fmt.empty() || ToLowerTrimmed(center).empty()) {
+        return "";
+    }
+    int total_missions = 0;
+    bool found_center = false;
+    for (const auto& centre : player.member_details->centres) {
+        if (!MatchesCenter(centre.name, center)) {
+            continue;
+        }
+        found_center = true;
+        for (const auto& summary : centre.summary) {
+            if (NormalizeGameFormat(summary.game_type) == target_fmt) {
+                total_missions += summary.missions;
+            }
+        }
+    }
+    return found_center ? std::to_string(total_missions) : "";
 }
 
 std::string FormatPlayerTopCenter(
@@ -308,7 +399,9 @@ void EmitLineCommands(
 std::string TextComponent::ResolvePlayerText(
     std::string_view element_type,
     const PlayerSnapshot& player,
-    std::string_view default_text) {
+    std::string_view default_text,
+    std::string_view game_type,
+    std::string_view center) {
     if (element_type == "player_name") {
         return player.is_dummy ? "" : player.name;
     }
@@ -412,6 +505,13 @@ std::string TextComponent::ResolvePlayerText(
     if (element_type == "player_total_games") {
         return FormatPlayerTotalGames(player);
     }
+    if (element_type == "player_total_games_this_format") {
+        return FormatPlayerTotalGamesThisFormat(player, game_type);
+    }
+    if (element_type == "player_total_games_this_format_center") {
+        return FormatPlayerTotalGamesThisFormatCenter(
+            player, game_type, center);
+    }
     if (element_type == "player_top_center_1") {
         return FormatPlayerTopCenter(player, 0);
     }
@@ -447,24 +547,43 @@ std::string TextComponent::ResolvePlayerText(
         ReplaceAll(res, "{score}", std::to_string(player.score));
         ReplaceAll(res, "{player_score}", std::to_string(player.score));
         ReplaceAll(res, "{lives}", std::to_string(player.lives));
+        ReplaceAll(res, "{player_lives}", std::to_string(player.lives));
         ReplaceAll(res, "{ammo}", std::to_string(player.shots));
+        ReplaceAll(res, "{player_ammo}", std::to_string(player.shots));
         ReplaceAll(res, "{shots}", std::to_string(player.shots));
         ReplaceAll(res, "{missiles}", std::to_string(player.missiles));
+        ReplaceAll(res, "{player_missiles}", std::to_string(player.missiles));
         ReplaceAll(res, "{hitpoints}", std::to_string(player.hitpoints));
         ReplaceAll(
             res,
             "{special_points}",
             player.is_dummy ? "" : std::to_string(player.special_points));
+        ReplaceAll(
+            res,
+            "{player_special_points}",
+            player.is_dummy ? "" : std::to_string(player.special_points));
         ReplaceAll(res, "{role}", player.is_dummy ? "" : player.role);
+        ReplaceAll(res, "{player_role}", player.is_dummy ? "" : player.role);
         ReplaceAll(res, "{goals}", std::to_string(player.goals));
+        ReplaceAll(res, "{player_goals}", std::to_string(player.goals));
         ReplaceAll(res, "{assists}", std::to_string(player.assists));
+        ReplaceAll(res, "{player_assists}", std::to_string(player.assists));
         ReplaceAll(res, "{clears}", std::to_string(player.clears));
+        ReplaceAll(res, "{player_clears}", std::to_string(player.clears));
         ReplaceAll(res, "{steals}", std::to_string(player.steals));
+        ReplaceAll(res, "{player_steals}", std::to_string(player.steals));
         ReplaceAll(res, "{zaps}", std::to_string(player.blocks));
+        ReplaceAll(res, "{player_zaps}", std::to_string(player.blocks));
         ReplaceAll(res, "{medic_hits}", player.medic_hits);
+        ReplaceAll(res, "{player_medic_hits}", player.medic_hits);
         ReplaceAll(res, "{shots_fired}", std::to_string(player.shots_fired));
+        ReplaceAll(
+            res, "{player_shots_fired}", std::to_string(player.shots_fired));
         ReplaceAll(res, "{shots_landed}", std::to_string(player.shots_hit));
+        ReplaceAll(
+            res, "{player_shots_landed}", std::to_string(player.shots_hit));
         ReplaceAll(res, "{accuracy}", player.accuracy);
+        ReplaceAll(res, "{player_accuracy}", player.accuracy);
         ReplaceAll(
             res, "{nukes_activated}", std::to_string(player.nukes_activated));
         ReplaceAll(
@@ -472,9 +591,25 @@ std::string TextComponent::ResolvePlayerText(
         ReplaceAll(
             res, "{missiles_fired}", std::to_string(player.missiles_fired));
         ReplaceAll(
+            res,
+            "{player_missiles_fired}",
+            std::to_string(player.missiles_fired));
+        ReplaceAll(
             res, "{missiles_landed}", std::to_string(player.missiles_landed));
         ReplaceAll(
+            res,
+            "{player_missiles_landed}",
+            std::to_string(player.missiles_landed));
+        ReplaceAll(
             res, "{player_total_games}", FormatPlayerTotalGames(player));
+        ReplaceAll(
+            res,
+            "{player_total_games_this_format}",
+            FormatPlayerTotalGamesThisFormat(player, game_type));
+        ReplaceAll(
+            res,
+            "{player_total_games_this_format_center}",
+            FormatPlayerTotalGamesThisFormatCenter(player, game_type, center));
         ReplaceAll(
             res, "{player_top_center_1}", FormatPlayerTopCenter(player, 0));
         ReplaceAll(
@@ -687,7 +822,9 @@ void TextComponent::GeneratePlayerElementCommands(
     const std::string& team_color,
     const std::array<float, 4>& pixel_rect,
     float window_height,
-    RenderBatch& batch) {
+    RenderBatch& batch,
+    std::string_view game_type,
+    std::string_view center) {
     const std::string state_color =
         ScorecardHelper::GetRowTextColor(player, team_color);
 
@@ -746,8 +883,8 @@ void TextComponent::GeneratePlayerElementCommands(
         return;
     }
 
-    const std::string text =
-        ResolvePlayerText(element.type, player, element.text);
+    const std::string text = ResolvePlayerText(
+        element.type, player, element.text, game_type, center);
 
     const bool is_up = (player.state == 0 && player.lives > 0);
     const bool active_rapid_fire = player.has_rapid_fire && is_up;
