@@ -72,7 +72,8 @@ void RenderFitAndZoomControls(
 bool IsPlayerTextElementType(const std::string& type) {
     return type.rfind("player_", 0) == 0 ||
         type.rfind("missile", 0) == 0 ||
-        type.rfind("nuke", 0) == 0;
+        type.rfind("nuke", 0) == 0 ||
+        type == "medic_hits_string";
 }
 
 bool IsTextualElementType(const std::string& type) {
@@ -1781,6 +1782,8 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Player's zaps (blocks)."},
         {"{medic_hits}", "Player",
          "Player's medic hits."},
+        {"{medic_hits_string}", "Player",
+         "Formatted medic hits string (enemy[/nukes][/-own])."},
         {"{shots_fired}", "Player",
          "Total shots fired by the player."},
         {"{shots_landed}", "Player",
@@ -1791,6 +1794,8 @@ ElementPropertyInspector::GetTemplateArguments() {
          "Number of nukes activated by the player."},
         {"{nukes_detonated}", "Player",
          "Number of nukes detonated by the player."},
+        {"{nuke_accuracy_string}", "Player",
+         "Nukes detonated/activated for Commander; empty for other roles."},
         {"{missiles_fired}", "Player",
          "Total missiles fired by the player."},
         {"{missiles_landed}", "Player",

@@ -50,6 +50,7 @@ inline constexpr const char* const kScorecardRowElementTypes[] = {
     "player_steals",
     "player_zaps",
     "player_medic_hits",
+    "medic_hits_string",
     "player_shots_fired",
     "player_shots_landed",
     "player_accuracy",
@@ -58,7 +59,8 @@ inline constexpr const char* const kScorecardRowElementTypes[] = {
     "missiles_landed",
     "missile_accuracy_string",
     "nukes_activated",
-    "nukes_detonated"
+    "nukes_detonated",
+    "nuke_accuracy_string"
 };
 
 inline constexpr const char* const kScorecardHeaderElementTypes[] = {
@@ -86,6 +88,7 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
     "team_score",
     "team_logo",
     "player_medic_hits",
+    "medic_hits_string",
     "player_shots_fired",
     "player_shots_landed",
     "player_accuracy",
@@ -94,7 +97,8 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
     "missiles_landed",
     "missile_accuracy_string",
     "nukes_activated",
-    "nukes_detonated"
+    "nukes_detonated",
+    "nuke_accuracy_string"
 };
 
 inline constexpr const char* const kPlayerHudElementTypes[] = {
@@ -119,6 +123,7 @@ inline constexpr const char* const kPlayerHudElementTypes[] = {
     "player_steals",
     "player_zaps",
     "player_medic_hits",
+    "medic_hits_string",
     "player_shots_fired",
     "player_shots_landed",
     "player_accuracy",
@@ -127,7 +132,8 @@ inline constexpr const char* const kPlayerHudElementTypes[] = {
     "missiles_landed",
     "missile_accuracy_string",
     "nukes_activated",
-    "nukes_detonated"
+    "nukes_detonated",
+    "nuke_accuracy_string"
 };
 
 inline constexpr const char* const kTemplateTypes[] = {

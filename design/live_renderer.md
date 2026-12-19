@@ -600,12 +600,14 @@ elements:
 - Player clears
 - Player steals
 - Player zaps
-- Player medic hits
+- Player medic hits (`player_medic_hits`, `medic_hits_string`)
 - Player shots fired
 - Player shots landed
 - Player accuracy
 - Nukes activated
 - Nukes detonated
+- Nuke accuracy string (shown as "nukes detonated/nukes activated", for
+  example "2/3". Empty string for any role other than Commander.)
 - Player accuracy string (shown as "shots landed/shots fired (accuracy)", for
   example "30/60 (50%)". Empty string if no shots fired.)
 - Missiles fired
@@ -650,12 +652,14 @@ elements:
 - Player special points
 - Player profile picture
 - Team logo
-- Player medic hits
+- Player medic hits (`player_medic_hits`, `medic_hits_string`)
 - Player shots fired
 - Player shots landed
 - Player accuracy
 - Nukes activated
 - Nukes detonated
+- Nuke accuracy string (shown as "nukes detonated/nukes activated", for
+  example "2/3". Empty string for any role other than Commander.)
 - Player accuracy string (shown as "shots landed/shots fired (accuracy)", for
   example "30/60 (50%)". Empty string if no shots fired.)
 - Missiles fired
@@ -687,10 +691,10 @@ default 16:9 aspect ratio), evaluated in the context of a single player:
   `team_name`, `team_score`, `team_logo`, `player_score`, `player_lives`, `player_ammo`,
   `player_missiles`, `player_hitpoints`, `player_special_points`,
   `player_goals`, `player_assists`, `player_clears`, `player_steals`,
-  `player_zaps`, `player_medic_hits`, `player_shots_fired`,
+  `player_zaps`, `player_medic_hits`, `medic_hits_string`, `player_shots_fired`,
   `player_shots_landed`, `player_accuracy`, `player_accuracy_string`,
   `missiles_fired`, `missiles_landed`, `missile_accuracy_string`,
-  `nukes_activated`, and `nukes_detonated`.
+  `nukes_activated`, `nukes_detonated`, and `nuke_accuracy_string`.
 
 ## Effect controls
 

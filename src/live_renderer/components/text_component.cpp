@@ -453,7 +453,9 @@ std::string TextComponent::ResolvePlayerText(
     if (element_type == "player_role") {
         return player.is_dummy ? "" : player.role;
     }
-    if (element_type == "player_medic_hits") {
+    if (element_type == "player_medic_hits" ||
+        element_type == "medic_hits_string" ||
+        element_type == "player_medic_hits_string") {
         return player.medic_hits;
     }
     if (element_type == "player_shots_fired") {
@@ -501,6 +503,15 @@ std::string TextComponent::ResolvePlayerText(
         }
         return std::to_string(player.missiles_landed) + "/" +
                std::to_string(player.missiles_fired);
+    }
+    if (element_type == "nuke_accuracy_string" ||
+        element_type == "player_nuke_accuracy_string") {
+        const std::string role_lower = ToLowerTrimmed(player.role);
+        if (!player.is_dummy && role_lower != "commander") {
+            return "";
+        }
+        return std::to_string(player.nukes_detonated) + "/" +
+               std::to_string(player.nukes_activated);
     }
     if (element_type == "player_total_games") {
         return FormatPlayerTotalGames(player);
@@ -576,6 +587,8 @@ std::string TextComponent::ResolvePlayerText(
         ReplaceAll(res, "{player_zaps}", std::to_string(player.blocks));
         ReplaceAll(res, "{medic_hits}", player.medic_hits);
         ReplaceAll(res, "{player_medic_hits}", player.medic_hits);
+        ReplaceAll(res, "{medic_hits_string}", player.medic_hits);
+        ReplaceAll(res, "{player_medic_hits_string}", player.medic_hits);
         ReplaceAll(res, "{shots_fired}", std::to_string(player.shots_fired));
         ReplaceAll(
             res, "{player_shots_fired}", std::to_string(player.shots_fired));
@@ -600,6 +613,16 @@ std::string TextComponent::ResolvePlayerText(
             res,
             "{player_missiles_landed}",
             std::to_string(player.missiles_landed));
+        {
+            const std::string role_lower = ToLowerTrimmed(player.role);
+            const std::string nuke_acc =
+                (!player.is_dummy && role_lower != "commander")
+                    ? ""
+                    : (std::to_string(player.nukes_detonated) + "/" +
+                       std::to_string(player.nukes_activated));
+            ReplaceAll(res, "{nuke_accuracy_string}", nuke_acc);
+            ReplaceAll(res, "{player_nuke_accuracy_string}", nuke_acc);
+        }
         ReplaceAll(
             res, "{player_total_games}", FormatPlayerTotalGames(player));
         ReplaceAll(

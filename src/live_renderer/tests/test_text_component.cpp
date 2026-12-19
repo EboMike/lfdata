@@ -119,6 +119,12 @@ TEST(TextComponentTest, ResolveNewStatsAndPlaceholders) {
         TextComponent::ResolvePlayerText("player_medic_hits", p),
         "10/3/-2");
     EXPECT_EQ(
+        TextComponent::ResolvePlayerText("medic_hits_string", p),
+        "10/3/-2");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("custom", p, "{medic_hits_string}"),
+        "10/3/-2");
+    EXPECT_EQ(
         TextComponent::ResolvePlayerText("player_shots_fired", p),
         "400");
     EXPECT_EQ(
@@ -145,34 +151,55 @@ TEST(TextComponentTest, ResolveNewStatsAndPlaceholders) {
     EXPECT_EQ(
         TextComponent::ResolvePlayerText("missile_accuracy_string", p),
         "4/10");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("nuke_accuracy_string", p),
+        "1/2");
 
-    // Scout role should return empty missile_accuracy_string
+    // Heavy role should return empty nuke_accuracy_string
+    PlayerSnapshot heavy;
+    heavy.role = "Heavy";
+    heavy.nukes_activated = 2;
+    heavy.nukes_detonated = 1;
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("nuke_accuracy_string", heavy),
+        "");
+
+    // Scout role should return empty missile_accuracy_string and nuke_accuracy_string
     PlayerSnapshot scout;
     scout.role = "Scout";
     scout.missiles_fired = 5;
     scout.missiles_landed = 2;
+    scout.nukes_activated = 1;
     EXPECT_EQ(
         TextComponent::ResolvePlayerText("missile_accuracy_string", scout),
         "");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("nuke_accuracy_string", scout),
+        "");
 
-    // Dummy totals player should return missile accuracy string
+    // Dummy totals player should return missile and nuke accuracy strings
     PlayerSnapshot dummy;
     dummy.is_dummy = true;
     dummy.missiles_fired = 20;
     dummy.missiles_landed = 8;
+    dummy.nukes_activated = 3;
+    dummy.nukes_detonated = 2;
     EXPECT_EQ(
         TextComponent::ResolvePlayerText("missile_accuracy_string", dummy),
         "8/20");
+    EXPECT_EQ(
+        TextComponent::ResolvePlayerText("nuke_accuracy_string", dummy),
+        "2/3");
 
     // Custom placeholders test
     std::string template_str =
         "Hits: {medic_hits} | Shots: {shots_landed}/{shots_fired} ({accuracy}) "
-        "| Nukes: {nukes_activated}/{nukes_detonated} "
+        "| Nukes: {nukes_activated}/{nukes_detonated} ({nuke_accuracy_string}) "
         "| Missiles: {missiles_landed}/{missiles_fired}";
     EXPECT_EQ(
         TextComponent::ResolvePlayerText("custom", p, template_str),
         "Hits: 10/3/-2 | Shots: 100/400 (25.0%) "
-        "| Nukes: 2/1 | Missiles: 4/10");
+        "| Nukes: 2/1 (1/2) | Missiles: 4/10");
 }
 
 TEST(TextComponentTest, PlayerStateColorsAndRapidFire) {
