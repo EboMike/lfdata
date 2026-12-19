@@ -10,6 +10,7 @@
 #include <vector>
 #include <unordered_map>
 #include <SDL.h>
+#include "live_renderer/color/lut_3d.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/preferences_manager.hpp"
 #include "live_renderer/config/ui_config.hpp"
@@ -193,6 +194,13 @@ public:
     }
 
     /**
+     * @brief Updates color correction profiles and loads their .cube LUTs.
+     */
+    void SetColorProfiles(
+        const std::vector<ColorProfileConfig>& profiles,
+        const std::string& base_dir = "");
+
+    /**
      * @brief Sets the caller's working directory for resolving relative assets.
      *
      * @param dir Directory path from which the application was launched.
@@ -317,6 +325,7 @@ private:
     std::unique_ptr<TextureManager> texture_manager_;
     std::unique_ptr<MovieManager> movie_manager_;
     std::vector<FeedConfig> feeds_;
+    std::unordered_map<int, Lut3D> color_profile_luts_;
     FeedStreamManager* stream_manager_ = nullptr;
     std::unordered_map<std::string, FeedRenderSlot> feed_slots_;
     UIEditorInteraction editor_interaction_;

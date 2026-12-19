@@ -235,7 +235,11 @@ int main(int argc, char* argv[]) {
         global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);
     live_renderer::FeedManagerWindow feed_manager_window(
         global_cfg.feeds, nullptr, &ui_cfg);
+    const std::string initial_config_dir =
+        std::filesystem::path(config_path).parent_path().string();
     feed_manager_window.SetSearchDirectories(initial_feed_dirs);
+    feed_manager_window.SetColorProfiles(
+        global_cfg.color_profiles, initial_config_dir);
     feed_manager_window.SetSoundMixes(&global_cfg.sound_mixes);
     feed_manager_window.SetAudioMixer(&audio_mixer);
     feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
@@ -338,6 +342,8 @@ int main(int argc, char* argv[]) {
     window_manager.SetMainWindow(main_window);
     window_manager.SetFeedStreamManager(&feed_stream_manager);
     window_manager.SetFeeds(global_cfg.feeds);
+    window_manager.SetColorProfiles(
+        global_cfg.color_profiles, initial_config_dir);
     live_renderer::AutomationEngine automation_engine;
 
     control_window.SetCallbacks({
@@ -355,8 +361,12 @@ int main(int argc, char* argv[]) {
             config_path = opened_config_path;
             const auto updated_dirs =
                 BuildFeedSearchDirs(config_path, caller_dir);
+            const std::string opened_dir =
+                std::filesystem::path(config_path).parent_path().string();
             feed_stream_manager.SetSearchDirectories(updated_dirs);
             feed_manager_window.SetSearchDirectories(updated_dirs);
+            feed_manager_window.SetColorProfiles(
+                global_cfg.color_profiles, opened_dir);
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
             editor_window.ResetUndoHistory();
             editor_window.SetAvailableFeeds(global_cfg.feeds);
@@ -364,6 +374,8 @@ int main(int argc, char* argv[]) {
             feed_stream_manager.SetStreamDelay(
                 global_cfg.stream_realtime_delay, global_cfg.stream_latency_ms);
             window_manager.SetFeeds(global_cfg.feeds);
+            window_manager.SetColorProfiles(
+                global_cfg.color_profiles, opened_dir);
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
             automation_engine.Reset();
@@ -386,6 +398,14 @@ int main(int argc, char* argv[]) {
         .on_automations_changed = [&](const std::vector<live_renderer::AutomationConfig>&) {
             live_renderer::ConfigSerializer::SaveUIConfig(
                 global_cfg.ui_config_file, ui_cfg);
+        },
+        .on_color_profiles_changed = [&]() {
+            const std::string cfg_dir =
+                std::filesystem::path(config_path).parent_path().string();
+            feed_manager_window.SetColorProfiles(
+                global_cfg.color_profiles, cfg_dir);
+            window_manager.SetColorProfiles(
+                global_cfg.color_profiles, cfg_dir);
         },
         .on_competition_selected = [&](const live_renderer::CompetitionInfo& comp) {
             pref_manager.GetPreferences().selected_competition_slug =

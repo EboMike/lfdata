@@ -933,7 +933,11 @@ two buttons, "Automatic latency" and "Manual latency", which launch the existing
 automatic or manual latency measurement flow to determine and update the feed's
 latency setting. `FeedStreamManager::GetAttachedPlayer()` looks up the stream's
 configured `focus_player_index` and resolves the corresponding `PlayerSnapshot`
-through Stream Control. There are "OK" and "Cancel" buttons at the bottom.
+through Stream Control. A "Color Profile" dropdown lists "None" (`-1`) plus
+all configured `GlobalConfig::color_profiles` (stored by `color_profile_id` in
+`FeedConfig`); when selected, its `Lut3D` is applied to decoded feed RGBA
+frames in `FeedManagerWindow` and `WindowManager::RenderFeedQuad`. There are
+"OK" and "Cancel" buttons at the bottom.
 
 The dialog will validate the URL and connect after the URL has been entered, and
 show an error text underneath the text field if the URL is invalid.

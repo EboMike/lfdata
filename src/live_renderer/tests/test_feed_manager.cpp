@@ -831,6 +831,66 @@ TEST(
     EXPECT_EQ(feeds_changed_count, 3);
 }
 
+TEST(FeedManagerWindowTest, FeedDialogSelectsAndPersistsColorProfile) {
+    const std::filesystem::path test_dir = "test_feed_color_profile_temp";
+    std::filesystem::remove_all(test_dir);
+    std::filesystem::create_directories(test_dir);
+
+    std::vector<FeedConfig> feeds;
+    FeedManagerWindow mgr(
+        feeds,
+        []() { return std::make_unique<FakeFeedReader>(); });
+    mgr.SetColorProfiles({{1, "Arena Bright"}, {2, "UV Boost"}}, test_dir.string());
+
+    int feeds_changed_count = 0;
+    mgr.SetCallbacks({
+        .on_feeds_changed = [&](const std::vector<FeedConfig>&) {
+            ++feeds_changed_count;
+        }
+    });
+
+    const auto opts = mgr.GetColorProfileDropdownOptions();
+    ASSERT_EQ(opts.size(), 3u);
+    EXPECT_EQ(opts[0].first, -1);
+    EXPECT_EQ(opts[0].second, "None");
+    EXPECT_EQ(opts[1].first, 1);
+    EXPECT_EQ(opts[2].first, 2);
+
+    mgr.OpenAddFeedDialog();
+    EXPECT_EQ(mgr.GetDialogColorProfileId(), -1);
+    EXPECT_EQ(mgr.GetDialogColorProfileDropdownText(), "None");
+    EXPECT_FALSE(mgr.SetDialogColorProfileId(99));
+
+    mgr.SetDialogFields("Cam 1", "rtsp://10.0.0.10/cam1");
+    EXPECT_TRUE(mgr.SetDialogColorProfileId(2));
+    EXPECT_EQ(mgr.GetDialogColorProfileId(), 2);
+    EXPECT_EQ(mgr.GetDialogColorProfileDropdownText(), "#2 - UV Boost");
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    ASSERT_EQ(feeds.size(), 1u);
+    EXPECT_EQ(feeds[0].color_profile_id, 2);
+    EXPECT_EQ(mgr.GetFeedColorProfileId(0), 2);
+    EXPECT_EQ(feeds_changed_count, 1);
+
+    // Round-trip via GlobalConfig serialization
+    GlobalConfig gcfg;
+    gcfg.feeds = feeds;
+    const std::string cfg_path = (test_dir / "global_config.yaml").string();
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(cfg_path, gcfg));
+    GlobalConfig loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path, loaded));
+    ASSERT_EQ(loaded.feeds.size(), 1u);
+    EXPECT_EQ(loaded.feeds[0].color_profile_id, 2);
+
+    // Re-open edit dialog and clear back to None
+    mgr.OpenEditFeedDialog(0);
+    EXPECT_EQ(mgr.GetDialogColorProfileId(), 2);
+    EXPECT_TRUE(mgr.SetDialogColorProfileId(-1));
+    EXPECT_TRUE(mgr.ConfirmFeedDialog());
+    EXPECT_EQ(feeds[0].color_profile_id, -1);
+
+    std::filesystem::remove_all(test_dir);
+}
+
 TEST(FeedStreamManagerTest, GetAttachedPlayerResolvesThroughStreamControl) {
     GlobalConfig global_cfg;
     UIConfig ui_cfg;

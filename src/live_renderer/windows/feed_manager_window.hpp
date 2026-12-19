@@ -16,10 +16,12 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "live_renderer/audio/audio_mixer.hpp"
+#include "live_renderer/color/lut_3d.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/feeds/feed_stream_manager.hpp"
@@ -113,6 +115,11 @@ public:
     bool AssignFeedToContainer(size_t index, const std::string& container_name);
     int GetFeedFocusPlayerIndex(size_t index) const;
     bool AssignFeedFocusPlayer(size_t index, int focus_player_index);
+    void SetColorProfiles(
+        const std::vector<ColorProfileConfig>& profiles,
+        const std::string& base_dir = "");
+    int GetFeedColorProfileId(size_t index) const;
+    bool AssignFeedColorProfile(size_t index, int color_profile_id);
     float GetFeedVolume(size_t index) const;
     bool SetFeedVolume(size_t index, float volume);
 
@@ -140,6 +147,8 @@ public:
      */
     static std::vector<std::pair<int, std::string>>
     GetFocusPlayerDropdownOptions();
+    std::vector<std::pair<int, std::string>>
+    GetColorProfileDropdownOptions() const;
 
     void OpenAddFeedDialog();
     void OpenEditFeedDialog(size_t index);
@@ -151,6 +160,7 @@ public:
     void SetDialogLatencyMs(int64_t latency_ms);
     bool SetDialogLatencyFromText(const std::string& text);
     bool SetDialogFocusPlayerIndex(int focus_player_index);
+    bool SetDialogColorProfileId(int color_profile_id);
     std::string GetDialogName() const { return dialog_name_buf_; }
     std::string GetDialogUrl() const { return dialog_url_buf_; }
     int64_t GetDialogLatencyMs() const { return dialog_latency_ms_; }
@@ -160,6 +170,8 @@ public:
         return dialog_focus_player_index_;
     }
     std::string GetDialogFocusPlayerDropdownText() const;
+    int GetDialogColorProfileId() const { return dialog_color_profile_id_; }
+    std::string GetDialogColorProfileDropdownText() const;
     std::string GetDialogError() const { return dialog_error_message_; }
     FeedConnectionState GetDialogConnectionState() const;
 
@@ -239,6 +251,9 @@ private:
     std::vector<SoundMixConfig>* sound_mixes_ = nullptr;
     AudioMixer* audio_mixer_ = nullptr;
     std::vector<std::string> search_dirs_;
+    std::vector<ColorProfileConfig> color_profiles_;
+    std::string color_profiles_base_dir_;
+    std::unordered_map<int, Lut3D> color_profile_luts_;
     Callbacks callbacks_;
 
     bool is_open_ = false;
@@ -259,6 +274,7 @@ private:
     char dialog_latency_buf_[64]{"0"};
     bool dialog_latency_valid_ = true;
     int dialog_focus_player_index_ = -1;
+    int dialog_color_profile_id_ = -1;
     std::string last_validated_url_;
     std::string dialog_error_message_;
     std::shared_ptr<IFeedReader> dialog_preview_reader_;

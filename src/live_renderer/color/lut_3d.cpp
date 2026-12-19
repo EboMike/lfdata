@@ -74,6 +74,8 @@ void Lut3D::ResetToIdentity(int size) {
             }
         }
     }
+    is_identity_ = true;
+    fast_table_64_.clear();
 }
 
 bool Lut3D::FromCubeText(const std::string& text, std::string* out_error) {
@@ -147,6 +149,8 @@ bool Lut3D::FromCubeText(const std::string& text, std::string* out_error) {
     size_ = parsed_size;
     title_ = parsed_title;
     table_ = std::move(values);
+    is_identity_ = false;
+    RebuildFastTable();
     return true;
 }
 
@@ -304,6 +308,49 @@ std::vector<uint8_t> Lut3D::GenerateVisualizationRgba(
         }
     }
     return rgba;
+}
+
+void Lut3D::RebuildFastTable() {
+    constexpr int kFastSize = 64;
+    fast_table_64_.resize(
+        static_cast<size_t>(kFastSize) * kFastSize * kFastSize * 3);
+    constexpr float kInv = 1.0f / 63.0f;
+    size_t out_idx = 0;
+    for (int b = 0; b < kFastSize; ++b) {
+        const float fb = static_cast<float>(b) * kInv;
+        for (int g = 0; g < kFastSize; ++g) {
+            const float fg = static_cast<float>(g) * kInv;
+            for (int r = 0; r < kFastSize; ++r) {
+                const float fr = static_cast<float>(r) * kInv;
+                const auto s = Sample(fr, fg, fb);
+                fast_table_64_[out_idx] =
+                    static_cast<uint8_t>(std::lround(s[0] * 255.0f));
+                fast_table_64_[out_idx + 1] =
+                    static_cast<uint8_t>(std::lround(s[1] * 255.0f));
+                fast_table_64_[out_idx + 2] =
+                    static_cast<uint8_t>(std::lround(s[2] * 255.0f));
+                out_idx += 3;
+            }
+        }
+    }
+}
+
+void Lut3D::ApplyRgba(std::vector<uint8_t>& rgba) const {
+    if (is_identity_ || fast_table_64_.empty()) {
+        return;
+    }
+    const size_t total_bytes = rgba.size() & ~size_t(3);
+    const uint8_t* lut = fast_table_64_.data();
+    uint8_t* px = rgba.data();
+    for (size_t i = 0; i < total_bytes; i += 4) {
+        const size_t ri = px[i] >> 2;
+        const size_t gi = px[i + 1] >> 2;
+        const size_t bi = px[i + 2] >> 2;
+        const size_t lut_idx = ((bi << 12) | (gi << 6) | ri) * 3;
+        px[i] = lut[lut_idx];
+        px[i + 1] = lut[lut_idx + 1];
+        px[i + 2] = lut[lut_idx + 2];
+    }
 }
 
 }  // namespace live_renderer

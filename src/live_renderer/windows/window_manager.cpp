@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <iostream>
 #include <mutex>
 #ifdef _WIN32
@@ -213,6 +214,12 @@ void WindowManager::RenderFeedQuad(const RenderCommand& cmd) {
               slot.rgba_buf, fw, fh, slot.frame_seq);
     if (got_frame &&
         fw > 0 && fh > 0 && !slot.rgba_buf.empty()) {
+        if (cfg_it->color_profile_id >= 0) {
+            auto lut_it = color_profile_luts_.find(cfg_it->color_profile_id);
+            if (lut_it != color_profile_luts_.end()) {
+                lut_it->second.ApplyRgba(slot.rgba_buf);
+            }
+        }
         if (slot.texture_id == 0) {
             GLuint tex = 0;
             glGenTextures(1, &tex);
@@ -540,6 +547,23 @@ void WindowManager::SyncWithConfig(const UIConfig& ui_config) {
         vis_copy->SetFeeds(feeds_);
         vis_copy->SetFeedStreamManager(stream_manager_);
         windows_.push_back(std::move(vis_copy));
+    }
+}
+
+void WindowManager::SetColorProfiles(
+    const std::vector<ColorProfileConfig>& profiles,
+    const std::string& base_dir) {
+    color_profile_luts_.clear();
+    for (const auto& cp : profiles) {
+        std::filesystem::path cube_path = cp.GetCubeRelativePath();
+        if (!base_dir.empty()) {
+            cube_path = std::filesystem::path(base_dir) / cube_path;
+        }
+        Lut3D lut;
+        if (std::filesystem::exists(cube_path) &&
+            lut.LoadCubeFile(cube_path.string())) {
+            color_profile_luts_.emplace(cp.id, std::move(lut));
+        }
     }
 }
 

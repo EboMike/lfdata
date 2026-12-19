@@ -52,6 +52,7 @@ public:
         std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
         std::function<void(const std::vector<AutomationConfig>& automations)> on_automations_changed;
         std::function<void(const SoundMixConfig& mix)> on_sound_mix_selected;
+        std::function<void()> on_color_profiles_changed;
         std::function<void(const CompetitionInfo& competition)> on_competition_selected;
         std::function<void(const std::vector<ScheduledGame>& schedule)> on_schedule_loaded;
     };

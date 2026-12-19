@@ -52,6 +52,12 @@ public:
     std::array<float, 3> Sample(float r, float g, float b) const;
 
     /**
+     * @brief Applies this 3D LUT in-place to an RGBA8 pixel buffer.
+     */
+    void ApplyRgba(std::vector<uint8_t>& rgba) const;
+    bool IsIdentity() const { return is_identity_; }
+
+    /**
      * @brief Generates an RGBA8 2D strip visualization (16 Blue slices).
      *
      * Matches lfdata's Lut3D.generate_visualization_image layout: 16 horizontal
@@ -62,9 +68,13 @@ public:
         int height = 64) const;
 
 private:
+    void RebuildFastTable();
+
     int size_ = kDefaultSize;
     std::string title_ = "Identity";
     std::vector<float> table_;  // size^3 * 3 floats in [0, 1], R fastest
+    std::vector<uint8_t> fast_table_64_;  // 64^3 * 3 pre-sampled RGB8 table
+    bool is_identity_ = true;
 };
 
 }  // namespace live_renderer

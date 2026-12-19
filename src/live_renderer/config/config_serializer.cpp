@@ -174,6 +174,10 @@ bool ConfigSerializer::LoadGlobalConfig(
                     feed.focus_player_index = std::max(
                         -1, feed_node["focus_player_index"].as<int>());
                 }
+                if (feed_node["color_profile_id"]) {
+                    const int cpid = feed_node["color_profile_id"].as<int>();
+                    feed.color_profile_id = (cpid > 0) ? cpid : -1;
+                }
                 if (feed_node["volume"]) {
                     feed.volume = std::max(0.0f, feed_node["volume"].as<float>());
                 }
@@ -272,6 +276,10 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
                 if (feed.focus_player_index >= 0) {
                     out << YAML::Key << "focus_player_index" << YAML::Value
                         << feed.focus_player_index;
+                }
+                if (feed.color_profile_id >= 0) {
+                    out << YAML::Key << "color_profile_id" << YAML::Value
+                        << feed.color_profile_id;
                 }
                 if (feed.volume != 1.0f) {
                     out << YAML::Key << "volume" << YAML::Value

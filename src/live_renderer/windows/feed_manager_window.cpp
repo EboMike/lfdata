@@ -9,6 +9,7 @@
 #include "live_renderer/windows/main_control_window.hpp"
 
 #include <SDL_opengl.h>
+#include <filesystem>
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl2.h>
@@ -259,6 +260,13 @@ void FeedManagerWindow::UploadLatestTextureIfNeeded(size_t index) {
     }
     if (w <= 0 || h <= 0 || rt.scratch_rgba.empty()) {
         return;
+    }
+    const int cpid = feeds_[index].color_profile_id;
+    if (cpid >= 0) {
+        auto lut_it = color_profile_luts_.find(cpid);
+        if (lut_it != color_profile_luts_.end()) {
+            lut_it->second.ApplyRgba(rt.scratch_rgba);
+        }
     }
 
     if (rt.gl_texture_id == 0) {
@@ -763,6 +771,26 @@ void FeedManagerWindow::RenderFeedDialog() {
     }
 
     ImGui::Spacing();
+    ImGui::TextUnformatted("Color Profile:");
+    ImGui::SetNextItemWidth(380.0f);
+    const std::string color_preview = GetDialogColorProfileDropdownText();
+    if (ImGui::BeginCombo("##FeedColorProfile", color_preview.c_str())) {
+        const auto options = GetColorProfileDropdownOptions();
+        for (const auto& [opt_id, opt_label] : options) {
+            const bool is_selected = (dialog_color_profile_id_ == opt_id);
+            ImGui::PushID(opt_id);
+            if (ImGui::Selectable(opt_label.c_str(), is_selected)) {
+                SetDialogColorProfileId(opt_id);
+            }
+            if (is_selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+
+    ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
@@ -910,6 +938,100 @@ bool FeedManagerWindow::AssignFeedFocusPlayer(
     return true;
 }
 
+void FeedManagerWindow::SetColorProfiles(
+    const std::vector<ColorProfileConfig>& profiles,
+    const std::string& base_dir) {
+    color_profiles_ = profiles;
+    color_profiles_base_dir_ = base_dir;
+    color_profile_luts_.clear();
+    for (const auto& cp : color_profiles_) {
+        std::filesystem::path cube_path = cp.GetCubeRelativePath();
+        if (!color_profiles_base_dir_.empty()) {
+            cube_path =
+                std::filesystem::path(color_profiles_base_dir_) / cube_path;
+        }
+        Lut3D lut;
+        if (std::filesystem::exists(cube_path) &&
+            lut.LoadCubeFile(cube_path.string())) {
+            color_profile_luts_.emplace(cp.id, std::move(lut));
+        }
+    }
+}
+
+int FeedManagerWindow::GetFeedColorProfileId(size_t index) const {
+    if (index >= feeds_.size()) {
+        return -1;
+    }
+    return feeds_[index].color_profile_id;
+}
+
+bool FeedManagerWindow::AssignFeedColorProfile(
+    size_t index,
+    int color_profile_id) {
+    if (index >= feeds_.size()) {
+        return false;
+    }
+    const int normalized = (color_profile_id > 0) ? color_profile_id : -1;
+    if (normalized >= 0) {
+        const bool exists = std::any_of(
+            color_profiles_.begin(),
+            color_profiles_.end(),
+            [normalized](const ColorProfileConfig& cp) {
+                return cp.id == normalized;
+            });
+        if (!exists) {
+            return false;
+        }
+    }
+    if (feeds_[index].color_profile_id == normalized) {
+        return true;
+    }
+    feeds_[index].color_profile_id = normalized;
+    if (callbacks_.on_feeds_changed) {
+        callbacks_.on_feeds_changed(feeds_);
+    }
+    return true;
+}
+
+std::vector<std::pair<int, std::string>>
+FeedManagerWindow::GetColorProfileDropdownOptions() const {
+    std::vector<std::pair<int, std::string>> opts;
+    opts.emplace_back(-1, "None");
+    for (const auto& cp : color_profiles_) {
+        const std::string label = "#" + std::to_string(cp.id) + " - " +
+            (cp.name.empty() ? "(Unnamed)" : cp.name);
+        opts.emplace_back(cp.id, label);
+    }
+    return opts;
+}
+
+bool FeedManagerWindow::SetDialogColorProfileId(int color_profile_id) {
+    const int normalized = (color_profile_id > 0) ? color_profile_id : -1;
+    if (normalized >= 0) {
+        const bool exists = std::any_of(
+            color_profiles_.begin(),
+            color_profiles_.end(),
+            [normalized](const ColorProfileConfig& cp) {
+                return cp.id == normalized;
+            });
+        if (!exists) {
+            return false;
+        }
+    }
+    dialog_color_profile_id_ = normalized;
+    return true;
+}
+
+std::string FeedManagerWindow::GetDialogColorProfileDropdownText() const {
+    const auto options = GetColorProfileDropdownOptions();
+    for (const auto& [opt_id, opt_label] : options) {
+        if (opt_id == dialog_color_profile_id_) {
+            return opt_label;
+        }
+    }
+    return "None";
+}
+
 void FeedManagerWindow::OpenAddFeedDialog() {
     CloseFeedDialogInternal();
     editing_feed_index_ = -1;
@@ -917,6 +1039,7 @@ void FeedManagerWindow::OpenAddFeedDialog() {
     dialog_url_buf_[0] = '\0';
     SetDialogLatencyMs(0);
     dialog_focus_player_index_ = -1;
+    dialog_color_profile_id_ = -1;
     last_validated_url_.clear();
     dialog_error_message_.clear();
     show_feed_dialog_ = true;
@@ -932,6 +1055,9 @@ void FeedManagerWindow::OpenEditFeedDialog(size_t index) {
     SetDialogLatencyMs(feeds_[index].latency_ms);
     if (!SetDialogFocusPlayerIndex(feeds_[index].focus_player_index)) {
         dialog_focus_player_index_ = -1;
+    }
+    if (!SetDialogColorProfileId(feeds_[index].color_profile_id)) {
+        dialog_color_profile_id_ = -1;
     }
     last_validated_url_.clear();
     dialog_error_message_.clear();
@@ -1157,7 +1283,7 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
             : 1.0f;
     FeedConfig cfg{
         name, url, dialog_latency_ms_, dialog_focus_player_index_,
-        existing_volume};
+        existing_volume, dialog_color_profile_id_};
     bool ui_changed = false;
     bool mixes_changed = false;
     if (editing_feed_index_ >= 0 &&
@@ -1282,6 +1408,7 @@ void FeedManagerWindow::CloseFeedDialogInternal() {
     show_feed_dialog_ = false;
     pending_open_feed_dialog_ = false;
     dialog_focus_player_index_ = -1;
+    dialog_color_profile_id_ = -1;
     editing_feed_index_ = -1;
     SetDialogLatencyMs(0);
     last_validated_url_.clear();

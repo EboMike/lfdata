@@ -2084,6 +2084,9 @@ int MainControlWindow::AddColorProfile(const std::string& name) {
     }
     color_lut_texture_dirty_ = true;
     SaveGlobalConfigQuiet();
+    if (callbacks_.on_color_profiles_changed) {
+        callbacks_.on_color_profiles_changed();
+    }
     return new_id;
 }
 
@@ -2114,6 +2117,9 @@ bool MainControlWindow::DeleteSelectedColorProfile() {
     }
     color_correction_error_.clear();
     SaveGlobalConfigQuiet();
+    if (callbacks_.on_color_profiles_changed) {
+        callbacks_.on_color_profiles_changed();
+    }
     return true;
 }
 
@@ -2163,6 +2169,9 @@ bool MainControlWindow::SetSelectedColorProfileName(const std::string& name) {
     }
     global_config_.color_profiles[selected_color_profile_index_].name = name;
     SaveGlobalConfigQuiet();
+    if (callbacks_.on_color_profiles_changed) {
+        callbacks_.on_color_profiles_changed();
+    }
     return true;
 }
 
@@ -2195,6 +2204,9 @@ bool MainControlWindow::LoadSelectedColorProfileCube(
     active_color_lut_ = std::move(loaded);
     color_lut_texture_dirty_ = true;
     color_correction_error_.clear();
+    if (callbacks_.on_color_profiles_changed) {
+        callbacks_.on_color_profiles_changed();
+    }
     return true;
 }
 

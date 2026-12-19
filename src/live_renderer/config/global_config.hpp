@@ -31,6 +31,7 @@ struct FeedConfig {
     int64_t latency_ms = 0;
     int focus_player_index = -1;  // 0-based Stream Control focus player index (-1 = none)
     float volume = 1.0f;          // Linear audio playback volume multiplier
+    int color_profile_id = -1;    // ColorProfileConfig::id (-1 = none)
 
     bool operator==(const FeedConfig& other) const = default;
 };

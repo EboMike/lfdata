@@ -202,9 +202,11 @@ looping video files shown in a responsive grid:
   either an **RTSP/RTMP URL** or a local **Video File** path (or pick one using
   **Browse...**; video files play on repeat as a feed, and relative paths like
   `my_video.mp4` or `folder/my_video.mp4` are resolved automatically), an
-  optional **Latency (ms)** offset (defaults to `0`), and an optional **Focus
+  optional **Latency (ms)** offset (defaults to `0`), an optional **Focus
   Player** assignment (`No focus player`, `Focus Player 1`, or `Focus Player 2`,
-  matching the focus player slots in **Stream Control**). The dialog validates
+  matching the focus player slots in **Stream Control**), and an optional
+  **Color Profile** selector (`None` or any profile configured in **Color
+  Correction**, applied live when rendering the feed). The dialog validates
   and previews the stream live.
 * Use **Automatic latency** (measures delay directly against the feed's stream
   using the red/green detector) or **Manual latency** (5-second countdown with

@@ -66,5 +66,13 @@ TEST(Lut3DTest, CubeFileRoundTripAndSampling) {
     EXPECT_NEAR(s2[1], 0.5f, 1e-4f);
     EXPECT_NEAR(s2[2], 0.8f, 1e-4f);
 
+    // ApplyRgba transforms pixel buffers in-place
+    std::vector<uint8_t> rgba = {0, 128, 255, 200};
+    lut.ApplyRgba(rgba);
+    EXPECT_EQ(rgba[0], 26);   // 0.1 * 255
+    EXPECT_NEAR(rgba[1], 128, 3);  // ~0.5 * 255 (6-bit fast LUT)
+    EXPECT_EQ(rgba[2], 204);  // 0.8 * 255
+    EXPECT_EQ(rgba[3], 200);  // alpha preserved
+
     std::filesystem::remove_all("test_lut_roundtrip_temp");
 }
