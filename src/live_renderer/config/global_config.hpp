@@ -7,6 +7,7 @@
 #define LIVE_RENDERER_CONFIG_GLOBAL_CONFIG_HPP_
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -29,8 +30,19 @@ struct FeedConfig {
     std::string url;
     int64_t latency_ms = 0;
     int focus_player_index = -1;  // 0-based Stream Control focus player index (-1 = none)
+    float volume = 1.0f;          // Linear audio playback volume multiplier
 
     bool operator==(const FeedConfig& other) const = default;
+};
+
+/**
+ * @brief Named preset storing per-feed audio playback volumes.
+ */
+struct SoundMixConfig {
+    std::string name;
+    std::map<std::string, float> feed_volumes;
+
+    bool operator==(const SoundMixConfig& other) const = default;
 };
 
 /**
@@ -50,6 +62,7 @@ struct GlobalConfig {
     bool stream_realtime_delay = false;
     int64_t stream_latency_ms = 0;
     std::vector<FeedConfig> feeds;
+    std::vector<SoundMixConfig> sound_mixes;
 
     bool operator==(const GlobalConfig& other) const = default;
 };

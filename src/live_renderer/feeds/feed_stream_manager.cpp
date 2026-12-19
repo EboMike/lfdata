@@ -113,6 +113,7 @@ void FeedStreamManager::SetFeeds(const std::vector<FeedConfig>& feeds) {
                 entry.feed_latency_ms));
             if (audio_mixer_) {
                 audio_mixer_->EnsureStream(feed.name);
+                audio_mixer_->SetStreamVolume(feed.name, feed.volume);
             }
             entries_.emplace(feed.name, std::move(entry));
         } else {

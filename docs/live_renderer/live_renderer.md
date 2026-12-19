@@ -212,6 +212,10 @@ looping video files shown in a responsive grid:
   delete it.
 * Use the container dropdown under a feed's name to assign that feed to one of
   the feed containers configured in the UI layout (or `(None)` to unassign it).
+* Use the **Volume** slider underneath each feed to adjust that feed's audio
+  playback volume (`0.00` to `1.00`).
+* Click **Save/Update Sound Mix** to save the current per-feed volumes as a new
+  named sound mix or update an existing sound mix.
 
 Changes are saved to the global configuration YAML file.
 
@@ -239,6 +243,9 @@ settings for the active game:
 * **Windows**: Lists every configured window. Any window with more than one
   eligible scene provides a dropdown to switch which scene renders in that
   window live.
+* **Audio** — **Sound Mix**: Dropdown listing saved sound mixes. Selecting a
+  mix linearly fades every feed's audio volume to that mix's levels over 1
+  second.
 * **Audio** — **Output Device**: Dropdown listing `System Default` and all
   available audio playback devices on the host. Selecting a device routes
   mixed feed audio to that device and saves the selection in local

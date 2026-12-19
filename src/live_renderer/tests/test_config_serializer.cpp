@@ -1152,6 +1152,43 @@ TEST(ConfigSerializerTest, ResolvesAndNormalizesRelativeFeedVideoPaths) {
     fs::remove_all(base_dir, ec);
 }
 
+TEST(ConfigSerializerTest, RoundTripsSoundMixesAndFeedVolumes) {
+    const std::string cfg_path = "test_sound_mix_global.yaml";
+    GlobalConfig cfg;
+    FeedConfig f1{"Cam 1", "rtsp://10.0.0.1/cam1", 0, -1, 0.65f};
+    FeedConfig f2{"Commentary", "rtsp://10.0.0.2/mic", 50, -1, 1.0f};
+    cfg.feeds = {f1, f2};
+
+    SoundMixConfig mix1;
+    mix1.name = "Game Audio";
+    mix1.feed_volumes = {{"Cam 1", 0.9f}, {"Commentary", 0.4f}};
+    SoundMixConfig mix2;
+    mix2.name = "Booth Focus";
+    mix2.feed_volumes = {{"Cam 1", 0.15f}, {"Commentary", 1.0f}};
+    cfg.sound_mixes = {mix1, mix2};
+
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(cfg_path, cfg));
+
+    GlobalConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path, loaded, &err));
+    ASSERT_EQ(loaded.feeds.size(), 2u);
+    EXPECT_FLOAT_EQ(loaded.feeds[0].volume, 0.65f);
+    EXPECT_FLOAT_EQ(loaded.feeds[1].volume, 1.0f);
+
+    ASSERT_EQ(loaded.sound_mixes.size(), 2u);
+    EXPECT_EQ(loaded.sound_mixes[0].name, "Game Audio");
+    EXPECT_FLOAT_EQ(loaded.sound_mixes[0].feed_volumes.at("Cam 1"), 0.9f);
+    EXPECT_FLOAT_EQ(
+        loaded.sound_mixes[0].feed_volumes.at("Commentary"), 0.4f);
+    EXPECT_EQ(loaded.sound_mixes[1].name, "Booth Focus");
+    EXPECT_FLOAT_EQ(loaded.sound_mixes[1].feed_volumes.at("Cam 1"), 0.15f);
+    EXPECT_FLOAT_EQ(
+        loaded.sound_mixes[1].feed_volumes.at("Commentary"), 1.0f);
+
+    std::filesystem::remove(cfg_path);
+}
+
 
 
 

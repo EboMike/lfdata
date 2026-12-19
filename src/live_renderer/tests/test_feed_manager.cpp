@@ -1130,4 +1130,69 @@ TEST(RtspFeedReaderTest, ResolvesRelativeVideoPathsAcrossSearchDirs) {
     fs::remove_all(base_dir, ec);
 }
 
+TEST(FeedManagerWindowTest, VolumeControlsAndSaveUpdateSoundMixDialog) {
+    std::vector<FeedConfig> feeds = {
+        FeedConfig{"Cam 1", "rtsp://10.0.0.1/cam1", 0, -1, 1.0f},
+        FeedConfig{"Mic 1", "rtsp://10.0.0.2/mic1", 0, -1, 0.5f},
+    };
+    std::vector<SoundMixConfig> mixes;
+    AudioMixer mixer;
+    mixer.EnsureStream("Cam 1");
+    mixer.EnsureStream("Mic 1");
+    mixer.SetStreamVolume("Mic 1", 0.5f);
+
+    FeedManagerWindow mgr(feeds, []() {
+        return std::make_unique<FakeFeedReader>();
+    });
+    mgr.SetSoundMixes(&mixes);
+    mgr.SetAudioMixer(&mixer);
+
+    int mix_callbacks = 0;
+    mgr.SetCallbacks({
+        .on_sound_mixes_changed = [&](const std::vector<SoundMixConfig>&) {
+            ++mix_callbacks;
+        }
+    });
+
+    // Adjust volumes via FeedManagerWindow and verify AudioMixer sync.
+    EXPECT_TRUE(mgr.SetFeedVolume(0, 0.35f));
+    EXPECT_TRUE(mgr.SetFeedVolume(1, 0.90f));
+    EXPECT_FALSE(mgr.SetFeedVolume(5, 0.5f));
+    EXPECT_FLOAT_EQ(mgr.GetFeedVolume(0), 0.35f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Cam 1"), 0.35f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Mic 1"), 0.90f);
+
+    // Save as a new sound mix.
+    mgr.OpenSaveSoundMixDialog();
+    EXPECT_TRUE(mgr.IsSaveSoundMixDialogOpen());
+    EXPECT_EQ(mgr.GetSoundMixDialogTargetIndex(), -1);
+    EXPECT_FALSE(mgr.ConfirmSaveSoundMixDialog());
+    EXPECT_FALSE(mgr.GetSoundMixDialogError().empty());
+
+    mgr.SetSoundMixDialogName("Intermission");
+    EXPECT_TRUE(mgr.ConfirmSaveSoundMixDialog());
+    EXPECT_FALSE(mgr.IsSaveSoundMixDialogOpen());
+    ASSERT_EQ(mixes.size(), 1u);
+    EXPECT_EQ(mixes[0].name, "Intermission");
+    EXPECT_FLOAT_EQ(mixes[0].feed_volumes.at("Cam 1"), 0.35f);
+    EXPECT_FLOAT_EQ(mixes[0].feed_volumes.at("Mic 1"), 0.90f);
+    EXPECT_EQ(mix_callbacks, 1);
+
+    // Duplicate name rejected when saving as a new mix.
+    mgr.OpenSaveSoundMixDialog();
+    mgr.SetSoundMixDialogName("Intermission");
+    EXPECT_FALSE(mgr.ConfirmSaveSoundMixDialog());
+
+    // Adjust volumes and update existing mix.
+    EXPECT_TRUE(mgr.SetFeedVolume(0, 0.80f));
+    EXPECT_TRUE(mgr.SetFeedVolume(1, 0.25f));
+    EXPECT_TRUE(mgr.SetSoundMixDialogTargetIndex(0));
+    EXPECT_EQ(mgr.GetSoundMixDialogName(), "Intermission");
+    EXPECT_TRUE(mgr.ConfirmSaveSoundMixDialog());
+    ASSERT_EQ(mixes.size(), 1u);
+    EXPECT_FLOAT_EQ(mixes[0].feed_volumes.at("Cam 1"), 0.80f);
+    EXPECT_FLOAT_EQ(mixes[0].feed_volumes.at("Mic 1"), 0.25f);
+    EXPECT_EQ(mix_callbacks, 2);
+}
+
 }  // namespace

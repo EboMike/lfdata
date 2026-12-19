@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "live_renderer/audio/audio_mixer.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/feeds/feed_stream_manager.hpp"
@@ -39,6 +40,8 @@ public:
     struct Callbacks {
         std::function<void(const std::vector<FeedConfig>& feeds)> on_feeds_changed;
         std::function<void(const UIConfig& ui_config)> on_ui_config_changed;
+        std::function<void(const std::vector<SoundMixConfig>& sound_mixes)>
+            on_sound_mixes_changed;
     };
 
     explicit FeedManagerWindow(
@@ -56,6 +59,8 @@ public:
     void SetUIConfig(UIConfig* ui_config);
     void SetFeedStreamManager(FeedStreamManager* stream_manager);
     void SetSearchDirectories(std::vector<std::string> dirs);
+    void SetSoundMixes(std::vector<SoundMixConfig>* sound_mixes);
+    void SetAudioMixer(AudioMixer* audio_mixer);
 
     /**
      * @brief Synchronizes active feed entries with the underlying feeds vector.
@@ -108,6 +113,24 @@ public:
     bool AssignFeedToContainer(size_t index, const std::string& container_name);
     int GetFeedFocusPlayerIndex(size_t index) const;
     bool AssignFeedFocusPlayer(size_t index, int focus_player_index);
+    float GetFeedVolume(size_t index) const;
+    bool SetFeedVolume(size_t index, float volume);
+
+    void OpenSaveSoundMixDialog();
+    void CloseSaveSoundMixDialog();
+    bool IsSaveSoundMixDialogOpen() const { return show_sound_mix_dialog_; }
+    bool SetSoundMixDialogTargetIndex(int index);
+    int GetSoundMixDialogTargetIndex() const {
+        return dialog_sound_mix_target_index_;
+    }
+    void SetSoundMixDialogName(const std::string& name);
+    std::string GetSoundMixDialogName() const {
+        return dialog_sound_mix_name_buf_;
+    }
+    const std::string& GetSoundMixDialogError() const {
+        return sound_mix_error_message_;
+    }
+    bool ConfirmSaveSoundMixDialog();
 
     /**
      * @brief Returns all focus player dropdown options for Feed Settings.
@@ -205,6 +228,7 @@ private:
 
     void RenderGridContents();
     void RenderFeedDialog();
+    void RenderSoundMixDialog();
     void CloseFeedDialogInternal();
     void EnsureLatencyMeter();
 
@@ -212,6 +236,8 @@ private:
     FeedReaderFactory reader_factory_;
     UIConfig* ui_config_ = nullptr;
     FeedStreamManager* stream_manager_ = nullptr;
+    std::vector<SoundMixConfig>* sound_mixes_ = nullptr;
+    AudioMixer* audio_mixer_ = nullptr;
     std::vector<std::string> search_dirs_;
     Callbacks callbacks_;
 
@@ -239,6 +265,13 @@ private:
     bool dialog_preview_is_shared_ = false;
     LatencyMeterWindow::BeepCallback latency_beep_callback_;
     std::unique_ptr<LatencyMeterWindow> feed_latency_meter_;
+
+    // Save/Update Sound Mix dialog state
+    bool show_sound_mix_dialog_ = false;
+    bool pending_open_sound_mix_dialog_ = false;
+    int dialog_sound_mix_target_index_ = -1;
+    char dialog_sound_mix_name_buf_[256]{};
+    std::string sound_mix_error_message_;
 };
 
 }  // namespace live_renderer

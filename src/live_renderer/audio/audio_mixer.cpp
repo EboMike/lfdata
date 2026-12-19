@@ -6,6 +6,7 @@
 #include "live_renderer/audio/audio_mixer.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace live_renderer {
 
@@ -49,12 +50,81 @@ size_t AudioMixer::GetStreamCount() const {
     return streams_.size();
 }
 
+void AudioMixer::AdvanceStreamFadeLocked(
+    StreamState& stream, size_t frames) {
+    if (stream.fade_total_frames == 0 || frames == 0) {
+        return;
+    }
+    const size_t remaining =
+        (stream.fade_total_frames > stream.fade_elapsed_frames)
+            ? (stream.fade_total_frames - stream.fade_elapsed_frames)
+            : 0;
+    const size_t step = std::min(frames, remaining);
+    stream.fade_elapsed_frames += step;
+    const float t = static_cast<float>(stream.fade_elapsed_frames) /
+                    static_cast<float>(stream.fade_total_frames);
+    stream.volume = stream.fade_start_volume +
+                    (stream.fade_target_volume - stream.fade_start_volume) * t;
+    if (stream.fade_elapsed_frames >= stream.fade_total_frames) {
+        stream.volume = stream.fade_target_volume;
+        stream.fade_total_frames = 0;
+        stream.fade_elapsed_frames = 0;
+        stream.fade_start_volume = stream.fade_target_volume;
+    }
+}
+
 void AudioMixer::SetStreamVolume(const std::string& stream_name, float volume) {
     if (stream_name.empty()) {
         return;
     }
+    const float clamped = std::max(0.0f, volume);
     std::lock_guard<std::mutex> lock(mutex_);
-    streams_[stream_name].volume = std::max(0.0f, volume);
+    auto& stream = streams_[stream_name];
+    stream.volume = clamped;
+    stream.fade_start_volume = clamped;
+    stream.fade_target_volume = clamped;
+    stream.fade_elapsed_frames = 0;
+    stream.fade_total_frames = 0;
+}
+
+void AudioMixer::FadeStreamVolume(
+    const std::string& stream_name,
+    float target_volume,
+    float duration_seconds) {
+    if (stream_name.empty()) {
+        return;
+    }
+    const float clamped = std::max(0.0f, target_volume);
+    if (duration_seconds <= 0.0f) {
+        SetStreamVolume(stream_name, clamped);
+        return;
+    }
+    const size_t total_frames = std::max<size_t>(
+        1,
+        static_cast<size_t>(std::llround(
+            static_cast<double>(duration_seconds) * format_.sample_rate)));
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto& stream = streams_[stream_name];
+    stream.fade_start_volume = stream.volume;
+    stream.fade_target_volume = clamped;
+    stream.fade_elapsed_frames = 0;
+    stream.fade_total_frames = total_frames;
+}
+
+void AudioMixer::AdvanceFades(float delta_seconds) {
+    if (delta_seconds <= 0.0f) {
+        return;
+    }
+    const size_t frames = static_cast<size_t>(std::llround(
+        static_cast<double>(delta_seconds) * format_.sample_rate));
+    if (frames == 0) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& [name, stream] : streams_) {
+        (void)name;
+        AdvanceStreamFadeLocked(stream, frames);
+    }
 }
 
 float AudioMixer::GetStreamVolume(const std::string& stream_name) const {
@@ -152,20 +222,54 @@ void AudioMixer::MixFrames(float* out_interleaved, size_t frame_count) {
     std::fill(out_interleaved, out_interleaved + requested_samples, 0.0f);
 
     std::lock_guard<std::mutex> lock(mutex_);
+    const size_t channels = static_cast<size_t>(format_.channels);
     for (auto& [name, stream] : streams_) {
         (void)name;
         const size_t available = std::min(requested_samples, stream.samples.size());
         if (available == 0) {
+            AdvanceStreamFadeLocked(stream, frame_count);
             continue;
         }
 
-        const float gain = (master_muted_ || stream.muted)
-            ? 0.0f
-            : (stream.volume * master_volume_);
+        if (stream.fade_total_frames == 0) {
+            const float gain = (master_muted_ || stream.muted)
+                ? 0.0f
+                : (stream.volume * master_volume_);
 
-        if (gain > 0.0f) {
-            for (size_t i = 0; i < available; ++i) {
-                out_interleaved[i] += stream.samples[i] * gain;
+            if (gain > 0.0f) {
+                for (size_t i = 0; i < available; ++i) {
+                    out_interleaved[i] += stream.samples[i] * gain;
+                }
+            }
+        } else {
+            const size_t available_frames = available / channels;
+            for (size_t f = 0; f < available_frames; ++f) {
+                AdvanceStreamFadeLocked(stream, 1);
+                const float gain = (master_muted_ || stream.muted)
+                    ? 0.0f
+                    : (stream.volume * master_volume_);
+                if (gain > 0.0f) {
+                    const size_t base = f * channels;
+                    for (size_t c = 0; c < channels; ++c) {
+                        out_interleaved[base + c] +=
+                            stream.samples[base + c] * gain;
+                    }
+                }
+            }
+            const size_t consumed_samples = available_frames * channels;
+            if (consumed_samples < available) {
+                const float gain = (master_muted_ || stream.muted)
+                    ? 0.0f
+                    : (stream.volume * master_volume_);
+                if (gain > 0.0f) {
+                    for (size_t i = consumed_samples; i < available; ++i) {
+                        out_interleaved[i] += stream.samples[i] * gain;
+                    }
+                }
+            }
+            if (available_frames < frame_count) {
+                AdvanceStreamFadeLocked(
+                    stream, frame_count - available_frames);
             }
         }
 

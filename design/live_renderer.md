@@ -848,7 +848,10 @@ Underneath, it has buttons with the following options:
   **Windows** section lists every configured window; whenever a window has more
   than one eligible scene (`WindowConfig::eligible_scene_ids`), a scene dropdown
   allows live switching of that window's rendered scene via
-  `WindowManager::SwitchWindowScene()`. Below that, an **Audio** section provides an **Output Device** dropdown
+  `WindowManager::SwitchWindowScene()`. Below that, an **Audio** section provides a
+  **Sound Mix** dropdown (selecting a saved `SoundMixConfig` fades every feed's
+  volume linearly over 1 second via `AudioMixer::FadeStreamVolume()`) and an
+  **Output Device** dropdown
   (`"System Default"` or any enumerated host audio playback device) backed by
   `IAudioOutput` / `SdlAudioOutput` and persisted in
   `LocalPreferences::audio_output_device`.
@@ -884,13 +887,17 @@ The feed manager allows for adding and removing any number of live feeds.
 Currently, RTSP feeds, RTMP feeds, and looping local video files are
 supported.
 
-The manager is a grid that shows all feeds. Underneath the grid is an "Add new
-feed" button. The number of columns in the grid depends on the window size. Each
+The manager is a grid that shows all feeds. Underneath the grid are the "Add new
+feed" and "Save/Update Sound Mix" buttons (saving or updating a named
+`SoundMixConfig` with each feed's current volume in `GlobalConfig::sound_mixes`).
+The number of columns in the grid depends on the window size. Each
 column should be at least 320 pixels wide.
 
 Each cell in the grid is a live rendering of the feed, the name of the feed
-near the bottom (horizontally centered), and a dropdown below the name listing
-all configured feed containers. Selecting a container in the dropdown assigns
+near the bottom (horizontally centered), a dropdown below the name listing
+all configured feed containers, and a volume slider (`0.00`–`1.00`) controlling
+that feed's live volume (`FeedConfig::volume` / `AudioMixer::SetStreamVolume()`).
+Selecting a container in the dropdown assigns
 that feed to the corresponding feed container element(s) in the UI config.
 
 Feed connections are opened on startup and maintained continuously (with

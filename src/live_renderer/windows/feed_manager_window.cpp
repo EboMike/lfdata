@@ -157,6 +157,14 @@ void FeedManagerWindow::SetSearchDirectories(std::vector<std::string> dirs) {
     search_dirs_ = std::move(dirs);
 }
 
+void FeedManagerWindow::SetSoundMixes(std::vector<SoundMixConfig>* sound_mixes) {
+    sound_mixes_ = sound_mixes;
+}
+
+void FeedManagerWindow::SetAudioMixer(AudioMixer* audio_mixer) {
+    audio_mixer_ = audio_mixer;
+}
+
 std::shared_ptr<IFeedReader> FeedManagerWindow::GetReaderForIndex(
     size_t index) const {
     if (stream_manager_ && index < feeds_.size()) {
@@ -444,6 +452,7 @@ void FeedManagerWindow::Render() {
     if (ImGui::Begin("Feed Manager", nullptr, kWindowFlags)) {
         RenderGridContents();
         RenderFeedDialog();
+        RenderSoundMixDialog();
     }
     ImGui::End();
 
@@ -480,7 +489,9 @@ void FeedManagerWindow::RenderGridContents() {
             static_cast<float>(columns));
     const float video_h = col_w * kCellAspectHeight;
     const float dropdown_row_h = ImGui::GetFrameHeight() + kCellDropdownPadding;
-    const float cell_h = video_h + kCellNameHeight + dropdown_row_h;
+    const float slider_row_h = ImGui::GetFrameHeight() + kCellDropdownPadding;
+    const float cell_h =
+        video_h + kCellNameHeight + dropdown_row_h + slider_row_h;
     const std::vector<std::string> container_names = GetFeedContainerNames();
 
     if (feeds_.empty()) {
@@ -605,6 +616,21 @@ void FeedManagerWindow::RenderGridContents() {
                 ImGui::EndCombo();
             }
 
+            float feed_vol = GetFeedVolume(i);
+            ImGui::SetCursorScreenPos(ImVec2(
+                cell_pos.x + combo_pad,
+                cell_pos.y + video_h + kCellNameHeight + dropdown_row_h +
+                    2.0f));
+            ImGui::SetNextItemWidth(std::max(40.0f, col_w - combo_pad * 2.0f));
+            if (ImGui::SliderFloat(
+                    "##FeedVolume", &feed_vol, 0.0f, 1.0f, "Volume: %.2f")) {
+                SetFeedVolume(i, feed_vol);
+            }
+            if (ImGui::IsItemDeactivatedAfterEdit() &&
+                callbacks_.on_feeds_changed) {
+                callbacks_.on_feeds_changed(feeds_);
+            }
+
             ImGui::SetCursorScreenPos(ImVec2(cell_pos.x, cell_pos.y + cell_h));
             ImGui::Dummy(ImVec2(col_w, 0.0f));
 
@@ -616,8 +642,16 @@ void FeedManagerWindow::RenderGridContents() {
     ImGui::EndChild();
 
     ImGui::Spacing();
-    if (ImGui::Button("Add new feed", ImVec2(ImGui::GetContentRegionAvail().x, button_height))) {
+    const float footer_avail = ImGui::GetContentRegionAvail().x;
+    const float half_w = std::max(
+        80.0f, (footer_avail - ImGui::GetStyle().ItemSpacing.x) * 0.5f);
+    if (ImGui::Button("Add new feed", ImVec2(half_w, button_height))) {
         OpenAddFeedDialog();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(
+            "Save/Update Sound Mix", ImVec2(half_w, button_height))) {
+        OpenSaveSoundMixDialog();
     }
 }
 
@@ -1116,14 +1150,37 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     }
     dialog_latency_ms_ = parsed_latency_ms;
 
+    const float existing_volume =
+        (editing_feed_index_ >= 0 &&
+         editing_feed_index_ < static_cast<int>(feeds_.size()))
+            ? feeds_[static_cast<size_t>(editing_feed_index_)].volume
+            : 1.0f;
     FeedConfig cfg{
-        name, url, dialog_latency_ms_, dialog_focus_player_index_};
+        name, url, dialog_latency_ms_, dialog_focus_player_index_,
+        existing_volume};
     bool ui_changed = false;
+    bool mixes_changed = false;
     if (editing_feed_index_ >= 0 &&
         editing_feed_index_ < static_cast<int>(feeds_.size())) {
         const size_t idx = static_cast<size_t>(editing_feed_index_);
         const std::string old_name = feeds_[idx].name;
         feeds_[idx] = cfg;
+        if (!old_name.empty() && old_name != cfg.name) {
+            if (sound_mixes_) {
+                for (auto& mix : *sound_mixes_) {
+                    auto it = mix.feed_volumes.find(old_name);
+                    if (it != mix.feed_volumes.end()) {
+                        const float saved_v = it->second;
+                        mix.feed_volumes.erase(it);
+                        mix.feed_volumes[cfg.name] = saved_v;
+                        mixes_changed = true;
+                    }
+                }
+            }
+            if (audio_mixer_ && audio_mixer_->HasStream(old_name)) {
+                audio_mixer_->SetStreamVolume(cfg.name, cfg.volume);
+            }
+        }
         if (ui_config_ && !old_name.empty() && old_name != cfg.name) {
             ForEachFeedNamedElement(*ui_config_, [&](ElementConfig& el) {
                 if (el.feed_name == old_name) {
@@ -1161,6 +1218,9 @@ bool FeedManagerWindow::ConfirmFeedDialog() {
     CloseFeedDialogInternal();
     if (callbacks_.on_feeds_changed) {
         callbacks_.on_feeds_changed(feeds_);
+    }
+    if (mixes_changed && sound_mixes_ && callbacks_.on_sound_mixes_changed) {
+        callbacks_.on_sound_mixes_changed(*sound_mixes_);
     }
     if (ui_changed && ui_config_ && callbacks_.on_ui_config_changed) {
         callbacks_.on_ui_config_changed(*ui_config_);
@@ -1226,6 +1286,217 @@ void FeedManagerWindow::CloseFeedDialogInternal() {
     SetDialogLatencyMs(0);
     last_validated_url_.clear();
     dialog_error_message_.clear();
+}
+
+float FeedManagerWindow::GetFeedVolume(size_t index) const {
+    if (index >= feeds_.size()) {
+        return 1.0f;
+    }
+    if (audio_mixer_ && !feeds_[index].name.empty() &&
+        audio_mixer_->HasStream(feeds_[index].name)) {
+        return audio_mixer_->GetStreamVolume(feeds_[index].name);
+    }
+    return feeds_[index].volume;
+}
+
+bool FeedManagerWindow::SetFeedVolume(size_t index, float volume) {
+    if (index >= feeds_.size()) {
+        return false;
+    }
+    const float clamped = std::max(0.0f, volume);
+    feeds_[index].volume = clamped;
+    if (audio_mixer_ && !feeds_[index].name.empty()) {
+        audio_mixer_->SetStreamVolume(feeds_[index].name, clamped);
+    }
+    return true;
+}
+
+void FeedManagerWindow::OpenSaveSoundMixDialog() {
+    sound_mix_error_message_.clear();
+    dialog_sound_mix_target_index_ = -1;
+    dialog_sound_mix_name_buf_[0] = '\0';
+    show_sound_mix_dialog_ = true;
+    pending_open_sound_mix_dialog_ = true;
+}
+
+void FeedManagerWindow::CloseSaveSoundMixDialog() {
+    show_sound_mix_dialog_ = false;
+    pending_open_sound_mix_dialog_ = false;
+    sound_mix_error_message_.clear();
+}
+
+bool FeedManagerWindow::SetSoundMixDialogTargetIndex(int index) {
+    if (index < -1) {
+        return false;
+    }
+    if (index >= 0 &&
+        (!sound_mixes_ || index >= static_cast<int>(sound_mixes_->size()))) {
+        return false;
+    }
+    dialog_sound_mix_target_index_ = index;
+    if (index >= 0) {
+        std::snprintf(
+            dialog_sound_mix_name_buf_,
+            sizeof(dialog_sound_mix_name_buf_),
+            "%s",
+            (*sound_mixes_)[static_cast<size_t>(index)].name.c_str());
+    } else {
+        dialog_sound_mix_name_buf_[0] = '\0';
+    }
+    sound_mix_error_message_.clear();
+    return true;
+}
+
+void FeedManagerWindow::SetSoundMixDialogName(const std::string& name) {
+    std::snprintf(
+        dialog_sound_mix_name_buf_,
+        sizeof(dialog_sound_mix_name_buf_),
+        "%s",
+        name.c_str());
+}
+
+bool FeedManagerWindow::ConfirmSaveSoundMixDialog() {
+    const std::string mix_name = TrimCopy(dialog_sound_mix_name_buf_);
+    if (mix_name.empty()) {
+        sound_mix_error_message_ = "Sound mix name cannot be empty.";
+        return false;
+    }
+    if (!sound_mixes_) {
+        sound_mix_error_message_ = "Sound mix storage is unavailable.";
+        return false;
+    }
+
+    for (size_t i = 0; i < sound_mixes_->size(); ++i) {
+        if (static_cast<int>(i) == dialog_sound_mix_target_index_) {
+            continue;
+        }
+        if ((*sound_mixes_)[i].name == mix_name) {
+            sound_mix_error_message_ =
+                "A sound mix with that name already exists.";
+            return false;
+        }
+    }
+
+    SoundMixConfig mix;
+    mix.name = mix_name;
+    for (size_t i = 0; i < feeds_.size(); ++i) {
+        if (!feeds_[i].name.empty()) {
+            mix.feed_volumes[feeds_[i].name] = GetFeedVolume(i);
+        }
+    }
+
+    if (dialog_sound_mix_target_index_ >= 0 &&
+        dialog_sound_mix_target_index_ <
+            static_cast<int>(sound_mixes_->size())) {
+        (*sound_mixes_)[static_cast<size_t>(dialog_sound_mix_target_index_)] =
+            std::move(mix);
+    } else {
+        sound_mixes_->push_back(std::move(mix));
+    }
+
+    if (callbacks_.on_sound_mixes_changed) {
+        callbacks_.on_sound_mixes_changed(*sound_mixes_);
+    }
+    CloseSaveSoundMixDialog();
+    return true;
+}
+
+void FeedManagerWindow::RenderSoundMixDialog() {
+    if (pending_open_sound_mix_dialog_) {
+        ImGui::OpenPopup("Save/Update Sound Mix");
+        pending_open_sound_mix_dialog_ = false;
+    }
+
+    bool modal_open = show_sound_mix_dialog_;
+    if (ImGui::BeginPopupModal(
+            "Save/Update Sound Mix",
+            &modal_open,
+            ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("Save Target:");
+        const std::string target_preview =
+            (dialog_sound_mix_target_index_ >= 0 && sound_mixes_ &&
+             dialog_sound_mix_target_index_ <
+                 static_cast<int>(sound_mixes_->size()))
+                ? (*sound_mixes_)[static_cast<size_t>(
+                                      dialog_sound_mix_target_index_)]
+                      .name
+                : "(New Sound Mix)";
+        ImGui::SetNextItemWidth(320.0f);
+        if (ImGui::BeginCombo("##SoundMixTarget", target_preview.c_str())) {
+            const bool is_new = (dialog_sound_mix_target_index_ < 0);
+            if (ImGui::Selectable("(New Sound Mix)", is_new)) {
+                SetSoundMixDialogTargetIndex(-1);
+            }
+            if (is_new) {
+                ImGui::SetItemDefaultFocus();
+            }
+            if (sound_mixes_) {
+                for (size_t i = 0; i < sound_mixes_->size(); ++i) {
+                    const bool selected =
+                        (dialog_sound_mix_target_index_ ==
+                         static_cast<int>(i));
+                    ImGui::PushID(static_cast<int>(i));
+                    if (ImGui::Selectable(
+                            (*sound_mixes_)[i].name.c_str(), selected)) {
+                        SetSoundMixDialogTargetIndex(static_cast<int>(i));
+                    }
+                    if (selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndCombo();
+        }
+
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Sound Mix Name:");
+        ImGui::SetNextItemWidth(320.0f);
+        ImGui::InputText(
+            "##SoundMixName",
+            dialog_sound_mix_name_buf_,
+            sizeof(dialog_sound_mix_name_buf_));
+
+        if (!feeds_.empty()) {
+            ImGui::Spacing();
+            ImGui::TextDisabled("Current Feed Volumes:");
+            for (size_t i = 0; i < feeds_.size(); ++i) {
+                if (!feeds_[i].name.empty()) {
+                    ImGui::BulletText(
+                        "%s: %.2f", feeds_[i].name.c_str(), GetFeedVolume(i));
+                }
+            }
+        }
+
+        if (!sound_mix_error_message_.empty()) {
+            ImGui::Spacing();
+            ImGui::TextColored(
+                ImVec4(0.95f, 0.30f, 0.25f, 1.0f),
+                "%s",
+                sound_mix_error_message_.c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        const char* save_label =
+            (dialog_sound_mix_target_index_ >= 0) ? "Update" : "Save";
+        if (ImGui::Button(save_label, ImVec2(120.0f, 0.0f))) {
+            if (ConfirmSaveSoundMixDialog()) {
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120.0f, 0.0f))) {
+            CloseSaveSoundMixDialog();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!modal_open && show_sound_mix_dialog_) {
+        CloseSaveSoundMixDialog();
+    }
 }
 
 }  // namespace live_renderer

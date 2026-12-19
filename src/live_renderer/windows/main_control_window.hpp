@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "live_renderer/audio/audio_mixer.hpp"
 #include "live_renderer/audio/audio_output.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
@@ -49,6 +50,7 @@ public:
         std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
         std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
         std::function<void(const std::vector<AutomationConfig>& automations)> on_automations_changed;
+        std::function<void(const SoundMixConfig& mix)> on_sound_mix_selected;
         std::function<void(const CompetitionInfo& competition)> on_competition_selected;
         std::function<void(const std::vector<ScheduledGame>& schedule)> on_schedule_loaded;
     };
@@ -271,6 +273,13 @@ public:
      * @brief Sets the audio output backend controlled by Stream Control.
      */
     void SetAudioOutput(IAudioOutput* audio_output);
+    void SetAudioMixer(AudioMixer* audio_mixer);
+    std::string GetSoundMixDropdownText() const;
+    bool SelectSoundMix(int index);
+    bool SelectSoundMixByName(const std::string& name);
+    const std::string& GetSelectedSoundMixName() const {
+        return selected_sound_mix_name_;
+    }
 
     /**
      * @brief Refreshes the cached list of available audio output devices.
@@ -364,6 +373,7 @@ private:
         size_t slot_index,
         const std::vector<std::pair<int, std::string>>& available_players);
     void RenderWindowSceneSelectors();
+    void RenderSoundMixSelector();
     void RenderAudioOutputSelector();
     void RenderTournamentMatchSelector(
         const char* label,
@@ -441,6 +451,8 @@ private:
     bool show_stream_control_modal_ = false;
     bool pending_open_stream_control_modal_ = false;
     IAudioOutput* audio_output_ = nullptr;
+    AudioMixer* audio_mixer_ = nullptr;
+    std::string selected_sound_mix_name_;
     std::vector<std::string> available_audio_devices_;
     std::string selected_audio_device_;
     std::string audio_output_error_message_;

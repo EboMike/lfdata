@@ -174,8 +174,33 @@ bool ConfigSerializer::LoadGlobalConfig(
                     feed.focus_player_index = std::max(
                         -1, feed_node["focus_player_index"].as<int>());
                 }
+                if (feed_node["volume"]) {
+                    feed.volume = std::max(0.0f, feed_node["volume"].as<float>());
+                }
                 if (!feed.name.empty() || !feed.url.empty()) {
                     out_config.feeds.push_back(std::move(feed));
+                }
+            }
+        }
+        out_config.sound_mixes.clear();
+        if (doc["sound_mixes"] && doc["sound_mixes"].IsSequence()) {
+            for (const auto& mix_node : doc["sound_mixes"]) {
+                SoundMixConfig mix;
+                if (mix_node["name"]) {
+                    mix.name = mix_node["name"].as<std::string>();
+                }
+                if (mix_node["feed_volumes"] &&
+                    mix_node["feed_volumes"].IsMap()) {
+                    for (const auto& kv : mix_node["feed_volumes"]) {
+                        const std::string fname = kv.first.as<std::string>();
+                        const float fvol = std::max(0.0f, kv.second.as<float>());
+                        if (!fname.empty()) {
+                            mix.feed_volumes[fname] = fvol;
+                        }
+                    }
+                }
+                if (!mix.name.empty()) {
+                    out_config.sound_mixes.push_back(std::move(mix));
                 }
             }
         }
@@ -233,6 +258,26 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
                     out << YAML::Key << "focus_player_index" << YAML::Value
                         << feed.focus_player_index;
                 }
+                if (feed.volume != 1.0f) {
+                    out << YAML::Key << "volume" << YAML::Value
+                        << std::max(0.0f, feed.volume);
+                }
+                out << YAML::EndMap;
+            }
+            out << YAML::EndSeq;
+        }
+        if (!config.sound_mixes.empty()) {
+            out << YAML::Key << "sound_mixes" << YAML::Value << YAML::BeginSeq;
+            for (const auto& mix : config.sound_mixes) {
+                out << YAML::BeginMap;
+                out << YAML::Key << "name" << YAML::Value << mix.name;
+                out << YAML::Key << "feed_volumes" << YAML::Value
+                    << YAML::BeginMap;
+                for (const auto& [fname, fvol] : mix.feed_volumes) {
+                    out << YAML::Key << fname << YAML::Value
+                        << std::max(0.0f, fvol);
+                }
+                out << YAML::EndMap;
                 out << YAML::EndMap;
             }
             out << YAML::EndSeq;

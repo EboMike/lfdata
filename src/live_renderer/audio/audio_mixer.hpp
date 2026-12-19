@@ -37,6 +37,7 @@ namespace live_renderer {
 class AudioMixer {
 public:
     static constexpr size_t kMaxBufferedSeconds = 2;
+    static constexpr float kDefaultSoundMixFadeSeconds = 1.0f;
 
     explicit AudioMixer(AudioFormat format = AudioFormat{});
     ~AudioMixer() = default;
@@ -88,6 +89,23 @@ public:
      * @param volume Linear gain multiplier (0.0f = silent, 1.0f = unity).
      */
     void SetStreamVolume(const std::string& stream_name, float volume);
+
+    /**
+     * @brief Smoothly fades a stream's volume linearly over duration_seconds.
+     *
+     * Creates the stream entry if not yet registered. Negative targets clamp
+     * to 0.0f; non-positive durations apply immediately.
+     */
+    void FadeStreamVolume(
+        const std::string& stream_name,
+        float target_volume,
+        float duration_seconds = kDefaultSoundMixFadeSeconds);
+
+    /**
+     * @brief Advances active volume fades by elapsed wall/frame time without
+     *        mixing audio (useful when no audio output device is pulling).
+     */
+    void AdvanceFades(float delta_seconds);
 
     /**
      * @brief Returns the linear volume multiplier for an input stream.
@@ -176,10 +194,15 @@ public:
 private:
     struct StreamState {
         float volume = 1.0f;
+        float fade_start_volume = 1.0f;
+        float fade_target_volume = 1.0f;
+        size_t fade_elapsed_frames = 0;
+        size_t fade_total_frames = 0;
         bool muted = false;
         std::deque<float> samples;
     };
 
+    static void AdvanceStreamFadeLocked(StreamState& stream, size_t frames);
     size_t MaxBufferedSamples() const;
 
     AudioFormat format_;

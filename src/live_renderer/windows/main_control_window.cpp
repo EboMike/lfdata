@@ -709,6 +709,7 @@ bool MainControlWindow::ConfirmOpenConfiguration(const std::string& new_config_p
     global_config_path_ = new_config_path;
     global_config_ = loaded_global;
     ui_config_ = loaded_ui;
+    selected_sound_mix_name_.clear();
 
     // Reset entire program state and reconnect to configured server
     in_ui_editor_mode_ = false;
@@ -1704,6 +1705,8 @@ void MainControlWindow::RenderStreamControlModal() {
         ImGui::Spacing();
         ImGui::TextUnformatted("Audio");
         ImGui::Spacing();
+        RenderSoundMixSelector();
+        ImGui::Spacing();
         RenderAudioOutputSelector();
 
         ImGui::Spacing();
@@ -2000,6 +2003,83 @@ void MainControlWindow::SetAudioOutput(IAudioOutput* audio_output) {
     }
 }
 
+void MainControlWindow::SetAudioMixer(AudioMixer* audio_mixer) {
+    audio_mixer_ = audio_mixer;
+}
+
+std::string MainControlWindow::GetSoundMixDropdownText() const {
+    if (selected_sound_mix_name_.empty()) {
+        return "(None)";
+    }
+    for (const auto& mix : global_config_.sound_mixes) {
+        if (mix.name == selected_sound_mix_name_) {
+            return mix.name;
+        }
+    }
+    return "(None)";
+}
+
+bool MainControlWindow::SelectSoundMix(int index) {
+    if (index < 0 ||
+        index >= static_cast<int>(global_config_.sound_mixes.size())) {
+        return false;
+    }
+    const SoundMixConfig& mix =
+        global_config_.sound_mixes[static_cast<size_t>(index)];
+    selected_sound_mix_name_ = mix.name;
+    for (const auto& [feed_name, target_vol] : mix.feed_volumes) {
+        const float clamped = std::max(0.0f, target_vol);
+        for (auto& feed : global_config_.feeds) {
+            if (feed.name == feed_name) {
+                feed.volume = clamped;
+            }
+        }
+        if (audio_mixer_ != nullptr) {
+            audio_mixer_->FadeStreamVolume(
+                feed_name, clamped, AudioMixer::kDefaultSoundMixFadeSeconds);
+        }
+    }
+    if (callbacks_.on_sound_mix_selected) {
+        callbacks_.on_sound_mix_selected(mix);
+    }
+    return true;
+}
+
+bool MainControlWindow::SelectSoundMixByName(const std::string& name) {
+    for (size_t i = 0; i < global_config_.sound_mixes.size(); ++i) {
+        if (global_config_.sound_mixes[i].name == name) {
+            return SelectSoundMix(static_cast<int>(i));
+        }
+    }
+    return false;
+}
+
+void MainControlWindow::RenderSoundMixSelector() {
+    ImGui::TextUnformatted("Sound Mix:");
+    ImGui::SetNextItemWidth(320.0f);
+    const std::string preview = GetSoundMixDropdownText();
+    if (ImGui::BeginCombo("##SoundMixDropdown", preview.c_str())) {
+        if (global_config_.sound_mixes.empty()) {
+            ImGui::TextDisabled("No sound mixes configured.");
+        } else {
+            for (size_t i = 0; i < global_config_.sound_mixes.size(); ++i) {
+                const auto& mix = global_config_.sound_mixes[i];
+                const bool is_selected =
+                    (mix.name == selected_sound_mix_name_);
+                ImGui::PushID(static_cast<int>(i));
+                if (ImGui::Selectable(mix.name.c_str(), is_selected)) {
+                    SelectSoundMix(static_cast<int>(i));
+                }
+                if (is_selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndCombo();
+    }
+}
+
 void MainControlWindow::RefreshAvailableAudioDevices() {
     if (audio_output_ != nullptr) {
         available_audio_devices_ = audio_output_->GetAvailableDevices();
@@ -2255,6 +2335,8 @@ void MainControlWindow::RenderTournamentModal() {
         ImGui::Separator();
         ImGui::Spacing();
         ImGui::TextUnformatted("Audio");
+        ImGui::Spacing();
+        RenderSoundMixSelector();
         ImGui::Spacing();
         RenderAudioOutputSelector();
 

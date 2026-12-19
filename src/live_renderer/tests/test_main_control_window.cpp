@@ -222,7 +222,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.167");
+        MainControlWindow::GetApplicationVersion(), "0.1.168");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1402,6 +1402,75 @@ TEST(MainControlWindowTest, AutomationsEditorDialogCrudAndRender) {
 
     win.CloseAutomationsDialog();
     EXPECT_FALSE(win.IsAutomationsDialogOpen());
+
+    ImGui::DestroyContext(ctx);
+}
+
+TEST(MainControlWindowTest, StreamControlSoundMixFadesVolumesOverOneSecond) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    global_cfg.feeds = {
+        FeedConfig{"Cam 1", "rtsp://10.0.0.1/cam1", 0, -1, 1.0f},
+        FeedConfig{"Mic 1", "rtsp://10.0.0.2/mic1", 0, -1, 0.0f},
+    };
+    SoundMixConfig mix;
+    mix.name = "Commentary";
+    mix.feed_volumes = {{"Cam 1", 0.20f}, {"Mic 1", 0.80f}};
+    global_cfg.sound_mixes.push_back(mix);
+
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    AudioMixer mixer(AudioFormat{1000, 1});
+    mixer.SetStreamVolume("Cam 1", 1.0f);
+    mixer.SetStreamVolume("Mic 1", 0.0f);
+
+    MainControlWindow win(
+        "test_sound_mix_ctrl.yaml", global_cfg, ui_cfg, store, client);
+    win.SetAudioMixer(&mixer);
+
+    std::string applied_mix_name;
+    win.SetCallbacks({
+        .on_sound_mix_selected = [&](const SoundMixConfig& selected) {
+            applied_mix_name = selected.name;
+        },
+    });
+
+    EXPECT_EQ(win.GetSoundMixDropdownText(), "(None)");
+    EXPECT_FALSE(win.SelectSoundMix(5));
+    EXPECT_TRUE(win.SelectSoundMix(0));
+    EXPECT_EQ(win.GetSoundMixDropdownText(), "Commentary");
+    EXPECT_EQ(applied_mix_name, "Commentary");
+
+    // Immediately after selection, mixer is starting the 1s linear fade.
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Cam 1"), 1.0f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Mic 1"), 0.0f);
+
+    // At 0.5 seconds, volumes are halfway to target.
+    mixer.AdvanceFades(0.5f);
+    EXPECT_NEAR(mixer.GetStreamVolume("Cam 1"), 0.60f, 1e-3f);
+    EXPECT_NEAR(mixer.GetStreamVolume("Mic 1"), 0.40f, 1e-3f);
+
+    // At 1.0 second total, volumes reach target.
+    mixer.AdvanceFades(0.5f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Cam 1"), 0.20f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Mic 1"), 0.80f);
+
+    // Rendering Stream Control with Sound Mix dropdown works cleanly.
+    win.ClickStreamControl();
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+    EXPECT_TRUE(win.IsStreamControlDialogOpen());
 
     ImGui::DestroyContext(ctx);
 }

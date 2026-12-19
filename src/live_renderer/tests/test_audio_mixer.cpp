@@ -116,6 +116,43 @@ TEST(AudioMixerTest, CapsBufferedSamplesAtMaxDuration) {
     EXPECT_EQ(mixer.GetBufferedFrameCount("Cam 1"), 200u);
 }
 
+TEST(AudioMixerTest, FadesStreamVolumeLinearlyOverOneSecond) {
+    AudioMixer mixer(AudioFormat{100, 1});
+    mixer.SetStreamVolume("Cam 1", 1.0f);
+    mixer.EnsureStream("Cam 2");
+    mixer.SetStreamVolume("Cam 2", 0.0f);
+
+    // Push 100 unity samples (1.0 second at 100 Hz) for Cam 1.
+    std::vector<float> ones(100, 1.0f);
+    mixer.PushInterleavedSamples("Cam 1", ones);
+
+    mixer.FadeStreamVolume("Cam 1", 0.0f, 1.0f);
+    mixer.FadeStreamVolume("Cam 2", 0.8f, 1.0f);
+
+    // Halfway through (50 frames = 0.5s), Cam 1 is ~0.5 and Cam 2 is ~0.4.
+    const std::vector<float> first_half = mixer.MixFrames(50);
+    ASSERT_EQ(first_half.size(), 50u);
+    EXPECT_NEAR(first_half.front(), 0.99f, 1e-4f);
+    EXPECT_NEAR(first_half.back(), 0.50f, 1e-4f);
+    EXPECT_NEAR(mixer.GetStreamVolume("Cam 1"), 0.50f, 1e-4f);
+    EXPECT_NEAR(mixer.GetStreamVolume("Cam 2"), 0.40f, 1e-4f);
+
+    // Remaining 50 frames complete the 1.0-second linear fade.
+    const std::vector<float> second_half = mixer.MixFrames(50);
+    ASSERT_EQ(second_half.size(), 50u);
+    EXPECT_NEAR(second_half.back(), 0.0f, 1e-4f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Cam 1"), 0.0f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Cam 2"), 0.8f);
+
+    // AdvanceFades works even without buffered/pulled frames, and SetStreamVolume cancels fade.
+    mixer.FadeStreamVolume("Cam 1", 1.0f, 1.0f);
+    mixer.AdvanceFades(0.25f);
+    EXPECT_NEAR(mixer.GetStreamVolume("Cam 1"), 0.25f, 1e-3f);
+    mixer.SetStreamVolume("Cam 1", 0.6f);
+    mixer.AdvanceFades(0.5f);
+    EXPECT_FLOAT_EQ(mixer.GetStreamVolume("Cam 1"), 0.6f);
+}
+
 TEST(AudioOutputTest, NullAudioOutputLifecycleAndMixerPull) {
     NullAudioOutput output;
     EXPECT_FALSE(output.IsOpen());

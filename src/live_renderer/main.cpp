@@ -236,7 +236,10 @@ int main(int argc, char* argv[]) {
     live_renderer::FeedManagerWindow feed_manager_window(
         global_cfg.feeds, nullptr, &ui_cfg);
     feed_manager_window.SetSearchDirectories(initial_feed_dirs);
+    feed_manager_window.SetSoundMixes(&global_cfg.sound_mixes);
+    feed_manager_window.SetAudioMixer(&audio_mixer);
     feed_manager_window.SetFeedStreamManager(&feed_stream_manager);
+    control_window.SetAudioMixer(&audio_mixer);
 
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER | SDL_INIT_AUDIO) != 0) {
@@ -412,6 +415,10 @@ int main(int argc, char* argv[]) {
             window_manager.SyncWithConfig(updated_ui);
             live_renderer::ConfigSerializer::SaveUIConfig(
                 global_cfg.ui_config_file, updated_ui);
+        },
+        .on_sound_mixes_changed = [&](const std::vector<live_renderer::SoundMixConfig>&) {
+            live_renderer::ConfigSerializer::SaveGlobalConfig(
+                config_path, global_cfg);
         }
     });
 
@@ -430,6 +437,8 @@ int main(int argc, char* argv[]) {
     client.Start();
 
     int frame_count = 0;
+    int64_t last_loop_ms =
+        live_renderer::AutomationEngine::CurrentSteadyMillis();
     while (!g_shutdown_requested.load() && !control_window.IsQuitConfirmed()) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -478,6 +487,14 @@ int main(int argc, char* argv[]) {
 
         feed_stream_manager.MaintainConnections();
         event_delayer.ProcessDueEvents();
+
+        const int64_t loop_now_ms =
+            live_renderer::AutomationEngine::CurrentSteadyMillis();
+        const int64_t dt_ms = std::max<int64_t>(0, loop_now_ms - last_loop_ms);
+        last_loop_ms = loop_now_ms;
+        if (!audio_output || !audio_output->IsOpen()) {
+            audio_mixer.AdvanceFades(static_cast<float>(dt_ms) / 1000.0f);
+        }
 
         live_renderer::GameStateSnapshot current_state = state_store.GetSnapshot();
         if (!control_window.IsInUIEditorMode()) {
