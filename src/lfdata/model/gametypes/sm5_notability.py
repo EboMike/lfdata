@@ -69,6 +69,9 @@ class Sm5NotabilityEvaluator:
         Returns:
             Sm5NotabilityResult: Evaluation result with condition and tagline.
         """
+        has_focus_player = focus_player is not None and (
+            not isinstance(focus_player, str) or bool(focus_player.strip())
+        )
         focus_entity = self._resolve_focus_player(game, focus_player)
         team0_score, team1_score = self._checks.get_team_scores(game)
 
@@ -135,7 +138,11 @@ class Sm5NotabilityEvaluator:
             return result
 
         # Fallback when not notable
-        fallback_tagline = self._generate_fallback_tagline(game, focus_entity)
+        fallback_tagline = self._generate_fallback_tagline(
+            game=game,
+            focus_entity=focus_entity,
+            has_focus_player=has_focus_player,
+        )
         return Sm5NotabilityResult(
             condition=None,
             tagline=fallback_tagline,
@@ -204,18 +211,26 @@ class Sm5NotabilityEvaluator:
         self,
         game: 'LFGame',
         focus_entity: 'GameEntity | None',
+        has_focus_player: bool = False,
     ) -> str:
         """Generates the fallback tagline '{rounded_score} {role} game'.
+
+        When a focus player was specified but could not be resolved to an
+        entity in the game, returns 'SM5 game' instead of falling back to
+        another player.
 
         Args:
             game: The game object.
             focus_entity: The focus player entity, if any.
+            has_focus_player: Whether a focus player was requested.
 
         Returns:
             str: Fallback tagline.
         """
         entity = focus_entity
         if entity is None:
+            if has_focus_player:
+                return 'SM5 game'
             players = [e for e in game.entities if e.type == 'player']
             if players:
                 entity = max(players, key=lambda e: e.end_score or 0)

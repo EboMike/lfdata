@@ -968,6 +968,51 @@ def test_unsupported_game_type_raises_not_implemented_error() -> None:
         game.get_highlight_tagline()
 
 
+def test_fallback_tagline_unresolved_focus_player() -> None:
+    game = _create_sm5_game()
+    p1 = GameEntity(
+        game_id=game.game_id,
+        entity_id='P1',
+        type='player',
+        desc='OtherCommander',
+        team_index=0,
+        category=1,  # Commander
+        end_score=15200,
+    )
+    p2 = GameEntity(
+        game_id=game.game_id,
+        entity_id='P2',
+        type='player',
+        desc='Enemy',
+        team_index=1,
+        category=2,
+        end_score=5000,
+    )
+    game.entities = [p1, p2]
+    stat_p1 = Sm5Stats(
+        game_id=game.game_id,
+        entity_id='P1',
+        nukes_detonated=7,
+        shot_opponent=30,
+        times_zapped=10,
+        lives_left=10,
+    )
+    stat_p2 = Sm5Stats(
+        game_id=game.game_id,
+        entity_id='P2',
+        lives_left=10,
+        times_zapped=10,
+    )
+    game.sm5_stats = [stat_p1, stat_p2]
+
+    # Without focus player, picks top-scoring player / game stats
+    assert game.get_highlight_tagline(focus_player=None) == '15K Commander game'
+    # With focus player that is not in the game, must NOT use another player
+    assert game.get_highlight_tagline(focus_player='MissingPlayer') == (
+        'SM5 game'
+    )
+
+
 def test_real_tdf_evaluation() -> None:
     real_path = Path(__file__).parent.parent / 'assets' / 'sm5_sanitized.tdf'
     game = parse_tdf(real_path)
