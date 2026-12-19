@@ -4249,3 +4249,77 @@ TEST(
     ASSERT_EQ(end.commands.size(), 2u);
 }
 
+TEST(
+    VisualizationWindowTest,
+    ScorecardRowSupportsUserTextAndUserImageInPlayerAndTeamContext) {
+    UIConfig ui;
+
+    TemplateConfig row_tmpl;
+    row_tmpl.id = 77;
+    row_tmpl.name = "RowWithUserElems";
+    row_tmpl.type = "scorecard_row";
+    row_tmpl.aspect_ratio = {8.0f, 1.0f};
+
+    ElementConfig utext;
+    utext.type = "user_text";
+    utext.text = "{team_name}: {player_name} ({player_score})";
+    utext.rect = {0.0f, 0.0f, 0.7f, 1.0f};
+    row_tmpl.elements.push_back(utext);
+
+    ElementConfig uimg;
+    uimg.type = "user_image";
+    uimg.image_file = "assets/badge.png";
+    uimg.tint_team_color = 1.0f;
+    uimg.rect = {0.75f, 0.0f, 0.25f, 1.0f};
+    row_tmpl.elements.push_back(uimg);
+
+    ui.templates.push_back(row_tmpl);
+
+    SceneConfig scene;
+    scene.id = 1;
+    ElementConfig sc;
+    sc.type = "team_scorecard";
+    sc.team_index = 0;
+    sc.row_template_id = 77;
+    sc.rect = {0.0f, 0.0f, 0.8f, 0.5f};
+    scene.elements.push_back(sc);
+    ui.scenes.push_back(scene);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1280, 720};
+    wcfg.scene_id = 1;
+
+    GameStateSnapshot state;
+    state.in_session = true;
+    TeamSnapshot team;
+    team.id = 1;
+    team.name = "Red";
+    team.rgb = "#ff0000";
+    team.score = 4200;
+    team.player_ids = {10};
+    state.teams[1] = team;
+    state.team_rankings = {1};
+
+    PlayerSnapshot player;
+    player.id = 10;
+    player.team_id = 1;
+    player.team_name = "Red";
+    player.name = "Alpha";
+    player.score = 1500;
+    player.lives = 5;
+    player.state = 0;
+    state.players[10] = player;
+
+    VisualizationWindow win(wcfg, ui);
+    const RenderBatch batch = win.GenerateBatch(state, 1000);
+    ASSERT_EQ(batch.commands.size(), 2u);
+    EXPECT_EQ(batch.commands[0].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[0].text, "Red: Alpha (1500)");
+    EXPECT_EQ(batch.commands[1].type, RenderCommand::Type::TexturedQuad);
+    EXPECT_EQ(batch.commands[1].texture_asset, "assets/badge.png");
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[0], 1.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[1], 0.0f);
+    EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[2], 0.0f);
+}
+

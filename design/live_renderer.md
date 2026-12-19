@@ -583,6 +583,8 @@ Template define a collection of render elements to be used in lists.
 Render elements used for within a score card. It may contain the following
 elements:
 
+- User-defined text (`user_text`, in the context of the row's player and team)
+- User-defined image (`user_image`, in the context of the row's player and team)
 - Player name
 - Player role
 - Player profile picture

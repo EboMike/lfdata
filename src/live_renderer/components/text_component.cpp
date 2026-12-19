@@ -445,6 +445,7 @@ std::string TextComponent::ResolvePlayerText(
         ReplaceAll(res, "{name}", player.is_dummy ? "" : player.name);
         ReplaceAll(res, "{player_name}", player.is_dummy ? "" : player.name);
         ReplaceAll(res, "{score}", std::to_string(player.score));
+        ReplaceAll(res, "{player_score}", std::to_string(player.score));
         ReplaceAll(res, "{lives}", std::to_string(player.lives));
         ReplaceAll(res, "{ammo}", std::to_string(player.shots));
         ReplaceAll(res, "{shots}", std::to_string(player.shots));

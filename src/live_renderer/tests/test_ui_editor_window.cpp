@@ -141,6 +141,8 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
     // Switch to scorecard_row template context
     editor.SelectTemplateForEditing(1);
     auto tmpl_types = editor.GetAvailableElementTypes();
+    bool has_user_text = false;
+    bool has_user_image = false;
     bool has_player_lives = false;
     bool has_player_hitpoints = false;
     bool has_team_logo = false;
@@ -148,6 +150,8 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
     bool has_team_score = false;
     bool has_downtime_bar = false;
     for (const auto& t : tmpl_types) {
+        if (t == "user_text") has_user_text = true;
+        if (t == "user_image") has_user_image = true;
         if (t == "player_lives") has_player_lives = true;
         if (t == "player_hitpoints") has_player_hitpoints = true;
         if (t == "team_logo") has_team_logo = true;
@@ -155,6 +159,8 @@ TEST(UIEditorWindowTest, AddElementRespectsContext) {
         if (t == "team_score") has_team_score = true;
         if (t == "player_hud_downtime_bar") has_downtime_bar = true;
     }
+    EXPECT_TRUE(has_user_text);
+    EXPECT_TRUE(has_user_image);
     EXPECT_TRUE(has_player_lives);
     EXPECT_TRUE(has_player_hitpoints);
     EXPECT_TRUE(has_team_logo);

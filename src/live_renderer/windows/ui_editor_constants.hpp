@@ -29,6 +29,8 @@ inline constexpr const char* const kTopLevelElementTypes[] = {
 };
 
 inline constexpr const char* const kScorecardRowElementTypes[] = {
+    "user_text",
+    "user_image",
     "player_hud_downtime_bar",
     "player_name",
     "player_role",

@@ -1845,6 +1845,39 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                             current_time_ms,
                             batch);
                     }
+                } else if (rel.type == "user_text") {
+                    ElementConfig text_el = ResolveElementFont(rel);
+                    const std::string resolved_team_name =
+                        !player.team_name.empty()
+                            ? player.team_name
+                            : ScorecardHelper::ResolveTeamName(state, team_id);
+                    if (!resolved_team_name.empty()) {
+                        size_t pos = 0;
+                        while ((pos = text_el.text.find("{team_name}", pos)) !=
+                               std::string::npos) {
+                            text_el.text.replace(pos, 11, resolved_team_name);
+                            pos += resolved_team_name.size();
+                        }
+                    }
+                    const std::string score_str =
+                        ResolveTeamScoreText(state, team_id);
+                    {
+                        size_t pos = 0;
+                        while ((pos = text_el.text.find("{team_score}", pos)) !=
+                               std::string::npos) {
+                            text_el.text.replace(pos, 12, score_str);
+                            pos += score_str.size();
+                        }
+                    }
+                    text_el.text = RichTextLayout::SubstitutePlaceholders(
+                        text_el.text, state);
+                    TextComponent::GeneratePlayerElementCommands(
+                        text_el,
+                        player,
+                        team.rgb,
+                        rpx_rect,
+                        row_height_px,
+                        batch);
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),
