@@ -866,3 +866,41 @@ TEST(UIEditorWindowTest, CreateAndAssignScenesWithUndo) {
     EXPECT_TRUE(editor.Undo());
     EXPECT_EQ(ui.windows[0].scene_id, ui.scenes[0].id);
 }
+
+TEST(UIEditorWindowTest, EligibleScenesCheckboxesAndUndo) {
+    UIConfig ui;
+    UIEditorWindow editor(ui);
+    ASSERT_EQ(ui.scenes.size(), 1u);
+    ASSERT_EQ(ui.windows.size(), 1u);
+    const int scene1_id = ui.scenes[0].id;
+    EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene1_id));
+
+    // Cannot uncheck the sole remaining eligible scene on the window.
+    EXPECT_FALSE(editor.SetSceneEligibleForActiveWindow(scene1_id, false));
+    EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene1_id));
+
+    // Create a second scene; initially it is not eligible for window 0.
+    editor.ClickNewScene();
+    ASSERT_TRUE(editor.ConfirmNewScene("Replay Scene"));
+    ASSERT_EQ(ui.scenes.size(), 2u);
+    const int scene2_id = ui.scenes[1].id;
+    EXPECT_FALSE(editor.IsSceneEligibleForActiveWindow(scene2_id));
+
+    // Mark scene2 as eligible and verify idempotency / unknown ID guard.
+    EXPECT_TRUE(editor.SetSceneEligibleForActiveWindow(scene2_id, true));
+    EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene2_id));
+    EXPECT_FALSE(editor.SetSceneEligibleForActiveWindow(999, true));
+
+    // Unchecking the currently shown scene switches win->scene_id to scene2.
+    EXPECT_EQ(ui.windows[0].scene_id, scene1_id);
+    EXPECT_TRUE(editor.SetSceneEligibleForActiveWindow(scene1_id, false));
+    EXPECT_FALSE(editor.IsSceneEligibleForActiveWindow(scene1_id));
+    EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene2_id));
+    EXPECT_EQ(ui.windows[0].scene_id, scene2_id);
+
+    // Undo restores scene1 eligibility and active window scene.
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene1_id));
+    EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene2_id));
+    EXPECT_EQ(ui.windows[0].scene_id, scene1_id);
+}

@@ -228,6 +228,7 @@ struct WindowConfig {
     std::array<int, 4> rect{100, 100, 1280, 720}; // [x, y, width, height] in screen pixels
     int monitor_id = -1;                          // Preferred monitor (-1 for default/unspecified)
     int scene_id = -1;                            // ID of the scene currently shown by this window
+    std::vector<int> eligible_scene_ids;          // IDs of scenes eligible to be shown by this window
     // Optional enforced aspect ratio [width, height]; <= 0 means unspecified.
     std::array<float, 2> aspect_ratio{0.0f, 0.0f};
 
@@ -237,6 +238,31 @@ struct WindowConfig {
 
     float GetAspectRatioValue() const {
         return HasAspectRatio() ? (aspect_ratio[0] / aspect_ratio[1]) : 0.0f;
+    }
+
+    bool IsSceneEligible(int target_scene_id) const {
+        return std::find(
+                   eligible_scene_ids.begin(),
+                   eligible_scene_ids.end(),
+                   target_scene_id) != eligible_scene_ids.end();
+    }
+
+    void AddEligibleScene(int target_scene_id) {
+        if (target_scene_id >= 0 && !IsSceneEligible(target_scene_id)) {
+            eligible_scene_ids.push_back(target_scene_id);
+        }
+    }
+
+    bool RemoveEligibleScene(int target_scene_id) {
+        auto it = std::find(
+            eligible_scene_ids.begin(),
+            eligible_scene_ids.end(),
+            target_scene_id);
+        if (it == eligible_scene_ids.end()) {
+            return false;
+        }
+        eligible_scene_ids.erase(it);
+        return true;
     }
 
     bool operator==(const WindowConfig&) const = default;
@@ -359,6 +385,68 @@ struct UIConfig {
             }
         }
         return nullptr;
+    }
+
+    /**
+     * @brief Normalizes a window's eligible scene IDs against configured scenes.
+     *
+     * Deduplicates IDs, filters unknown IDs when `scenes` is non-empty,
+     * ensures the window's active `scene_id` is included if valid, and picks a
+     * valid active `scene_id` fallback if the current one is missing.
+     */
+    void NormalizeWindowEligibleScenes(WindowConfig& win) const {
+        std::vector<int> normalized;
+        normalized.reserve(win.eligible_scene_ids.size() + 1);
+        for (int id : win.eligible_scene_ids) {
+            if (id < 0) {
+                continue;
+            }
+            if (!scenes.empty() && FindScene(id) == nullptr) {
+                continue;
+            }
+            if (std::find(normalized.begin(), normalized.end(), id) ==
+                normalized.end()) {
+                normalized.push_back(id);
+            }
+        }
+        win.eligible_scene_ids = std::move(normalized);
+
+        if (win.scene_id >= 0 &&
+            (scenes.empty() || FindScene(win.scene_id) != nullptr)) {
+            win.AddEligibleScene(win.scene_id);
+        } else if (!win.eligible_scene_ids.empty()) {
+            win.scene_id = win.eligible_scene_ids.front();
+        } else if (!scenes.empty()) {
+            win.scene_id = scenes.front().id;
+            win.AddEligibleScene(win.scene_id);
+        }
+    }
+
+    /**
+     * @brief Returns ordered eligible scenes configured for a window.
+     */
+    std::vector<const SceneConfig*> GetEligibleScenesForWindow(
+        const WindowConfig& win) const {
+        std::vector<const SceneConfig*> result;
+        std::vector<int> seen_ids;
+        for (int id : win.eligible_scene_ids) {
+            if (std::find(seen_ids.begin(), seen_ids.end(), id) !=
+                seen_ids.end()) {
+                continue;
+            }
+            if (const SceneConfig* scene = FindScene(id)) {
+                seen_ids.push_back(id);
+                result.push_back(scene);
+            }
+        }
+        if (win.scene_id >= 0 &&
+            std::find(seen_ids.begin(), seen_ids.end(), win.scene_id) ==
+                seen_ids.end()) {
+            if (const SceneConfig* active = FindScene(win.scene_id)) {
+                result.push_back(active);
+            }
+        }
+        return result;
     }
 
     bool operator==(const UIConfig&) const = default;

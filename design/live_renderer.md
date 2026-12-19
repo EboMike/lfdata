@@ -777,6 +777,9 @@ A list of windows to render. For each one:
   physical devices have permanent IDs)
 - Scene ID (`scene_id` referencing a scene in `scenes`; legacy configs with
   `elements` directly on a window are migrated to a dedicated scene on load)
+- Eligible scene IDs (`eligible_scene_ids` list of scene IDs eligible to be
+  shown on this window; defaults to `[scene_id]` if omitted, and always
+  contains `scene_id`)
 
 ## Main configuration file
 
@@ -826,8 +829,11 @@ Underneath, it has buttons with the following options:
   players and resets when a session is cleared or reset).
   `MainControlWindow::GetFocusPlayerSlotOptions()` defines the focus player
   slots shared with Feed Settings, and `MainControlWindow::GetFocusPlayer()`
-  resolves the `PlayerSnapshot` for a given slot index. Below the focus player
-  selectors, an **Audio** section provides an **Output Device** dropdown
+  resolves the `PlayerSnapshot` for a given slot index. Below focus players, a
+  **Windows** section lists every configured window; whenever a window has more
+  than one eligible scene (`WindowConfig::eligible_scene_ids`), a scene dropdown
+  allows live switching of that window's rendered scene via
+  `WindowManager::SwitchWindowScene()`. Below that, an **Audio** section provides an **Output Device** dropdown
   (`"System Default"` or any enumerated host audio playback device) backed by
   `IAudioOutput` / `SdlAudioOutput` and persisted in
   `LocalPreferences::audio_output_device`.
@@ -991,7 +997,9 @@ It has the following buttons:
   UI editor window is equivalent to clicking "Save & Exit".
 
 There is also a list box with all scenes (clicking one selects it for editing in
-the active preview window) and a list box with all templates. Clicking on a
+the active preview window, and each row includes a checkbox indicating whether
+that scene is eligible to be shown on the currently active window — at least one
+eligible scene must remain checked) and a list box with all templates. Clicking on a
 template will hide all windows and only show that template so it can be edited.
 While editing templates, the following buttons are disabled: "New window", "New
 scene", "next", "previous", "new template". "Save & Exit" will change to "Done

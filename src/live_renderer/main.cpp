@@ -346,6 +346,9 @@ int main(int argc, char* argv[]) {
             event_delayer.SetLatencyMs(latency_ms);
             feed_stream_manager.SetStreamDelay(enabled, latency_ms);
         },
+        .on_window_scene_selected = [&](size_t window_index, int scene_id) {
+            window_manager.SwitchWindowScene(window_index, scene_id);
+        },
         .on_competition_selected = [&](const live_renderer::CompetitionInfo& comp) {
             pref_manager.GetPreferences().selected_competition_slug =
                 comp.GetSlug();

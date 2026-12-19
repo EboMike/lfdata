@@ -973,6 +973,12 @@ bool ConfigSerializer::LoadUIConfig(
                 if (win_node["scene_id"]) {
                     win.scene_id = win_node["scene_id"].as<int>();
                 }
+                if (win_node["eligible_scene_ids"] &&
+                    win_node["eligible_scene_ids"].IsSequence()) {
+                    for (const auto& id_node : win_node["eligible_scene_ids"]) {
+                        win.eligible_scene_ids.push_back(id_node.as<int>());
+                    }
+                }
 
                 // Migrate legacy window-level elements into a dedicated scene.
                 std::vector<ElementConfig> legacy_elements;
@@ -1007,6 +1013,7 @@ bool ConfigSerializer::LoadUIConfig(
                     out_config.scenes.push_back(std::move(migrated_scene));
                 }
 
+                out_config.NormalizeWindowEligibleScenes(win);
                 out_config.windows.push_back(win);
             }
         }
@@ -1097,6 +1104,14 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
                 << win.rect[0] << win.rect[1] << win.rect[2] << win.rect[3] << YAML::EndSeq;
             out << YAML::Key << "monitor_id" << YAML::Value << win.monitor_id;
             out << YAML::Key << "scene_id" << YAML::Value << win.scene_id;
+            if (!win.eligible_scene_ids.empty()) {
+                out << YAML::Key << "eligible_scene_ids" << YAML::Value
+                    << YAML::Flow << YAML::BeginSeq;
+                for (int eligible_id : win.eligible_scene_ids) {
+                    out << eligible_id;
+                }
+                out << YAML::EndSeq;
+            }
             if (win.HasAspectRatio()) {
                 out << YAML::Key << "aspect_ratio" << YAML::Value
                     << YAML::Flow << YAML::BeginSeq

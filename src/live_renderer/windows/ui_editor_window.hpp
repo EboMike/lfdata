@@ -113,6 +113,8 @@ public:
     bool IsActiveWindowAspectRatioEnforced() const;
     void UpdateWindowDimensions(int window_id, int width, int height);
     bool SetActiveWindowScene(int scene_id);
+    bool IsSceneEligibleForActiveWindow(int scene_id) const;
+    bool SetSceneEligibleForActiveWindow(int scene_id, bool eligible);
 
     int GetActiveSceneId() const { return active_scene_id_; }
     void SetActiveSceneId(int scene_id);

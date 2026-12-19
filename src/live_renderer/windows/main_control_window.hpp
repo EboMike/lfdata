@@ -47,6 +47,7 @@ public:
         std::function<void(const GlobalConfig& new_config)> on_save_settings;
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
         std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
+        std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
         std::function<void(const CompetitionInfo& competition)> on_competition_selected;
         std::function<void(const std::vector<ScheduledGame>& schedule)> on_schedule_loaded;
     };
@@ -200,6 +201,32 @@ public:
     std::optional<PlayerSnapshot> GetFocusPlayer(size_t slot_index) const;
 
     /**
+     * @brief Returns ordered eligible scenes configured for a window.
+     */
+    std::vector<const SceneConfig*> GetEligibleScenesForWindow(
+        size_t window_index) const;
+
+    /**
+     * @brief Returns true if Stream Control should render a scene dropdown for a window.
+     */
+    bool ShouldShowWindowSceneDropdown(size_t window_index) const;
+
+    /**
+     * @brief Returns the display label for a window in Stream Control.
+     */
+    std::string GetWindowDisplayLabel(size_t window_index) const;
+
+    /**
+     * @brief Returns the current scene dropdown text for a window.
+     */
+    std::string GetWindowSceneDropdownText(size_t window_index) const;
+
+    /**
+     * @brief Selects an eligible scene to render in the given window.
+     */
+    bool SelectWindowScene(size_t window_index, int scene_id);
+
+    /**
      * @brief Sets the audio output backend controlled by Stream Control.
      */
     void SetAudioOutput(IAudioOutput* audio_output);
@@ -292,6 +319,7 @@ private:
         const char* combo_id,
         size_t slot_index,
         const std::vector<std::pair<int, std::string>>& available_players);
+    void RenderWindowSceneSelectors();
     void RenderAudioOutputSelector();
     void RenderTournamentMatchSelector(
         const char* label,

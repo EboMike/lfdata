@@ -25,12 +25,11 @@ UIEditorWindow::UIEditorWindow(UIConfig& ui_config, std::string ui_config_file)
         default_win.title = "Main Scoreboard Window";
         default_win.rect = {100, 100, 1280, 720};
         default_win.scene_id = ui_config_.scenes.front().id;
+        default_win.AddEligibleScene(default_win.scene_id);
         ui_config_.windows.push_back(default_win);
     }
     for (auto& win : ui_config_.windows) {
-        if (win.scene_id < 0 || ui_config_.FindScene(win.scene_id) == nullptr) {
-            win.scene_id = ui_config_.scenes.front().id;
-        }
+        ui_config_.NormalizeWindowEligibleScenes(win);
     }
     active_scene_id_ = ui_config_.windows.front().scene_id;
     ResetUndoHistory();
@@ -150,6 +149,7 @@ bool UIEditorWindow::ConfirmNewWindow(
     win.title = title;
     win.rect = {100, 100, 1280, 720};
     win.scene_id = scene.id;
+    win.AddEligibleScene(scene.id);
     if (aspect_w > 0.0f && aspect_h > 0.0f) {
         win.aspect_ratio = {aspect_w, aspect_h};
         const auto enforced = WindowConfig::ComputeAspectRatioSize(
@@ -430,7 +430,44 @@ bool UIEditorWindow::SetActiveWindowScene(int scene_id) {
     }
     UndoEntry pre_snapshot = CaptureUndoSnapshot();
     win->scene_id = scene_id;
+    win->AddEligibleScene(scene_id);
     SetActiveSceneId(scene_id);
+    PushUndoSnapshot(std::move(pre_snapshot));
+    return true;
+}
+
+bool UIEditorWindow::IsSceneEligibleForActiveWindow(int scene_id) const {
+    const WindowConfig* win = GetActiveWindow();
+    return win != nullptr && win->IsSceneEligible(scene_id);
+}
+
+bool UIEditorWindow::SetSceneEligibleForActiveWindow(
+    int scene_id, bool eligible) {
+    WindowConfig* win = GetActiveWindow();
+    if (!win || ui_config_.FindScene(scene_id) == nullptr) {
+        return false;
+    }
+    if (eligible) {
+        if (win->IsSceneEligible(scene_id)) {
+            return true;
+        }
+        UndoEntry pre_snapshot = CaptureUndoSnapshot();
+        win->AddEligibleScene(scene_id);
+        PushUndoSnapshot(std::move(pre_snapshot));
+        return true;
+    }
+
+    if (!win->IsSceneEligible(scene_id)) {
+        return true;
+    }
+    if (win->eligible_scene_ids.size() <= 1) {
+        return false;
+    }
+    UndoEntry pre_snapshot = CaptureUndoSnapshot();
+    win->RemoveEligibleScene(scene_id);
+    if (win->scene_id == scene_id && !win->eligible_scene_ids.empty()) {
+        win->scene_id = win->eligible_scene_ids.front();
+    }
     PushUndoSnapshot(std::move(pre_snapshot));
     return true;
 }
@@ -836,14 +873,39 @@ void UIEditorWindow::RenderScenesListBox() {
     if (IsEditingTemplate()) {
         ImGui::TextDisabled("(Exit template mode to switch scene)");
     } else {
-        ImGui::TextDisabled("(Click scene to edit its layout)");
+        ImGui::TextDisabled("(Check eligible for window; click to edit)");
     }
 
     if (IsEditingTemplate()) {
         ImGui::BeginDisabled();
     }
+    const WindowConfig* active_win = GetActiveWindow();
     if (ImGui::BeginListBox("##scenes_list", ImVec2(-FLT_MIN, 80.0f))) {
         for (const auto& scene : ui_config_.scenes) {
+            ImGui::PushID(scene.id);
+            if (active_win != nullptr) {
+                bool eligible = active_win->IsSceneEligible(scene.id);
+                const bool is_sole_eligible =
+                    eligible && active_win->eligible_scene_ids.size() <= 1;
+                if (is_sole_eligible) {
+                    ImGui::BeginDisabled();
+                }
+                if (ImGui::Checkbox("##eligible", &eligible)) {
+                    SetSceneEligibleForActiveWindow(scene.id, eligible);
+                }
+                if (is_sole_eligible) {
+                    ImGui::EndDisabled();
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                        ImGui::SetTooltip(
+                            "A window must have at least one eligible scene.");
+                    }
+                } else if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip(
+                        "Allow this scene on the active window");
+                }
+                ImGui::SameLine();
+            }
+
             const bool is_selected =
                 (!IsEditingTemplate() && GetActiveSceneId() == scene.id);
             char label[256];
@@ -857,6 +919,7 @@ void UIEditorWindow::RenderScenesListBox() {
             if (ImGui::Selectable(label, is_selected)) {
                 SetActiveSceneId(scene.id);
             }
+            ImGui::PopID();
         }
         ImGui::EndListBox();
     }

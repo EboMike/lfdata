@@ -1541,6 +1541,121 @@ void MainControlWindow::RenderFocusPlayerSelector(
     }
 }
 
+std::vector<const SceneConfig*> MainControlWindow::GetEligibleScenesForWindow(
+    size_t window_index) const {
+    if (window_index >= ui_config_.windows.size()) {
+        return {};
+    }
+    return ui_config_.GetEligibleScenesForWindow(
+        ui_config_.windows[window_index]);
+}
+
+bool MainControlWindow::ShouldShowWindowSceneDropdown(
+    size_t window_index) const {
+    return GetEligibleScenesForWindow(window_index).size() > 1;
+}
+
+std::string MainControlWindow::GetWindowDisplayLabel(
+    size_t window_index) const {
+    if (window_index >= ui_config_.windows.size()) {
+        return "";
+    }
+    const auto& win = ui_config_.windows[window_index];
+    if (!win.title.empty()) {
+        return win.title;
+    }
+    return "Window #" + std::to_string(win.id);
+}
+
+std::string MainControlWindow::GetWindowSceneDropdownText(
+    size_t window_index) const {
+    if (window_index >= ui_config_.windows.size()) {
+        return "(None)";
+    }
+    const int scene_id = ui_config_.windows[window_index].scene_id;
+    const SceneConfig* scene = ui_config_.FindScene(scene_id);
+    if (!scene) {
+        return "(None)";
+    }
+    if (scene->name.empty()) {
+        return "Scene #" + std::to_string(scene->id);
+    }
+    return "#" + std::to_string(scene->id) + ": " + scene->name;
+}
+
+bool MainControlWindow::SelectWindowScene(size_t window_index, int scene_id) {
+    if (window_index >= ui_config_.windows.size()) {
+        return false;
+    }
+    const auto eligible = GetEligibleScenesForWindow(window_index);
+    const bool is_eligible = std::any_of(
+        eligible.begin(),
+        eligible.end(),
+        [scene_id](const SceneConfig* scene) {
+            return scene != nullptr && scene->id == scene_id;
+        });
+    if (!is_eligible) {
+        return false;
+    }
+    ui_config_.windows[window_index].scene_id = scene_id;
+    if (callbacks_.on_window_scene_selected) {
+        callbacks_.on_window_scene_selected(window_index, scene_id);
+    }
+    return true;
+}
+
+void MainControlWindow::RenderWindowSceneSelectors() {
+    ImGui::TextUnformatted("Windows");
+    ImGui::Spacing();
+    if (ui_config_.windows.empty()) {
+        ImGui::TextDisabled("No windows configured.");
+        return;
+    }
+    for (size_t i = 0; i < ui_config_.windows.size(); ++i) {
+        if (i > 0) {
+            ImGui::Spacing();
+        }
+        const auto& win = ui_config_.windows[i];
+        const auto eligible = GetEligibleScenesForWindow(i);
+        const std::string win_label = GetWindowDisplayLabel(i);
+
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::BulletText("%s", win_label.c_str());
+        if (eligible.size() > 1) {
+            const std::string preview = GetWindowSceneDropdownText(i);
+            const std::string combo_id =
+                "##WindowScene" + std::to_string(i) + "Dropdown";
+            ImGui::SetNextItemWidth(260.0f);
+            if (ImGui::BeginCombo(combo_id.c_str(), preview.c_str())) {
+                for (const SceneConfig* scene : eligible) {
+                    const bool is_selected = (win.scene_id == scene->id);
+                    const std::string item_label = scene->name.empty()
+                        ? ("Scene #" + std::to_string(scene->id))
+                        : ("#" + std::to_string(scene->id) + ": " +
+                           scene->name);
+                    ImGui::PushID(scene->id);
+                    if (ImGui::Selectable(item_label.c_str(), is_selected)) {
+                        SelectWindowScene(i, scene->id);
+                    }
+                    if (is_selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndCombo();
+            }
+        } else if (eligible.size() == 1) {
+            const SceneConfig* sole = eligible.front();
+            const std::string sole_label = sole->name.empty()
+                ? ("Scene #" + std::to_string(sole->id))
+                : ("#" + std::to_string(sole->id) + ": " + sole->name);
+            ImGui::SameLine();
+            ImGui::TextDisabled("- %s", sole_label.c_str());
+        }
+        ImGui::PopID();
+    }
+}
+
 void MainControlWindow::RenderStreamControlModal() {
     if (pending_open_stream_control_modal_) {
         ImGui::OpenPopup("Stream Control");
@@ -1568,6 +1683,11 @@ void MainControlWindow::RenderStreamControlModal() {
                 focus_slots[i].first,
                 available_players);
         }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        RenderWindowSceneSelectors();
 
         ImGui::Spacing();
         ImGui::Separator();

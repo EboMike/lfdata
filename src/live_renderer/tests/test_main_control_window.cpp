@@ -222,7 +222,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.164");
+        MainControlWindow::GetApplicationVersion(), "0.1.165");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1233,4 +1233,84 @@ TEST(
     EXPECT_EQ(
         *snap3.players.at(1).competition_role_stats->highest_score, 11200);
     EXPECT_EQ(observed_scopes, (std::vector<std::string>{"social", "cup_2026"}));
+}
+
+TEST(MainControlWindowTest, StreamControlWindowSceneSelection) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    SceneConfig s1;
+    s1.id = 1;
+    s1.name = "Scoreboard";
+    SceneConfig s2;
+    s2.id = 2;
+    s2.name = "Intermission";
+    SceneConfig s3;
+    s3.id = 3;
+    s3.name = "Stats";
+    ui_cfg.scenes = {s1, s2, s3};
+
+    WindowConfig w1;
+    w1.id = 1;
+    w1.title = "Main Window";
+    w1.scene_id = 1;
+    w1.eligible_scene_ids = {1, 2};
+    WindowConfig w2;
+    w2.id = 2;
+    w2.title = "Booth Window";
+    w2.scene_id = 3;
+    w2.eligible_scene_ids = {3};
+    ui_cfg.windows = {w1, w2};
+
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow win(
+        "test_stream_ctrl_scenes.yaml", global_cfg, ui_cfg, store, client);
+
+    size_t callback_window = 99;
+    int callback_scene = -1;
+    win.SetCallbacks({
+        .on_window_scene_selected = [&](size_t idx, int scene_id) {
+            callback_window = idx;
+            callback_scene = scene_id;
+        },
+    });
+
+    EXPECT_EQ(win.GetWindowDisplayLabel(0), "Main Window");
+    EXPECT_EQ(win.GetWindowDisplayLabel(1), "Booth Window");
+    EXPECT_TRUE(win.ShouldShowWindowSceneDropdown(0));
+    EXPECT_FALSE(win.ShouldShowWindowSceneDropdown(1));
+    EXPECT_EQ(win.GetEligibleScenesForWindow(0).size(), 2u);
+    EXPECT_EQ(win.GetEligibleScenesForWindow(1).size(), 1u);
+    EXPECT_EQ(win.GetWindowSceneDropdownText(0), "#1: Scoreboard");
+    EXPECT_EQ(win.GetWindowSceneDropdownText(1), "#3: Stats");
+
+    // Ineligible scene selection is rejected
+    EXPECT_FALSE(win.SelectWindowScene(0, 3));
+    EXPECT_EQ(ui_cfg.windows[0].scene_id, 1);
+
+    // Valid eligible scene updates config and notifies callback
+    EXPECT_TRUE(win.SelectWindowScene(0, 2));
+    EXPECT_EQ(ui_cfg.windows[0].scene_id, 2);
+    EXPECT_EQ(callback_window, 0u);
+    EXPECT_EQ(callback_scene, 2);
+    EXPECT_EQ(win.GetWindowSceneDropdownText(0), "#2: Intermission");
+
+    // Rendering ImGui with Stream Control open executes window list cleanly
+    win.ClickStreamControl();
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+    EXPECT_TRUE(win.IsStreamControlDialogOpen());
+
+    ImGui::DestroyContext(ctx);
 }

@@ -995,6 +995,47 @@ TEST(ConfigSerializerTest, MigratesLegacyWindowElementsToScenes) {
     ASSERT_EQ(loaded.scenes[1].elements.size(), 1u);
     EXPECT_EQ(loaded.scenes[1].elements[0].type, "user_text");
     EXPECT_EQ(loaded.scenes[1].elements[0].text, "Hello");
+    EXPECT_EQ(loaded.windows[0].eligible_scene_ids, (std::vector<int>{1}));
+    EXPECT_EQ(loaded.windows[1].eligible_scene_ids, (std::vector<int>{2}));
+
+    std::filesystem::remove(ui_path);
+}
+
+TEST(ConfigSerializerTest, RoundTripsEligibleSceneIdsAndFiltersUnknown) {
+    const std::string ui_path = "test_eligible_scenes_ui.yaml";
+    UIConfig ui;
+    SceneConfig s1;
+    s1.id = 1;
+    s1.name = "Scoreboard";
+    SceneConfig s2;
+    s2.id = 2;
+    s2.name = "Intermission";
+    SceneConfig s3;
+    s3.id = 3;
+    s3.name = "Standings";
+    ui.scenes = {s1, s2, s3};
+
+    WindowConfig win1;
+    win1.id = 1;
+    win1.title = "Main";
+    win1.scene_id = 1;
+    win1.eligible_scene_ids = {1, 3, 999, 1};
+    WindowConfig win2;
+    win2.id = 2;
+    win2.title = "Side";
+    win2.scene_id = 2;
+    // Leave eligible_scene_ids empty to verify normalization adds scene_id.
+    ui.windows = {win1, win2};
+
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.windows.size(), 2u);
+    EXPECT_EQ(
+        loaded.windows[0].eligible_scene_ids, (std::vector<int>{1, 3}));
+    EXPECT_EQ(loaded.windows[1].eligible_scene_ids, (std::vector<int>{2}));
 
     std::filesystem::remove(ui_path);
 }

@@ -112,8 +112,10 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
 * **Global Properties**: Sets the **Default Font** (with a **Select...** font
   picker where supported), **Text Border Alpha** (0.0–1.0, default `1.0`), and
   **Text Border Size** (`Auto` or explicit pixel radius, `0` to disable).
-* **Scenes**: Lists all scenes; click a scene to edit its layout and elements in
-  the active preview window.
+* **Scenes**: Lists all scenes; use the checkbox beside each scene to mark
+  whether it is eligible to be shown on the active window (at least one
+  eligible scene must remain checked), and click a scene to edit its layout and
+  elements in the active preview window.
 * **Templates**: Lists all templates; click a template to edit its layout,
   **Template Aspect Ratio** (with presets and custom `W : H` inputs; the
   template fills the preview window with the aspect ratio enforced, and in UI
@@ -231,6 +233,9 @@ settings for the active game:
 * **Focus Player 1** / **Focus Player 2**: Dropdowns listing all players
   currently playing in the active game (plus `(None)` to clear a slot),
   assigning the first two focus player slots.
+* **Windows**: Lists every configured window. Any window with more than one
+  eligible scene provides a dropdown to switch which scene renders in that
+  window live.
 * **Audio** — **Output Device**: Dropdown listing `System Default` and all
   available audio playback devices on the host. Selecting a device routes
   mixed feed audio to that device and saves the selection in local
