@@ -90,6 +90,7 @@ target_link_libraries(imgui_sdl_gl3 PUBLIC
 
 # Core library
 set(CORE_SOURCES
+    color/lut_3d.cpp
     config/config_serializer.cpp
     config/env_loader.cpp
     config/local_preferences.cpp
@@ -205,6 +206,7 @@ add_executable(live_renderer_tests
     tests/test_map_definition.cpp
     tests/test_audio_mixer.cpp
     tests/test_automation_engine.cpp
+    tests/test_lut_3d.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

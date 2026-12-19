@@ -14,6 +14,7 @@
 
 #include "live_renderer/audio/audio_mixer.hpp"
 #include "live_renderer/audio/audio_output.hpp"
+#include "live_renderer/color/lut_3d.hpp"
 #include "live_renderer/config/global_config.hpp"
 #include "live_renderer/config/ui_config.hpp"
 #include "live_renderer/iplaylaserforce/iplaylaserforce_fetcher.hpp"
@@ -238,6 +239,28 @@ public:
     bool IsAutomationsDialogOpen() const {
         return show_automations_modal_;
     }
+
+    // Color Correction dialog & profile helpers
+    void ClickColorCorrection();
+    void OpenColorCorrectionDialog();
+    void CloseColorCorrectionDialog();
+    bool IsColorCorrectionDialogOpen() const {
+        return show_color_correction_modal_;
+    }
+    int AddColorProfile(const std::string& name = "");
+    bool DeleteSelectedColorProfile();
+    bool SelectColorProfile(int profile_id);
+    int GetSelectedColorProfileId() const;
+    const ColorProfileConfig* GetSelectedColorProfile() const;
+    bool SetSelectedColorProfileName(const std::string& name);
+    bool LoadSelectedColorProfileCube(
+        const std::string& path,
+        std::string* out_error = nullptr);
+    bool SaveSelectedColorProfileCube(
+        const std::string& path,
+        std::string* out_error = nullptr) const;
+    const Lut3D& GetActiveColorLut() const { return active_color_lut_; }
+    std::string GetColorProfileCubePath(int profile_id) const;
     const std::vector<AutomationConfig>& GetAutomations() const {
         return ui_config_.automations;
     }
@@ -365,6 +388,9 @@ private:
     void RenderStreamSettingsModal();
     void RenderStreamControlModal();
     void RenderAutomationsModal();
+    void RenderColorCorrectionModal();
+    void EnsureColorLutTexture();
+    void SaveGlobalConfigQuiet();
     std::string GetWindowLabelById(int window_id) const;
     std::string GetSceneLabelById(int scene_id) const;
     void RenderFocusPlayerSelector(
@@ -463,6 +489,14 @@ private:
 
     bool show_automations_modal_ = false;
     bool pending_open_automations_modal_ = false;
+
+    bool show_color_correction_modal_ = false;
+    bool pending_open_color_correction_modal_ = false;
+    int selected_color_profile_index_ = -1;
+    Lut3D active_color_lut_;
+    unsigned int color_lut_texture_ = 0;
+    bool color_lut_texture_dirty_ = true;
+    std::string color_correction_error_;
 
     std::string modal_error_message_;
 };

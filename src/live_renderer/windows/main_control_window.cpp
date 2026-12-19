@@ -6,6 +6,8 @@
 #include <cstring>
 #include <filesystem>
 #include <thread>
+#include <SDL.h>
+#include <SDL_opengl.h>
 #include <imgui.h>
 #include "live_renderer/config/config_serializer.hpp"
 #include "live_renderer/version.hpp"
@@ -64,6 +66,11 @@ MainControlWindow::MainControlWindow(
 }
 
 MainControlWindow::~MainControlWindow() {
+    if (color_lut_texture_ != 0 && SDL_GL_GetCurrentContext() != nullptr) {
+        GLuint tex = color_lut_texture_;
+        glDeleteTextures(1, &tex);
+        color_lut_texture_ = 0;
+    }
     if (is_alive_) {
         *is_alive_ = false;
     }
@@ -1086,6 +1093,11 @@ void MainControlWindow::RenderMainButtons() {
     }
     ImGui::Spacing();
 
+    if (ImGui::Button("Color Correction", button_size)) {
+        ClickColorCorrection();
+    }
+    ImGui::Spacing();
+
     if (ImGui::Button("Quit", button_size)) {
         ClickQuit();
     }
@@ -1288,6 +1300,7 @@ void MainControlWindow::RenderModals() {
     RenderStreamSettingsModal();
     RenderStreamControlModal();
     RenderAutomationsModal();
+    RenderColorCorrectionModal();
 }
 
 void MainControlWindow::ClickStreamSettings() {
@@ -1992,6 +2005,372 @@ void MainControlWindow::RenderAutomationsModal() {
     }
     if (!modal_open && show_automations_modal_) {
         CloseAutomationsDialog();
+    }
+}
+
+void MainControlWindow::SaveGlobalConfigQuiet() {
+    if (!global_config_path_.empty()) {
+        ConfigSerializer::SaveGlobalConfig(global_config_path_, global_config_);
+    }
+}
+
+std::string MainControlWindow::GetColorProfileCubePath(int profile_id) const {
+    const std::string rel =
+        "colorprofiles/lut_" + std::to_string(profile_id) + ".cube";
+    if (!global_config_path_.empty()) {
+        const std::filesystem::path cfg_dir =
+            std::filesystem::path(global_config_path_).parent_path();
+        if (!cfg_dir.empty()) {
+            return (cfg_dir / rel).lexically_normal().generic_string();
+        }
+    }
+    return rel;
+}
+
+void MainControlWindow::ClickColorCorrection() {
+    OpenColorCorrectionDialog();
+}
+
+void MainControlWindow::OpenColorCorrectionDialog() {
+    color_correction_error_.clear();
+    if (global_config_.color_profiles.empty()) {
+        selected_color_profile_index_ = -1;
+        active_color_lut_.ResetToIdentity();
+        color_lut_texture_dirty_ = true;
+    } else {
+        if (selected_color_profile_index_ < 0 ||
+            selected_color_profile_index_ >=
+                static_cast<int>(global_config_.color_profiles.size())) {
+            selected_color_profile_index_ = 0;
+        }
+        SelectColorProfile(
+            global_config_.color_profiles[selected_color_profile_index_].id);
+    }
+    show_color_correction_modal_ = true;
+    pending_open_color_correction_modal_ = true;
+}
+
+void MainControlWindow::CloseColorCorrectionDialog() {
+    show_color_correction_modal_ = false;
+    pending_open_color_correction_modal_ = false;
+    color_correction_error_.clear();
+}
+
+int MainControlWindow::AddColorProfile(const std::string& name) {
+    int max_id = 0;
+    for (const auto& cp : global_config_.color_profiles) {
+        if (cp.id > max_id) {
+            max_id = cp.id;
+        }
+    }
+    const int new_id = max_id + 1;
+    ColorProfileConfig profile;
+    profile.id = new_id;
+    profile.name = name.empty()
+        ? ("Profile " + std::to_string(new_id))
+        : name;
+    global_config_.color_profiles.push_back(profile);
+    selected_color_profile_index_ =
+        static_cast<int>(global_config_.color_profiles.size()) - 1;
+
+    active_color_lut_.ResetToIdentity();
+    active_color_lut_.SetTitle(profile.name);
+    std::string err;
+    if (!active_color_lut_.SaveCubeFile(
+            GetColorProfileCubePath(new_id), profile.name, &err)) {
+        color_correction_error_ = err;
+    } else {
+        color_correction_error_.clear();
+    }
+    color_lut_texture_dirty_ = true;
+    SaveGlobalConfigQuiet();
+    return new_id;
+}
+
+bool MainControlWindow::DeleteSelectedColorProfile() {
+    if (selected_color_profile_index_ < 0 ||
+        selected_color_profile_index_ >=
+            static_cast<int>(global_config_.color_profiles.size())) {
+        return false;
+    }
+    const int removed_id =
+        global_config_.color_profiles[selected_color_profile_index_].id;
+    global_config_.color_profiles.erase(
+        global_config_.color_profiles.begin() + selected_color_profile_index_);
+
+    std::error_code ec;
+    std::filesystem::remove(GetColorProfileCubePath(removed_id), ec);
+
+    if (global_config_.color_profiles.empty()) {
+        selected_color_profile_index_ = -1;
+        active_color_lut_.ResetToIdentity();
+        color_lut_texture_dirty_ = true;
+    } else {
+        selected_color_profile_index_ = std::min(
+            selected_color_profile_index_,
+            static_cast<int>(global_config_.color_profiles.size()) - 1);
+        SelectColorProfile(
+            global_config_.color_profiles[selected_color_profile_index_].id);
+    }
+    color_correction_error_.clear();
+    SaveGlobalConfigQuiet();
+    return true;
+}
+
+bool MainControlWindow::SelectColorProfile(int profile_id) {
+    for (size_t i = 0; i < global_config_.color_profiles.size(); ++i) {
+        if (global_config_.color_profiles[i].id == profile_id) {
+            selected_color_profile_index_ = static_cast<int>(i);
+            const std::string cube_path = GetColorProfileCubePath(profile_id);
+            if (std::filesystem::exists(cube_path)) {
+                std::string err;
+                if (!active_color_lut_.LoadCubeFile(cube_path, &err)) {
+                    active_color_lut_.ResetToIdentity();
+                    color_correction_error_ = err;
+                } else {
+                    color_correction_error_.clear();
+                }
+            } else {
+                active_color_lut_.ResetToIdentity();
+                color_correction_error_.clear();
+            }
+            color_lut_texture_dirty_ = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+int MainControlWindow::GetSelectedColorProfileId() const {
+    const ColorProfileConfig* cp = GetSelectedColorProfile();
+    return cp ? cp->id : -1;
+}
+
+const ColorProfileConfig* MainControlWindow::GetSelectedColorProfile() const {
+    if (selected_color_profile_index_ < 0 ||
+        selected_color_profile_index_ >=
+            static_cast<int>(global_config_.color_profiles.size())) {
+        return nullptr;
+    }
+    return &global_config_.color_profiles[selected_color_profile_index_];
+}
+
+bool MainControlWindow::SetSelectedColorProfileName(const std::string& name) {
+    if (selected_color_profile_index_ < 0 ||
+        selected_color_profile_index_ >=
+            static_cast<int>(global_config_.color_profiles.size())) {
+        return false;
+    }
+    global_config_.color_profiles[selected_color_profile_index_].name = name;
+    SaveGlobalConfigQuiet();
+    return true;
+}
+
+bool MainControlWindow::LoadSelectedColorProfileCube(
+    const std::string& path,
+    std::string* out_error) {
+    const ColorProfileConfig* cp = GetSelectedColorProfile();
+    if (!cp) {
+        if (out_error) {
+            *out_error = "No color profile selected.";
+        }
+        return false;
+    }
+    Lut3D loaded;
+    std::string err;
+    if (!loaded.LoadCubeFile(path, &err)) {
+        color_correction_error_ = err;
+        if (out_error) {
+            *out_error = err;
+        }
+        return false;
+    }
+    if (!loaded.SaveCubeFile(GetColorProfileCubePath(cp->id), cp->name, &err)) {
+        color_correction_error_ = err;
+        if (out_error) {
+            *out_error = err;
+        }
+        return false;
+    }
+    active_color_lut_ = std::move(loaded);
+    color_lut_texture_dirty_ = true;
+    color_correction_error_.clear();
+    return true;
+}
+
+bool MainControlWindow::SaveSelectedColorProfileCube(
+    const std::string& path,
+    std::string* out_error) const {
+    const ColorProfileConfig* cp = GetSelectedColorProfile();
+    if (!cp) {
+        if (out_error) {
+            *out_error = "No color profile selected.";
+        }
+        return false;
+    }
+    return active_color_lut_.SaveCubeFile(path, cp->name, out_error);
+}
+
+void MainControlWindow::EnsureColorLutTexture() {
+    if (SDL_GL_GetCurrentContext() == nullptr) {
+        return;
+    }
+    constexpr int kVisWidth = 320;
+    constexpr int kVisHeight = 72;
+    if (color_lut_texture_ == 0) {
+        GLuint tex = 0;
+        glGenTextures(1, &tex);
+        color_lut_texture_ = tex;
+        glBindTexture(GL_TEXTURE_2D, color_lut_texture_);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        color_lut_texture_dirty_ = true;
+    }
+    if (color_lut_texture_dirty_ && color_lut_texture_ != 0) {
+        const std::vector<uint8_t> rgba =
+            active_color_lut_.GenerateVisualizationRgba(kVisWidth, kVisHeight);
+        glBindTexture(GL_TEXTURE_2D, color_lut_texture_);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA,
+            kVisWidth,
+            kVisHeight,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            rgba.data());
+        color_lut_texture_dirty_ = false;
+    }
+}
+
+void MainControlWindow::RenderColorCorrectionModal() {
+    if (pending_open_color_correction_modal_) {
+        ImGui::OpenPopup("Color Correction");
+        pending_open_color_correction_modal_ = false;
+    }
+
+    ImGui::SetNextWindowSize(ImVec2(460.0f, 0.0f), ImGuiCond_Appearing);
+    bool modal_open = show_color_correction_modal_;
+    if (ImGui::BeginPopupModal(
+            "Color Correction",
+            &modal_open,
+            ImGuiWindowFlags_AlwaysAutoResize)) {
+        const ColorProfileConfig* selected = GetSelectedColorProfile();
+        std::string preview_label = "(No profiles)";
+        if (selected) {
+            preview_label = "#" + std::to_string(selected->id) + " - " +
+                (selected->name.empty() ? "(Unnamed)" : selected->name);
+        }
+
+        ImGui::SetNextItemWidth(240.0f);
+        if (ImGui::BeginCombo("Profile##cc_profile", preview_label.c_str())) {
+            for (const auto& cp : global_config_.color_profiles) {
+                const bool is_sel = (selected && selected->id == cp.id);
+                const std::string item = "#" + std::to_string(cp.id) + " - " +
+                    (cp.name.empty() ? "(Unnamed)" : cp.name);
+                if (ImGui::Selectable(item.c_str(), is_sel)) {
+                    SelectColorProfile(cp.id);
+                }
+                if (is_sel) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Add##cc_add", ImVec2(60.0f, 0.0f))) {
+            AddColorProfile();
+        }
+        ImGui::SameLine();
+        if (!selected) {
+            ImGui::BeginDisabled();
+        }
+        if (ImGui::Button("Delete##cc_delete", ImVec2(65.0f, 0.0f))) {
+            DeleteSelectedColorProfile();
+        }
+        if (!selected) {
+            ImGui::EndDisabled();
+        }
+
+        selected = GetSelectedColorProfile();
+        if (selected) {
+            char name_buf[256]{};
+            std::snprintf(
+                name_buf, sizeof(name_buf), "%s", selected->name.c_str());
+            ImGui::SetNextItemWidth(240.0f);
+            if (ImGui::InputText(
+                    "Name##cc_name", name_buf, sizeof(name_buf))) {
+                SetSelectedColorProfileName(name_buf);
+            }
+            ImGui::TextDisabled(
+                "Stored as: %s",
+                selected->GetCubeRelativePath().c_str());
+
+            ImGui::Spacing();
+            if (ImGui::Button("Load .cube##cc_load", ImVec2(120.0f, 0.0f))) {
+                const std::string picked = FileDialog::ShowOpenCubeDialog();
+                if (!picked.empty()) {
+                    LoadSelectedColorProfileCube(picked);
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Save .cube##cc_save", ImVec2(120.0f, 0.0f))) {
+                const std::string picked = FileDialog::ShowSaveCubeDialog(
+                    selected->GetCubeRelativePath());
+                if (!picked.empty()) {
+                    std::string err;
+                    if (!SaveSelectedColorProfileCube(picked, &err)) {
+                        color_correction_error_ = err;
+                    } else {
+                        color_correction_error_.clear();
+                    }
+                }
+            }
+
+            ImGui::Spacing();
+            ImGui::Text("LUT Preview (%dx%dx%d):",
+                        active_color_lut_.GetSize(),
+                        active_color_lut_.GetSize(),
+                        active_color_lut_.GetSize());
+            EnsureColorLutTexture();
+            if (color_lut_texture_ != 0) {
+                ImGui::Image(
+                    static_cast<ImTextureID>(
+                        static_cast<uintptr_t>(color_lut_texture_)),
+                    ImVec2(320.0f, 72.0f),
+                    ImVec2(0.0f, 0.0f),
+                    ImVec2(1.0f, 1.0f),
+                    ImVec4(1.0f, 1.0f, 1.0f, 1.0f),
+                    ImVec4(0.4f, 0.4f, 0.4f, 1.0f));
+            }
+        } else {
+            ImGui::Spacing();
+            ImGui::TextDisabled(
+                "Click Add to create a color correction profile.");
+        }
+
+        if (!color_correction_error_.empty()) {
+            ImGui::Spacing();
+            ImGui::TextColored(
+                ImVec4(0.95f, 0.30f, 0.25f, 1.0f),
+                "%s",
+                color_correction_error_.c_str());
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        if (ImGui::Button("Close##cc_close", ImVec2(120.0f, 0.0f))) {
+            CloseColorCorrectionDialog();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!modal_open && show_color_correction_modal_) {
+        CloseColorCorrectionDialog();
     }
 }
 

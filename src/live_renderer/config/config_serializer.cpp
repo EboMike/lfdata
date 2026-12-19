@@ -204,6 +204,21 @@ bool ConfigSerializer::LoadGlobalConfig(
                 }
             }
         }
+        out_config.color_profiles.clear();
+        if (doc["color_profiles"] && doc["color_profiles"].IsSequence()) {
+            for (const auto& cp_node : doc["color_profiles"]) {
+                ColorProfileConfig cp;
+                if (cp_node["id"]) {
+                    cp.id = cp_node["id"].as<int>();
+                }
+                if (cp_node["name"]) {
+                    cp.name = cp_node["name"].as<std::string>();
+                }
+                if (cp.id > 0) {
+                    out_config.color_profiles.push_back(std::move(cp));
+                }
+            }
+        }
         return true;
     } catch (const YAML::Exception& e) {
         return ReportConfigError(
@@ -278,6 +293,16 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
                         << std::max(0.0f, fvol);
                 }
                 out << YAML::EndMap;
+                out << YAML::EndMap;
+            }
+            out << YAML::EndSeq;
+        }
+        if (!config.color_profiles.empty()) {
+            out << YAML::Key << "color_profiles" << YAML::Value << YAML::BeginSeq;
+            for (const auto& cp : config.color_profiles) {
+                out << YAML::BeginMap;
+                out << YAML::Key << "id" << YAML::Value << cp.id;
+                out << YAML::Key << "name" << YAML::Value << cp.name;
                 out << YAML::EndMap;
             }
             out << YAML::EndSeq;

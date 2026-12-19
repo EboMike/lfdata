@@ -857,6 +857,12 @@ Underneath, it has buttons with the following options:
   `LocalPreferences::audio_output_device`.
 - **Automations**: Opens the **Automations** editor modal to add, edit, and
   remove delayed automation rules (persisted in `UIConfig::automations`).
+- **Automations**: Opens a modal dialog to configure delayed actions triggered by
+  game start or game end.
+- **Color Correction**: Opens a modal dialog to manage `GlobalConfig::color_profiles`
+  (`id`, `name`), select the active profile, load/save Adobe `.cube` 3D LUT
+  files (persisted under `colorprofiles/lut_<N>.cube`), and visualize the active
+  `Lut3D` strip preview.
 - **Quit**: Terminate the program, with a confirmation dialog.
 
 The main window also has a menu:

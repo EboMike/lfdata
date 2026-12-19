@@ -104,6 +104,18 @@ public:
         const std::string& default_path = "");
 
     /**
+     * @brief Opens a native file dialog to select a .cube LUT file.
+     */
+    static std::string ShowOpenCubeDialog(
+        const std::string& default_path = "");
+
+    /**
+     * @brief Opens a native save file dialog for a .cube LUT file.
+     */
+    static std::string ShowSaveCubeDialog(
+        const std::string& default_path = "");
+
+    /**
      * @brief Splits a default path into safe native initial dir and filename.
      *
      * Ignores stream URLs (containing "://") and converts slashes to native

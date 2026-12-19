@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <filesystem>
+#include <fstream>
 #include <imgui.h>
 #include <yaml-cpp/yaml.h>
 #include "live_renderer/config/config_serializer.hpp"
@@ -222,7 +223,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.168");
+        MainControlWindow::GetApplicationVersion(), "0.1.169");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1473,4 +1474,77 @@ TEST(MainControlWindowTest, StreamControlSoundMixFadesVolumesOverOneSecond) {
     EXPECT_TRUE(win.IsStreamControlDialogOpen());
 
     ImGui::DestroyContext(ctx);
+}
+
+TEST(MainControlWindowTest, ColorCorrectionProfilesAndCubePersistence) {
+    const std::filesystem::path test_dir = "test_cc_profiles_temp";
+    std::filesystem::remove_all(test_dir);
+    std::filesystem::create_directories(test_dir);
+    const std::string cfg_path = (test_dir / "global_config.yaml").string();
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+
+    MainControlWindow win(cfg_path, global_cfg, ui_cfg, store, client);
+    win.ClickColorCorrection();
+    EXPECT_TRUE(win.IsColorCorrectionDialogOpen());
+    EXPECT_EQ(win.GetSelectedColorProfileId(), -1);
+
+    const int id1 = win.AddColorProfile("Arena Bright");
+    EXPECT_EQ(id1, 1);
+    EXPECT_EQ(win.GetSelectedColorProfileId(), 1);
+    ASSERT_NE(win.GetSelectedColorProfile(), nullptr);
+    EXPECT_EQ(win.GetSelectedColorProfile()->name, "Arena Bright");
+    EXPECT_TRUE(std::filesystem::exists(test_dir / "colorprofiles" / "lut_1.cube"));
+
+    const int id2 = win.AddColorProfile();
+    EXPECT_EQ(id2, 2);
+    EXPECT_EQ(win.GetSelectedColorProfileId(), 2);
+    EXPECT_TRUE(win.SetSelectedColorProfileName("UV Boost"));
+    EXPECT_EQ(win.GetSelectedColorProfile()->name, "UV Boost");
+
+    // Load a custom .cube into profile 2 and verify it is stored in lut_2.cube
+    const std::string custom_cube = (test_dir / "custom_in.cube").string();
+    {
+        std::ofstream fout(custom_cube);
+        fout << "TITLE \"Custom\"\n"
+             << "LUT_3D_SIZE 2\n"
+             << "0.2 0.1 0.0\n"
+             << "1.0 0.1 0.0\n"
+             << "0.2 1.0 0.0\n"
+             << "1.0 1.0 0.0\n"
+             << "0.2 0.1 0.9\n"
+             << "1.0 0.1 0.9\n"
+             << "0.2 1.0 0.9\n"
+             << "1.0 1.0 0.9\n";
+    }
+    std::string err;
+    ASSERT_TRUE(win.LoadSelectedColorProfileCube(custom_cube, &err)) << err;
+    EXPECT_EQ(win.GetActiveColorLut().GetSize(), 2);
+
+    const std::string exported_cube = (test_dir / "exported.cube").string();
+    ASSERT_TRUE(win.SaveSelectedColorProfileCube(exported_cube, &err)) << err;
+    EXPECT_TRUE(std::filesystem::exists(exported_cube));
+
+    // Verify GlobalConfig persisted color_profiles
+    GlobalConfig reloaded;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path, reloaded));
+    ASSERT_EQ(reloaded.color_profiles.size(), 2u);
+    EXPECT_EQ(reloaded.color_profiles[0].id, 1);
+    EXPECT_EQ(reloaded.color_profiles[0].name, "Arena Bright");
+    EXPECT_EQ(reloaded.color_profiles[1].id, 2);
+    EXPECT_EQ(reloaded.color_profiles[1].name, "UV Boost");
+
+    // Delete profile 2 and verify lut_2.cube is removed and selection falls back to 1
+    EXPECT_TRUE(win.DeleteSelectedColorProfile());
+    EXPECT_FALSE(std::filesystem::exists(test_dir / "colorprofiles" / "lut_2.cube"));
+    EXPECT_EQ(win.GetSelectedColorProfileId(), 1);
+    EXPECT_EQ(win.GetActiveColorLut().GetSize(), 17);
+
+    win.CloseColorCorrectionDialog();
+    EXPECT_FALSE(win.IsColorCorrectionDialogOpen());
+    std::filesystem::remove_all(test_dir);
 }

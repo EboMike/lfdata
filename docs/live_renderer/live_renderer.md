@@ -56,6 +56,9 @@ local preferences file.
   focus players and audio output device.
 * **Automations**: Opens the **Automations** dialog to configure delayed
   actions triggered by game start or game end.
+* **Color Correction**: Opens the **Color Correction** dialog to add, delete,
+  rename, and select color profiles, load or save `.cube` 3D LUT files (stored
+  under `colorprofiles/lut_<N>.cube`), and preview the active LUT.
 * **Quit**: Opens a confirmation dialog to exit the application.
 
 ## Tournament Settings

@@ -200,5 +200,56 @@ std::string FileDialog::ShowOpenYamlDialog(const std::string& default_path) {
         "Select YAML Configuration", kFilter, default_path);
 }
 
+std::string FileDialog::ShowOpenCubeDialog(const std::string& default_path) {
+    static const char kFilter[] =
+        "3D LUT (*.cube)\0"
+        "*.cube\0"
+        "All Files (*.*)\0*.*\0";
+    return ShowOpenFileDialog(
+        "Load .cube LUT File", kFilter, default_path);
+}
+
+std::string FileDialog::ShowSaveCubeDialog(const std::string& default_path) {
+#if defined(_WIN32)
+    char file_buf[MAX_PATH] = {0};
+    char current_dir[MAX_PATH] = {0};
+    GetCurrentDirectoryA(MAX_PATH, current_dir);
+
+    std::string initial_dir;
+    std::string default_file;
+    ResolveDialogDefaults(default_path, initial_dir, default_file);
+    if (!default_file.empty()) {
+        std::snprintf(file_buf, sizeof(file_buf), "%s", default_file.c_str());
+    }
+
+    static const char kFilter[] =
+        "3D LUT (*.cube)\0"
+        "*.cube\0"
+        "All Files (*.*)\0*.*\0";
+
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = nullptr;
+    ofn.lpstrFile = file_buf;
+    ofn.nMaxFile = sizeof(file_buf);
+    ofn.lpstrFilter = kFilter;
+    ofn.nFilterIndex = 1;
+    ofn.lpstrDefExt = "cube";
+    ofn.lpstrInitialDir = initial_dir.empty() ? nullptr : initial_dir.c_str();
+    ofn.lpstrTitle = "Save .cube LUT File";
+    ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+
+    const BOOL ok = GetSaveFileNameA(&ofn);
+    SetCurrentDirectoryA(current_dir);
+    if (ok) {
+        return NormalizePath(file_buf);
+    }
+    return "";
+#else
+    (void)default_path;
+    return "";
+#endif
+}
+
 }  // namespace live_renderer
 

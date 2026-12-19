@@ -46,6 +46,20 @@ struct SoundMixConfig {
 };
 
 /**
+ * @brief Named color correction profile backed by colorprofiles/lut_<id>.cube.
+ */
+struct ColorProfileConfig {
+    int id = 0;
+    std::string name;
+
+    std::string GetCubeRelativePath() const {
+        return "colorprofiles/lut_" + std::to_string(id) + ".cube";
+    }
+
+    bool operator==(const ColorProfileConfig& other) const = default;
+};
+
+/**
  * @brief Global configuration parameters for the live_renderer application.
  *
  * Holds connection target for the lflive TCP consumer port, the path
@@ -63,6 +77,7 @@ struct GlobalConfig {
     int64_t stream_latency_ms = 0;
     std::vector<FeedConfig> feeds;
     std::vector<SoundMixConfig> sound_mixes;
+    std::vector<ColorProfileConfig> color_profiles;
 
     bool operator==(const GlobalConfig& other) const = default;
 };
