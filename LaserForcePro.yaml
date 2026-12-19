@@ -378,13 +378,13 @@ elements:
         reference: end_of_game
         time: 2500
         value:
-        - 0.9796875
+        - 0.95
         - 0.11611111111111111
       - interpolator: linear
         reference: end_of_game
         time: 6000
         value:
-        - 0.9796875
+        - 0.95
         - 0.11611111111111111
     opacity: 1.0
     scale: linear
@@ -401,11 +401,11 @@ elements:
       - interpolator: linear
         reference: end_of_game
         time: 2500
-        value: 0.06
+        value: 0.025
       - interpolator: linear
         reference: end_of_game
         time: 6000
-        value: 0.06
+        value: 0.025
     y:
       keyframes:
       - interpolator: linear
