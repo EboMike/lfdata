@@ -1076,6 +1076,11 @@ void MainControlWindow::RenderMainButtons() {
     }
     ImGui::Spacing();
 
+    if (ImGui::Button("Automations", button_size)) {
+        ClickAutomations();
+    }
+    ImGui::Spacing();
+
     if (ImGui::Button("Quit", button_size)) {
         ClickQuit();
     }
@@ -1277,6 +1282,7 @@ void MainControlWindow::RenderModals() {
     RenderTournamentModal();
     RenderStreamSettingsModal();
     RenderStreamControlModal();
+    RenderAutomationsModal();
 }
 
 void MainControlWindow::ClickStreamSettings() {
@@ -1708,6 +1714,277 @@ void MainControlWindow::RenderStreamControlModal() {
     }
     if (!modal_open && show_stream_control_modal_) {
         CloseStreamControlDialog();
+    }
+}
+
+void MainControlWindow::ClickAutomations() {
+    OpenAutomationsDialog();
+}
+
+void MainControlWindow::OpenAutomationsDialog() {
+    show_automations_modal_ = true;
+    pending_open_automations_modal_ = true;
+}
+
+void MainControlWindow::CloseAutomationsDialog() {
+    show_automations_modal_ = false;
+    pending_open_automations_modal_ = false;
+}
+
+int MainControlWindow::AddAutomation(
+    AutomationTrigger trigger,
+    float delay_seconds,
+    AutomationActionType action,
+    int window_id,
+    int scene_id) {
+    int max_id = 0;
+    for (const auto& existing : ui_config_.automations) {
+        max_id = std::max(max_id, existing.id);
+    }
+    AutomationConfig item;
+    item.id = max_id + 1;
+    item.trigger = trigger;
+    item.delay_seconds = std::max(0.0f, delay_seconds);
+    item.action = action;
+    if (window_id >= 0) {
+        item.window_id = window_id;
+    } else if (!ui_config_.windows.empty()) {
+        item.window_id = ui_config_.windows.front().id;
+    }
+    if (scene_id >= 0) {
+        item.scene_id = scene_id;
+    } else if (!ui_config_.scenes.empty()) {
+        item.scene_id = ui_config_.scenes.front().id;
+    }
+    ui_config_.automations.push_back(item);
+    if (callbacks_.on_automations_changed) {
+        callbacks_.on_automations_changed(ui_config_.automations);
+    }
+    return item.id;
+}
+
+bool MainControlWindow::RemoveAutomation(int automation_id) {
+    const size_t before = ui_config_.automations.size();
+    ui_config_.automations.erase(
+        std::remove_if(
+            ui_config_.automations.begin(),
+            ui_config_.automations.end(),
+            [automation_id](const AutomationConfig& item) {
+                return item.id == automation_id;
+            }),
+        ui_config_.automations.end());
+    if (ui_config_.automations.size() == before) {
+        return false;
+    }
+    if (callbacks_.on_automations_changed) {
+        callbacks_.on_automations_changed(ui_config_.automations);
+    }
+    return true;
+}
+
+bool MainControlWindow::UpdateAutomation(const AutomationConfig& updated) {
+    for (auto& existing : ui_config_.automations) {
+        if (existing.id == updated.id) {
+            existing = updated;
+            existing.delay_seconds = std::max(0.0f, existing.delay_seconds);
+            if (callbacks_.on_automations_changed) {
+                callbacks_.on_automations_changed(ui_config_.automations);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string MainControlWindow::GetWindowLabelById(int window_id) const {
+    for (size_t i = 0; i < ui_config_.windows.size(); ++i) {
+        if (ui_config_.windows[i].id == window_id) {
+            return GetWindowDisplayLabel(i);
+        }
+    }
+    return "(None)";
+}
+
+std::string MainControlWindow::GetSceneLabelById(int scene_id) const {
+    const SceneConfig* scene = ui_config_.FindScene(scene_id);
+    if (!scene) {
+        return "(None)";
+    }
+    if (scene->name.empty()) {
+        return "Scene #" + std::to_string(scene->id);
+    }
+    return "#" + std::to_string(scene->id) + ": " + scene->name;
+}
+
+void MainControlWindow::RenderAutomationsModal() {
+    if (pending_open_automations_modal_) {
+        ImGui::OpenPopup("Automations");
+        pending_open_automations_modal_ = false;
+    }
+
+    bool modal_open = show_automations_modal_;
+    if (ImGui::BeginPopupModal(
+            "Automations",
+            &modal_open,
+            ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ui_config_.automations.empty()) {
+            ImGui::TextDisabled("No automations configured.");
+        } else if (ImGui::BeginTable(
+                       "##automations_table",
+                       6,
+                       ImGuiTableFlags_BordersInnerH |
+                           ImGuiTableFlags_SizingFixedFit)) {
+            ImGui::TableSetupColumn("Trigger");
+            ImGui::TableSetupColumn("Delay (s)");
+            ImGui::TableSetupColumn("Action");
+            ImGui::TableSetupColumn("Window");
+            ImGui::TableSetupColumn("Scene");
+            ImGui::TableSetupColumn("");
+            ImGui::TableHeadersRow();
+
+            int remove_id = -1;
+            bool modified = false;
+            constexpr AutomationTrigger kTriggers[] = {
+                AutomationTrigger::GameStart,
+                AutomationTrigger::EndOfGame,
+            };
+            constexpr AutomationActionType kActions[] = {
+                AutomationActionType::SetScene,
+            };
+
+            for (auto& item : ui_config_.automations) {
+                ImGui::TableNextRow();
+                ImGui::PushID(item.id);
+
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(130.0f);
+                if (ImGui::BeginCombo(
+                        "##trigger",
+                        AutomationTriggerDisplayName(item.trigger))) {
+                    for (AutomationTrigger trig : kTriggers) {
+                        const bool selected = (item.trigger == trig);
+                        if (ImGui::Selectable(
+                                AutomationTriggerDisplayName(trig), selected)) {
+                            item.trigger = trig;
+                            modified = true;
+                        }
+                        if (selected) {
+                            ImGui::SetItemDefaultFocus();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(100.0f);
+                float delay_buf = item.delay_seconds;
+                if (ImGui::InputFloat(
+                        "##delay", &delay_buf, 0.5f, 1.0f, "%.1f")) {
+                    item.delay_seconds = std::max(0.0f, delay_buf);
+                    if (ImGui::IsItemDeactivatedAfterEdit() ||
+                        delay_buf != item.delay_seconds) {
+                        modified = true;
+                    }
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    modified = true;
+                }
+
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(110.0f);
+                if (ImGui::BeginCombo(
+                        "##action",
+                        AutomationActionTypeDisplayName(item.action))) {
+                    for (AutomationActionType act : kActions) {
+                        const bool selected = (item.action == act);
+                        if (ImGui::Selectable(
+                                AutomationActionTypeDisplayName(act),
+                                selected)) {
+                            item.action = act;
+                            modified = true;
+                        }
+                        if (selected) {
+                            ImGui::SetItemDefaultFocus();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(150.0f);
+                const std::string win_preview =
+                    GetWindowLabelById(item.window_id);
+                if (ImGui::BeginCombo("##window", win_preview.c_str())) {
+                    for (size_t wi = 0; wi < ui_config_.windows.size(); ++wi) {
+                        const int wid = ui_config_.windows[wi].id;
+                        const bool selected = (item.window_id == wid);
+                        const std::string wlabel = GetWindowDisplayLabel(wi);
+                        ImGui::PushID(wid);
+                        if (ImGui::Selectable(wlabel.c_str(), selected)) {
+                            item.window_id = wid;
+                            modified = true;
+                        }
+                        if (selected) {
+                            ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(170.0f);
+                const std::string scene_preview =
+                    GetSceneLabelById(item.scene_id);
+                if (ImGui::BeginCombo("##scene", scene_preview.c_str())) {
+                    for (const auto& scene : ui_config_.scenes) {
+                        const bool selected = (item.scene_id == scene.id);
+                        const std::string slabel = GetSceneLabelById(scene.id);
+                        ImGui::PushID(scene.id);
+                        if (ImGui::Selectable(slabel.c_str(), selected)) {
+                            item.scene_id = scene.id;
+                            modified = true;
+                        }
+                        if (selected) {
+                            ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+
+                ImGui::TableNextColumn();
+                if (ImGui::Button("Remove")) {
+                    remove_id = item.id;
+                }
+
+                ImGui::PopID();
+            }
+            ImGui::EndTable();
+
+            if (remove_id >= 0) {
+                RemoveAutomation(remove_id);
+            } else if (modified && callbacks_.on_automations_changed) {
+                callbacks_.on_automations_changed(ui_config_.automations);
+            }
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        if (ImGui::Button("Add Automation", ImVec2(140.0f, 0.0f))) {
+            AddAutomation();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Close", ImVec2(120.0f, 0.0f))) {
+            CloseAutomationsDialog();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!modal_open && show_automations_modal_) {
+        CloseAutomationsDialog();
     }
 }
 

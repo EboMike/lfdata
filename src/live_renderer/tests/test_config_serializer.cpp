@@ -1040,6 +1040,64 @@ TEST(ConfigSerializerTest, RoundTripsEligibleSceneIdsAndFiltersUnknown) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripsAutomationsInUIConfig) {
+    const std::string ui_path = "test_automations_ui.yaml";
+    UIConfig ui;
+    SceneConfig s1;
+    s1.id = 1;
+    s1.name = "Live HUD";
+    SceneConfig s2;
+    s2.id = 2;
+    s2.name = "Postgame Summary";
+    ui.scenes = {s1, s2};
+
+    WindowConfig win;
+    win.id = 10;
+    win.title = "Main Window";
+    win.scene_id = 1;
+    ui.windows.push_back(win);
+
+    AutomationConfig a1;
+    a1.id = 1;
+    a1.trigger = AutomationTrigger::GameStart;
+    a1.delay_seconds = 1.5f;
+    a1.action = AutomationActionType::SetScene;
+    a1.window_id = 10;
+    a1.scene_id = 1;
+
+    AutomationConfig a2;
+    a2.id = 2;
+    a2.trigger = AutomationTrigger::EndOfGame;
+    a2.delay_seconds = 12.0f;
+    a2.action = AutomationActionType::SetScene;
+    a2.window_id = 10;
+    a2.scene_id = 2;
+
+    ui.automations = {a1, a2};
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err));
+    ASSERT_EQ(loaded.automations.size(), 2u);
+    EXPECT_EQ(loaded.automations[0].id, 1);
+    EXPECT_EQ(loaded.automations[0].trigger, AutomationTrigger::GameStart);
+    EXPECT_FLOAT_EQ(loaded.automations[0].delay_seconds, 1.5f);
+    EXPECT_EQ(loaded.automations[0].action, AutomationActionType::SetScene);
+    EXPECT_EQ(loaded.automations[0].window_id, 10);
+    EXPECT_EQ(loaded.automations[0].scene_id, 1);
+
+    EXPECT_EQ(loaded.automations[1].id, 2);
+    EXPECT_EQ(loaded.automations[1].trigger, AutomationTrigger::EndOfGame);
+    EXPECT_FLOAT_EQ(loaded.automations[1].delay_seconds, 12.0f);
+    EXPECT_EQ(loaded.automations[1].action, AutomationActionType::SetScene);
+    EXPECT_EQ(loaded.automations[1].window_id, 10);
+    EXPECT_EQ(loaded.automations[1].scene_id, 2);
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

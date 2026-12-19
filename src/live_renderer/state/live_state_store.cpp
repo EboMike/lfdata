@@ -64,6 +64,7 @@ void LiveStateStore::ResetSession() {
     const uint64_t next_version = state_.version + 1;
     state_ = GameStateSnapshot();
     state_.version = next_version;
+    state_.game_session_id = ++session_counter_;
     state_.in_session = true;
     state_.game_over = false;
     state_.game_start_time_local_ms = GetCurrentSteadyMillis();
@@ -86,6 +87,9 @@ void LiveStateStore::SetGameType(const std::string& type, int max_length_seconds
 
 void LiveStateStore::SetGameStartTime(const std::string& /*timestamp_str*/) {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (!state_.in_session && state_.game_session_id == 0) {
+        state_.game_session_id = ++session_counter_;
+    }
     state_.in_session = true;
     state_.game_start_time_local_ms = GetCurrentSteadyMillis();
     BumpVersionLocked();
@@ -672,6 +676,9 @@ void LiveStateStore::SetLatestEventTimeMs(int64_t time_ms) {
     std::lock_guard<std::mutex> lock(mutex_);
     state_.latest_event_time_ms = time_ms;
     if (time_ms > 0 && !state_.in_session) {
+        if (state_.game_session_id == 0) {
+            state_.game_session_id = ++session_counter_;
+        }
         state_.in_session = true;
         state_.game_start_time_local_ms = GetCurrentSteadyMillis() - time_ms;
     }

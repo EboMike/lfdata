@@ -222,7 +222,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.165");
+        MainControlWindow::GetApplicationVersion(), "0.1.166");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1311,6 +1311,97 @@ TEST(MainControlWindowTest, StreamControlWindowSceneSelection) {
     win.RenderImGui();
     ImGui::Render();
     EXPECT_TRUE(win.IsStreamControlDialogOpen());
+
+    ImGui::DestroyContext(ctx);
+}
+
+TEST(MainControlWindowTest, AutomationsEditorDialogCrudAndRender) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    SceneConfig s1;
+    s1.id = 1;
+    s1.name = "Scoreboard";
+    SceneConfig s2;
+    s2.id = 2;
+    s2.name = "Postgame";
+    ui_cfg.scenes = {s1, s2};
+
+    WindowConfig w1;
+    w1.id = 5;
+    w1.title = "Broadcast";
+    w1.scene_id = 1;
+    ui_cfg.windows.push_back(w1);
+
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow win(
+        "test_automations_ctrl.yaml", global_cfg, ui_cfg, store, client);
+
+    int callback_count = 0;
+    win.SetCallbacks({
+        .on_automations_changed = [&](const std::vector<AutomationConfig>&) {
+            ++callback_count;
+        },
+    });
+
+    EXPECT_FALSE(win.IsAutomationsDialogOpen());
+    win.ClickAutomations();
+    EXPECT_TRUE(win.IsAutomationsDialogOpen());
+
+    // Add default automation (uses first window & scene by default)
+    const int id1 = win.AddAutomation();
+    EXPECT_GT(id1, 0);
+    ASSERT_EQ(win.GetAutomations().size(), 1u);
+    EXPECT_EQ(win.GetAutomations()[0].trigger, AutomationTrigger::GameStart);
+    EXPECT_FLOAT_EQ(win.GetAutomations()[0].delay_seconds, 0.0f);
+    EXPECT_EQ(win.GetAutomations()[0].action, AutomationActionType::SetScene);
+    EXPECT_EQ(win.GetAutomations()[0].window_id, 5);
+    EXPECT_EQ(win.GetAutomations()[0].scene_id, 1);
+
+    // Add second automation with EndOfGame + delay
+    const int id2 = win.AddAutomation(
+        AutomationTrigger::EndOfGame,
+        8.5f,
+        AutomationActionType::SetScene,
+        5,
+        2);
+    EXPECT_GT(id2, id1);
+    ASSERT_EQ(win.GetAutomations().size(), 2u);
+    EXPECT_EQ(win.GetAutomations()[1].trigger, AutomationTrigger::EndOfGame);
+    EXPECT_FLOAT_EQ(win.GetAutomations()[1].delay_seconds, 8.5f);
+    EXPECT_EQ(win.GetAutomations()[1].scene_id, 2);
+
+    // Update first automation delay
+    AutomationConfig edited = win.GetAutomations()[0];
+    edited.delay_seconds = 3.0f;
+    EXPECT_TRUE(win.UpdateAutomation(edited));
+    EXPECT_FLOAT_EQ(win.GetAutomations()[0].delay_seconds, 3.0f);
+
+    // Render ImGui with Automations dialog open
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+    EXPECT_TRUE(win.IsAutomationsDialogOpen());
+
+    // Remove first automation and close dialog
+    EXPECT_TRUE(win.RemoveAutomation(id1));
+    EXPECT_FALSE(win.RemoveAutomation(id1));
+    ASSERT_EQ(win.GetAutomations().size(), 1u);
+    EXPECT_EQ(win.GetAutomations()[0].id, id2);
+    EXPECT_EQ(callback_count, 4);
+
+    win.CloseAutomationsDialog();
+    EXPECT_FALSE(win.IsAutomationsDialogOpen());
 
     ImGui::DestroyContext(ctx);
 }

@@ -781,6 +781,21 @@ A list of windows to render. For each one:
   shown on this window; defaults to `[scene_id]` if omitted, and always
   contains `scene_id`)
 
+### Automations
+
+A list of automation rules (`automations` in `UIConfig`) evaluated by
+`AutomationEngine` against `GameStateSnapshot` lifecycle transitions (skipped
+while UI Editor mode is active):
+
+- `id`: Numerical identifier
+- `trigger`: `"game_start"` (fires once per `game_session_id` / session start)
+  or `"end_of_game"` (fires once when `game_over` becomes true for the session)
+- `delay_seconds`: Non-negative delay in seconds after the trigger fires before
+  executing the action
+- `action`: Currently `"set_scene"` (switches `window_id` to `scene_id` via
+  `WindowManager::SwitchWindowScene()`)
+- `window_id` / `scene_id`: Target window and scene IDs
+
 ## Main configuration file
 
 The global configuration YAML file has these settings:
@@ -837,6 +852,8 @@ Underneath, it has buttons with the following options:
   (`"System Default"` or any enumerated host audio playback device) backed by
   `IAudioOutput` / `SdlAudioOutput` and persisted in
   `LocalPreferences::audio_output_device`.
+- **Automations**: Opens the **Automations** editor modal to add, edit, and
+  remove delayed automation rules (persisted in `UIConfig::automations`).
 - **Quit**: Terminate the program, with a confirmation dialog.
 
 The main window also has a menu:

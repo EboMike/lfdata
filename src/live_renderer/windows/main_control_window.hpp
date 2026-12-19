@@ -48,6 +48,7 @@ public:
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
         std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
         std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
+        std::function<void(const std::vector<AutomationConfig>& automations)> on_automations_changed;
         std::function<void(const CompetitionInfo& competition)> on_competition_selected;
         std::function<void(const std::vector<ScheduledGame>& schedule)> on_schedule_loaded;
     };
@@ -226,6 +227,43 @@ public:
      */
     bool SelectWindowScene(size_t window_index, int scene_id);
 
+    void ClickAutomations();
+    void OpenAutomationsDialog();
+    void CloseAutomationsDialog();
+    bool IsAutomationsDialogOpen() const {
+        return show_automations_modal_;
+    }
+    const std::vector<AutomationConfig>& GetAutomations() const {
+        return ui_config_.automations;
+    }
+
+    /**
+     * @brief Appends a new automation rule to the UI config.
+     *
+     * @param trigger Lifecycle trigger ("Game start" or "End of game").
+     * @param delay_seconds Delay in seconds after trigger before executing.
+     * @param action Action to execute.
+     * @param window_id Target window ID (-1 defaults to first configured window).
+     * @param scene_id Target scene ID (-1 defaults to first configured scene).
+     * @return The generated unique automation ID (> 0).
+     */
+    int AddAutomation(
+        AutomationTrigger trigger = AutomationTrigger::GameStart,
+        float delay_seconds = 0.0f,
+        AutomationActionType action = AutomationActionType::SetScene,
+        int window_id = -1,
+        int scene_id = -1);
+
+    /**
+     * @brief Removes an automation rule by ID.
+     */
+    bool RemoveAutomation(int automation_id);
+
+    /**
+     * @brief Updates an existing automation rule matching `updated.id`.
+     */
+    bool UpdateAutomation(const AutomationConfig& updated);
+
     /**
      * @brief Sets the audio output backend controlled by Stream Control.
      */
@@ -314,6 +352,9 @@ private:
     void RenderTournamentModal();
     void RenderStreamSettingsModal();
     void RenderStreamControlModal();
+    void RenderAutomationsModal();
+    std::string GetWindowLabelById(int window_id) const;
+    std::string GetSceneLabelById(int scene_id) const;
     void RenderFocusPlayerSelector(
         const char* label,
         const char* combo_id,
@@ -403,6 +444,9 @@ private:
 
     bool show_about_modal_ = false;
     bool pending_open_about_modal_ = false;
+
+    bool show_automations_modal_ = false;
+    bool pending_open_automations_modal_ = false;
 
     std::string modal_error_message_;
 };

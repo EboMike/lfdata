@@ -1017,6 +1017,40 @@ bool ConfigSerializer::LoadUIConfig(
                 out_config.windows.push_back(win);
             }
         }
+
+        // Automations
+        if (doc["automations"] && doc["automations"].IsSequence()) {
+            int next_auto_id = 1;
+            for (const auto& auto_node : doc["automations"]) {
+                AutomationConfig item;
+                if (auto_node["id"]) {
+                    item.id = auto_node["id"].as<int>();
+                }
+                if (item.id <= 0) {
+                    item.id = next_auto_id;
+                }
+                next_auto_id = std::max(next_auto_id, item.id + 1);
+                if (auto_node["trigger"]) {
+                    item.trigger = AutomationTriggerFromString(
+                        auto_node["trigger"].as<std::string>());
+                }
+                if (auto_node["delay_seconds"]) {
+                    item.delay_seconds = std::max(
+                        0.0f, auto_node["delay_seconds"].as<float>());
+                }
+                if (auto_node["action"]) {
+                    item.action = AutomationActionTypeFromString(
+                        auto_node["action"].as<std::string>());
+                }
+                if (auto_node["window_id"]) {
+                    item.window_id = auto_node["window_id"].as<int>();
+                }
+                if (auto_node["scene_id"]) {
+                    item.scene_id = auto_node["scene_id"].as<int>();
+                }
+                out_config.automations.push_back(item);
+            }
+        }
         return true;
     } catch (const YAML::Exception& e) {
         return ReportConfigError(
@@ -1121,6 +1155,24 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
             out << YAML::EndMap;
         }
         out << YAML::EndSeq;
+
+        if (!config.automations.empty()) {
+            out << YAML::Key << "automations" << YAML::Value << YAML::BeginSeq;
+            for (const auto& item : config.automations) {
+                out << YAML::BeginMap;
+                out << YAML::Key << "id" << YAML::Value << item.id;
+                out << YAML::Key << "trigger" << YAML::Value
+                    << AutomationTriggerToString(item.trigger);
+                out << YAML::Key << "delay_seconds" << YAML::Value
+                    << std::max(0.0f, item.delay_seconds);
+                out << YAML::Key << "action" << YAML::Value
+                    << AutomationActionTypeToString(item.action);
+                out << YAML::Key << "window_id" << YAML::Value << item.window_id;
+                out << YAML::Key << "scene_id" << YAML::Value << item.scene_id;
+                out << YAML::EndMap;
+            }
+            out << YAML::EndSeq;
+        }
 
         out << YAML::EndMap;
 

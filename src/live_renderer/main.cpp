@@ -24,6 +24,7 @@
 #include "live_renderer/network/protocol_parser.hpp"
 #include "live_renderer/network/stream_event_delayer.hpp"
 #include "live_renderer/network/tcp_consumer_client.hpp"
+#include "live_renderer/state/automation_engine.hpp"
 #include "live_renderer/state/live_state_store.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
 #include "live_renderer/windows/feed_manager_window.hpp"
@@ -313,9 +314,12 @@ int main(int argc, char* argv[]) {
     window_manager.SetMainWindow(main_window);
     window_manager.SetFeedStreamManager(&feed_stream_manager);
     window_manager.SetFeeds(global_cfg.feeds);
+    live_renderer::AutomationEngine automation_engine;
 
     control_window.SetCallbacks({
-        .on_reconnect = []() {},
+        .on_reconnect = [&]() {
+            automation_engine.Reset();
+        },
         .on_enter_ui_editor = [&]() {
             editor_window.ResetUndoHistory();
             SDL_SetWindowTitle(main_window, "LF Live Renderer - UI Editor");
@@ -333,6 +337,7 @@ int main(int argc, char* argv[]) {
             window_manager.SetFeeds(global_cfg.feeds);
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
+            automation_engine.Reset();
         },
         .on_save_settings = [&](const live_renderer::GlobalConfig&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
@@ -348,6 +353,10 @@ int main(int argc, char* argv[]) {
         },
         .on_window_scene_selected = [&](size_t window_index, int scene_id) {
             window_manager.SwitchWindowScene(window_index, scene_id);
+        },
+        .on_automations_changed = [&](const std::vector<live_renderer::AutomationConfig>&) {
+            live_renderer::ConfigSerializer::SaveUIConfig(
+                global_cfg.ui_config_file, ui_cfg);
         },
         .on_competition_selected = [&](const live_renderer::CompetitionInfo& comp) {
             pref_manager.GetPreferences().selected_competition_slug =
@@ -444,8 +453,30 @@ int main(int argc, char* argv[]) {
         feed_stream_manager.MaintainConnections();
         event_delayer.ProcessDueEvents();
 
-        // Render all visualization windows with current game state (or mock state in editor)
         live_renderer::GameStateSnapshot current_state = state_store.GetSnapshot();
+        if (!control_window.IsInUIEditorMode()) {
+            automation_engine.Update(
+                current_state,
+                ui_cfg.automations,
+                live_renderer::AutomationEngine::CurrentSteadyMillis(),
+                [&](const live_renderer::AutomationConfig& rule) {
+                    if (rule.action !=
+                        live_renderer::AutomationActionType::SetScene) {
+                        return;
+                    }
+                    if (ui_cfg.FindScene(rule.scene_id) == nullptr) {
+                        return;
+                    }
+                    for (size_t i = 0; i < ui_cfg.windows.size(); ++i) {
+                        if (ui_cfg.windows[i].id == rule.window_id) {
+                            ui_cfg.windows[i].scene_id = rule.scene_id;
+                            window_manager.SwitchWindowScene(i, rule.scene_id);
+                            break;
+                        }
+                    }
+                });
+        }
+        // Render all visualization windows with current game state (or mock state in editor)
         if (control_window.IsInUIEditorMode() && !current_state.in_session) {
             current_state = live_renderer::MockGameState::CreateMockSM5State();
         }

@@ -134,6 +134,7 @@ struct MomentumPoint {
  */
 struct GameStateSnapshot {
     uint64_t version = 0;
+    uint64_t game_session_id = 0;
     bool in_session = false;
     bool game_over = false;
     std::string game_type = "SM5";

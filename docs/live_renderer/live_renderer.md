@@ -54,6 +54,8 @@ local preferences file.
   realtime event delay.
 * **Stream Control**: Opens the **Stream Control** dialog to select live
   focus players and audio output device.
+* **Automations**: Opens the **Automations** dialog to configure delayed
+  actions triggered by game start or game end.
 * **Quit**: Opens a confirmation dialog to exit the application.
 
 ## Tournament Settings
@@ -240,3 +242,17 @@ settings for the active game:
   available audio playback devices on the host. Selecting a device routes
   mixed feed audio to that device and saves the selection in local
   preferences.
+
+## Automations
+
+Click **Automations** in the Control window to add, edit, or remove delayed
+automation rules:
+
+* **Add Automation**: Appends a new automation rule to the list.
+* **Trigger**: Selects **Game start** (triggers when a game begins) or **End
+  of game** (triggers when a game completes).
+* **Delay (s)**: Number of seconds to wait after the trigger fires before
+  running the action (`0.0` runs immediately).
+* **Action**: Currently **Set scene**, which switches the selected **Window**
+  to the selected **Scene**.
+* **Remove**: Deletes that automation rule.

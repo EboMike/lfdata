@@ -95,6 +95,7 @@ set(CORE_SOURCES
     config/local_preferences.cpp
     config/map_definition.cpp
     config/preferences_manager.cpp
+    state/automation_engine.cpp
     state/live_state_store.cpp
     state/mock_game_state.cpp
     network/protocol_parser.cpp
@@ -203,6 +204,7 @@ add_executable(live_renderer_tests
     tests/test_stream_event_delayer.cpp
     tests/test_map_definition.cpp
     tests/test_audio_mixer.cpp
+    tests/test_automation_engine.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

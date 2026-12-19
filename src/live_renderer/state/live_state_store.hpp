@@ -165,6 +165,7 @@ private:
 
     mutable std::mutex mutex_;
     GameStateSnapshot state_;
+    uint64_t session_counter_ = 0;
     std::string default_profile_picture_url_;
     std::string competition_slug_;
     std::string competition_name_;
