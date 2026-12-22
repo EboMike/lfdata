@@ -315,13 +315,20 @@ TEST(ProtocolParserTest, PlayerStateTracksDowntimeStartAcrossTransitions) {
     EXPECT_TRUE(parser.ParseLine("16\t0\t1\tAce\t#101\t1\tscout\r\n"));
     EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, -1);
 
-    // Resupply down does not start downtime timer
+    // Resupply down starts downtime timer and records a Resupplied border flash
     EXPECT_TRUE(parser.ParseLine("9\t1000\t1\t3\t1\r\n"));
-    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, -1);
+    EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, 1000);
+    ASSERT_FALSE(store.GetSnapshot().players[1].hit_border_flashes.empty());
+    EXPECT_EQ(
+        store.GetSnapshot().players[1].hit_border_flashes.back().category,
+        HitBorderCategory::Resupplied);
 
-    // Zapped while in resupply starts downtime at event time
+    // Zapped while in resupply restarts downtime at event time
     EXPECT_TRUE(parser.ParseLine("9\t2500\t1\t3\t0\r\n"));
     EXPECT_EQ(store.GetSnapshot().players[1].downtime_start_ms, 2500);
+    EXPECT_EQ(
+        store.GetSnapshot().players[1].hit_border_flashes.back().category,
+        HitBorderCategory::Other);
 
     // Transitioning 3 -> 2 (resettable) preserves original downtime_start_ms
     EXPECT_TRUE(parser.ParseLine("9\t6500\t1\t2\t0\r\n"));

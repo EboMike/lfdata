@@ -515,28 +515,39 @@ void LiveStateStore::UpdatePlayerState(
 
     const int64_t eff_time_ms =
         (event_time_ms >= 0) ? event_time_ms : state_.latest_event_time_ms;
-    if (pstate == 3 && !p.down_by_resupply) {
-        if (prev_state != 3 || prev_down_by_resupply ||
+    if (pstate == 3) {
+        if (prev_state != 3 || (prev_down_by_resupply && !p.down_by_resupply) ||
             p.downtime_start_ms < 0) {
             p.downtime_start_ms = eff_time_ms;
             RecordHitBorderFlashLocked(
-                p, eff_time_ms, HitBorderCategory::Other, true);
+                p,
+                eff_time_ms,
+                p.down_by_resupply ? HitBorderCategory::Resupplied
+                                   : HitBorderCategory::Other,
+                true);
+        } else if (p.down_by_resupply && !prev_down_by_resupply) {
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Resupplied, true);
         }
-    } else if (pstate == 2 && !p.down_by_resupply) {
-        if (prev_state == 0 || prev_state == 4 || prev_down_by_resupply ||
+    } else if (pstate == 2) {
+        if (prev_state == 0 || prev_state == 4 ||
+            (prev_down_by_resupply && !p.down_by_resupply) ||
             p.downtime_start_ms < 0 ||
-            (prev_state == 2 && event_time_ms >= 0)) {
+            (!p.down_by_resupply && prev_state == 2 && event_time_ms >= 0)) {
             p.downtime_start_ms = eff_time_ms;
             RecordHitBorderFlashLocked(
-                p, eff_time_ms, HitBorderCategory::Other, true);
+                p,
+                eff_time_ms,
+                p.down_by_resupply ? HitBorderCategory::Resupplied
+                                   : HitBorderCategory::Other,
+                true);
+        } else if (p.down_by_resupply && !prev_down_by_resupply) {
+            RecordHitBorderFlashLocked(
+                p, eff_time_ms, HitBorderCategory::Resupplied, true);
         }
     } else {
         p.downtime_start_ms = -1;
-        if ((pstate == 2 || pstate == 3) && p.down_by_resupply &&
-            (!prev_down_by_resupply || prev_state != pstate)) {
-            RecordHitBorderFlashLocked(
-                p, eff_time_ms, HitBorderCategory::Resupplied, true);
-        } else if (pstate == 4 && prev_state != 4) {
+        if (pstate == 4 && prev_state != 4) {
             RecordHitBorderFlashLocked(
                 p, eff_time_ms, HitBorderCategory::Other, true);
         }

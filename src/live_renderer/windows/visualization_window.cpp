@@ -2524,7 +2524,7 @@ std::optional<float> VisualizationWindow::ComputeDowntimeProgress(
     const PlayerSnapshot& player,
     const GameStateSnapshot& state,
     int64_t current_time_ms) {
-    if (!IsPlayerDown(player) || player.down_by_resupply) {
+    if (!IsPlayerDown(player)) {
         return std::nullopt;
     }
 

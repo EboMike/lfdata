@@ -3415,7 +3415,7 @@ TEST(VisualizationWindowTest, PlayerHudDowntimeBarRendersProgressAndStates) {
         hud_tmpl, player, {0.0f, 0.0f, 1000.0f, 500.0f}, state, 2000, batch_up);
     EXPECT_TRUE(batch_up.commands.empty());
 
-    // 2. Player is down by resupply -> downtime bar must not render
+    // 2. Player is down by resupply -> downtime bar MUST render (without shake)
     player.state = 3;
     player.hitpoints = 0;
     player.down_by_resupply = true;
@@ -3428,7 +3428,25 @@ TEST(VisualizationWindowTest, PlayerHudDowntimeBarRendersProgressAndStates) {
         state,
         2000,
         batch_resup);
-    EXPECT_TRUE(batch_resup.commands.empty());
+    ASSERT_EQ(batch_resup.commands.size(), 2u);  // background + full quad
+    EXPECT_EQ(
+        batch_resup.commands[1].texture_asset, kDefaultDowntimeFullAsset);
+
+    // Verify shake on down stays suppressed during resupply even while bar shows
+    TemplateConfig hud_shake_tmpl = hud_tmpl;
+    hud_shake_tmpl.elements[0].shake_on_down.duration = 2.0f;
+    hud_shake_tmpl.elements[0].shake_on_down.strength = 20.0f;
+    RenderBatch batch_resup_no_shake;
+    win.RenderPlayerHud(
+        hud_shake_tmpl,
+        player,
+        {0.0f, 0.0f, 1000.0f, 500.0f},
+        state,
+        2000,
+        batch_resup_no_shake);
+    ASSERT_EQ(batch_resup_no_shake.commands.size(), 2u);
+    EXPECT_FLOAT_EQ(batch_resup_no_shake.commands[1].pixel_rect[0], 300.0f);
+    EXPECT_FLOAT_EQ(batch_resup_no_shake.commands[1].pixel_rect[1], 70.0f);
 
     // 3. Player just went down (0% elapsed at t = 1000 + 1000) -> full bar only
     player.down_by_resupply = false;

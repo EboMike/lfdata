@@ -676,8 +676,8 @@ default 16:9 aspect ratio), evaluated in the context of a single player:
 
 - `player_hud_downtime_bar`: Horizontal downtime progress bar (available in
   `player_hud` and `scorecard_row` templates) whenever the player is down
-  (`state` 2 or 3, not `down_by_resupply`, alive, and within
-  `downtime_duration_ms` from `downtime_start_ms`). Supports two `render_mode`
+  (`state` 2 or 3 — including when `down_by_resupply` is true — alive, and
+  within `downtime_duration_ms` from `downtime_start_ms`). Supports two `render_mode`
   options:
   - `bar_image` (default): Renders `assets/downtime-empty.png` on the left
     (elapsed fraction `[0, progress]`) and `assets/downtime-full.png` on the
