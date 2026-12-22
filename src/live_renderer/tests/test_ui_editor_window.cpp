@@ -904,3 +904,57 @@ TEST(UIEditorWindowTest, EligibleScenesCheckboxesAndUndo) {
     EXPECT_TRUE(editor.IsSceneEligibleForActiveWindow(scene2_id));
     EXPECT_EQ(ui.windows[0].scene_id, scene1_id);
 }
+
+TEST(UIEditorWindowTest, MultiSelectionToggleReorderDeleteAndUndo) {
+    UIConfig ui;
+    UIEditorWindow editor(ui);
+
+    ASSERT_TRUE(editor.ConfirmAddElement("user_text"));
+    ASSERT_TRUE(editor.ConfirmAddElement("game_timer"));
+    ASSERT_TRUE(editor.ConfirmAddElement("team_name"));
+    ASSERT_EQ(editor.GetActiveElements().size(), 3u);
+
+    // Select element 0, then Ctrl+click (toggle) element 2
+    editor.SetSelectedElementIndex(0);
+    editor.ToggleElementSelection(2);
+    EXPECT_TRUE(editor.HasMultiSelection());
+    EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{0, 2}));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 2);
+    EXPECT_TRUE(editor.IsElementSelected(0));
+    EXPECT_FALSE(editor.IsElementSelected(1));
+    EXPECT_TRUE(editor.IsElementSelected(2));
+
+    // Toggle element 0 off -> only element 2 remains selected
+    editor.ToggleElementSelection(0);
+    EXPECT_FALSE(editor.HasMultiSelection());
+    EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{2}));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 2);
+
+    // Multi-select elements 1 and 2, move them up together
+    editor.SetSelectedElementIndices({2, 1}, 1);
+    EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{1, 2}));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+    editor.MoveSelectedElementUp();
+    EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{0, 1}));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 0);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "game_timer");
+    EXPECT_EQ(editor.GetActiveElements()[1].type, "team_name");
+    EXPECT_EQ(editor.GetActiveElements()[2].type, "user_text");
+
+    // Move them back down
+    editor.MoveSelectedElementDown();
+    EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{1, 2}));
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
+    EXPECT_EQ(editor.GetActiveElements()[1].type, "game_timer");
+    EXPECT_EQ(editor.GetActiveElements()[2].type, "team_name");
+
+    // Delete both selected elements at once
+    editor.DeleteSelectedElement();
+    ASSERT_EQ(editor.GetActiveElements().size(), 1u);
+    EXPECT_EQ(editor.GetActiveElements()[0].type, "user_text");
+
+    // Undo restores both elements and their multi-selection
+    EXPECT_TRUE(editor.Undo());
+    ASSERT_EQ(editor.GetActiveElements().size(), 3u);
+    EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{1, 2}));
+}

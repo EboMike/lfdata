@@ -524,6 +524,17 @@ RenderBatch VisualizationWindow::GenerateBatch(
     const GameStateSnapshot& state,
     int64_t current_time_ms,
     int highlight_element_index) const {
+    std::vector<int> indices;
+    if (highlight_element_index >= 0) {
+        indices.push_back(highlight_element_index);
+    }
+    return GenerateBatch(state, current_time_ms, indices);
+}
+
+RenderBatch VisualizationWindow::GenerateBatch(
+    const GameStateSnapshot& state,
+    int64_t current_time_ms,
+    const std::vector<int>& highlight_element_indices) const {
     RenderBatch batch;
     batch.window_width = GetWidth();
     batch.window_height = GetHeight();
@@ -638,10 +649,14 @@ RenderBatch VisualizationWindow::GenerateBatch(
             preview_template_->border, tmpl_pad_rect, -1, state, batch);
     }
 
-    // If an element is highlighted (e.g. selected in UI Editor), append
+    // If elements are highlighted (e.g. selected in UI Editor), append
     // orange rectangle outline around bounds (unfilled).
-    if (highlight_element_index >= 0 &&
-        highlight_element_index < static_cast<int>(active_elements.size())) {
+    const bool show_resize_handle = (highlight_element_indices.size() == 1);
+    for (int highlight_element_index : highlight_element_indices) {
+        if (highlight_element_index < 0 ||
+            highlight_element_index >= static_cast<int>(active_elements.size())) {
+            continue;
+        }
         const auto& el = active_elements[highlight_element_index];
         const auto content_px = RelativeToPixelRect(el.rect);
         const auto px = ComputeExtentsPixelRect(el, content_px);
@@ -683,18 +698,20 @@ RenderBatch VisualizationWindow::GenerateBatch(
         right.color_rgba = {1.0f, 0.55f, 0.0f, 1.0f};
         batch.commands.push_back(right);
 
-        // Resize handle at bottom-right corner
-        constexpr float kHandle = 8.0f;
-        RenderCommand handle;
-        handle.type = RenderCommand::Type::SolidQuad;
-        handle.pixel_rect = {
-            px[0] + px[2] - kHandle,
-            px[1] + px[3] - kHandle,
-            kHandle + kBorder,
-            kHandle + kBorder
-        };
-        handle.color_rgba = {1.0f, 0.55f, 0.0f, 1.0f};
-        batch.commands.push_back(handle);
+        // Resize handle at bottom-right corner (only when single element selected)
+        if (show_resize_handle) {
+            constexpr float kHandle = 8.0f;
+            RenderCommand handle;
+            handle.type = RenderCommand::Type::SolidQuad;
+            handle.pixel_rect = {
+                px[0] + px[2] - kHandle,
+                px[1] + px[3] - kHandle,
+                kHandle + kBorder,
+                kHandle + kBorder
+            };
+            handle.color_rgba = {1.0f, 0.55f, 0.0f, 1.0f};
+            batch.commands.push_back(handle);
+        }
     }
 
     // Visualize template extents in template preview window

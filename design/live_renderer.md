@@ -1042,9 +1042,13 @@ While editing templates, the following buttons are disabled: "New window", "New
 scene", "next", "previous", "new template". "Save & Exit" will change to "Done
 with template".
 
-There is also a list box with all elements in the current window. Selecting them
-highlights them in the window, and shows all their properties and allows them to
-be edited.
+There is also a list box with all elements in the current window. Clicking an
+element selects it, highlights it in the window, and shows all its properties
+for editing. Holding `Ctrl` while clicking elements in the list toggles
+multi-selection: all selected elements are highlighted in the preview window,
+dragging any selected element moves all selected elements by the same offset,
+and entering a value in any property input field assigns that value to all
+selected elements.
 
 For the active window (and optionally when creating a new window), the editor
 also provides an **Enforce Aspect Ratio** option with common presets (such as

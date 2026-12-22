@@ -96,8 +96,36 @@ bool UIEditorInteraction::HandleMouseDown(
     int& in_out_selected_index,
     float ref_w,
     float ref_h) {
+    std::vector<int> indices;
+    if (in_out_selected_index >= 0) {
+        indices.push_back(in_out_selected_index);
+    }
+    const bool handled = HandleMouseDown(
+        mouse_x,
+        mouse_y,
+        win_w,
+        win_h,
+        elements,
+        indices,
+        in_out_selected_index,
+        ref_w,
+        ref_h);
+    return handled;
+}
+
+bool UIEditorInteraction::HandleMouseDown(
+    int mouse_x,
+    int mouse_y,
+    int win_w,
+    int win_h,
+    std::vector<ElementConfig>& elements,
+    std::vector<int>& in_out_selected_indices,
+    int& in_out_primary_index,
+    float ref_w,
+    float ref_h) {
     if (win_w <= 0 || win_h <= 0 || elements.empty()) {
         drag_mode_ = DragMode::None;
+        drag_anchor_index_ = -1;
         return false;
     }
 
@@ -110,48 +138,85 @@ bool UIEditorInteraction::HandleMouseDown(
         ? ref_h
         : static_cast<float>(win_h);
 
-    // 1. If an element is already selected, check handle or element bounds
-    if (in_out_selected_index >= 0 &&
-        in_out_selected_index < static_cast<int>(elements.size())) {
-        const auto& sel_el = elements[in_out_selected_index];
-        const std::array<float, 4> sel_content_px{
-            sel_el.rect[0] * unit_w,
-            sel_el.rect[1] * unit_h,
-            sel_el.rect[2] * unit_w,
-            sel_el.rect[3] * unit_h
+    auto get_ext_px = [&](const ElementConfig& el) {
+        const std::array<float, 4> content_px{
+            el.rect[0] * unit_w,
+            el.rect[1] * unit_h,
+            el.rect[2] * unit_w,
+            el.rect[3] * unit_h
         };
-        const auto sel_ext_px = VisualizationWindow::ComputeExtentsRect(
-            sel_content_px, sel_el.padding, sel_el.margin, unit_w, unit_h);
+        return VisualizationWindow::ComputeExtentsRect(
+            content_px, el.padding, el.margin, unit_w, unit_h);
+    };
 
-        if (IsPointInResizeHandle(mx, my, sel_ext_px)) {
-            drag_mode_ = DragMode::Resize;
+    const int elem_count = static_cast<int>(elements.size());
+
+    // 1. Resize handle is active when a single element is selected.
+    if (in_out_selected_indices.size() == 1) {
+        const int idx = in_out_selected_indices.front();
+        if (idx >= 0 && idx < elem_count) {
+            const auto sel_ext_px = get_ext_px(elements[idx]);
+            if (IsPointInResizeHandle(mx, my, sel_ext_px)) {
+                drag_mode_ = DragMode::Resize;
+                drag_anchor_index_ = idx;
+                return true;
+            }
+        }
+    }
+
+    // 2. If clicking inside any currently selected element, keep selection and
+    //    begin moving all selected elements together.
+    auto try_begin_move_selected = [&](int idx) -> bool {
+        if (idx < 0 || idx >= elem_count) {
+            return false;
+        }
+        const auto ext_px = get_ext_px(elements[idx]);
+        if (!IsPointInRect(mx, my, ext_px)) {
+            return false;
+        }
+        drag_mode_ = DragMode::Move;
+        drag_anchor_index_ = idx;
+        drag_offset_x_ = mx - elements[idx].rect[0] * unit_w;
+        drag_offset_y_ = my - elements[idx].rect[1] * unit_h;
+        return true;
+    };
+
+    if (in_out_primary_index >= 0 &&
+        std::find(
+            in_out_selected_indices.begin(),
+            in_out_selected_indices.end(),
+            in_out_primary_index) != in_out_selected_indices.end()) {
+        if (try_begin_move_selected(in_out_primary_index)) {
             return true;
         }
-
-        if (IsPointInRect(mx, my, sel_ext_px)) {
-            drag_mode_ = DragMode::Move;
-            drag_offset_x_ = mx - sel_el.rect[0] * unit_w;
-            drag_offset_y_ = my - sel_el.rect[1] * unit_h;
+    }
+    for (auto it = in_out_selected_indices.rbegin();
+         it != in_out_selected_indices.rend();
+         ++it) {
+        if (try_begin_move_selected(*it)) {
             return true;
         }
     }
 
-    // 2. If there isn't already one selected at the position, clicking will select it
+    // 3. Otherwise, clicking on an unselected element selects only that element.
     int hit = FindHitElementIndex(
         mx, my, elements, win_w, win_h, ref_w, ref_h);
     if (hit >= 0) {
-        in_out_selected_index = hit;
+        in_out_selected_indices = {hit};
+        in_out_primary_index = hit;
         const auto& hit_el = elements[hit];
         const float el_x = hit_el.rect[0] * unit_w;
         const float el_y = hit_el.rect[1] * unit_h;
 
         drag_mode_ = DragMode::Move;
+        drag_anchor_index_ = hit;
         drag_offset_x_ = mx - el_x;
         drag_offset_y_ = my - el_y;
         return true;
     }
 
     drag_mode_ = DragMode::None;
+    drag_anchor_index_ = -1;
     return false;
 }
 
@@ -164,16 +229,46 @@ bool UIEditorInteraction::HandleMouseMove(
     int selected_index,
     float ref_w,
     float ref_h) {
+    std::vector<int> indices;
+    if (selected_index >= 0) {
+        indices.push_back(selected_index);
+    }
+    return HandleMouseMove(
+        mouse_x,
+        mouse_y,
+        win_w,
+        win_h,
+        elements,
+        indices,
+        selected_index,
+        ref_w,
+        ref_h);
+}
+
+bool UIEditorInteraction::HandleMouseMove(
+    int mouse_x,
+    int mouse_y,
+    int win_w,
+    int win_h,
+    std::vector<ElementConfig>& elements,
+    const std::vector<int>& selected_indices,
+    int primary_index,
+    float ref_w,
+    float ref_h) {
     if (drag_mode_ == DragMode::None || win_w <= 0 || win_h <= 0) {
         return false;
     }
-    if (selected_index < 0 ||
-        selected_index >= static_cast<int>(elements.size())) {
+    const int elem_count = static_cast<int>(elements.size());
+    int anchor_idx = drag_anchor_index_;
+    if (anchor_idx < 0 || anchor_idx >= elem_count) {
+        anchor_idx = primary_index;
+    }
+    if (anchor_idx < 0 || anchor_idx >= elem_count) {
         drag_mode_ = DragMode::None;
+        drag_anchor_index_ = -1;
         return false;
     }
 
-    auto& el = elements[selected_index];
     const float mx = static_cast<float>(mouse_x);
     const float my = static_cast<float>(mouse_y);
     const float unit_w = (ref_w > 0.0f)
@@ -184,18 +279,29 @@ bool UIEditorInteraction::HandleMouseMove(
         : static_cast<float>(win_h);
 
     if (drag_mode_ == DragMode::Move) {
-        float new_px_x = mx - drag_offset_x_;
-        float new_px_y = my - drag_offset_y_;
+        const auto& anchor = elements[anchor_idx];
+        const float new_px_x = mx - drag_offset_x_;
+        const float new_px_y = my - drag_offset_y_;
 
-        float rel_x = new_px_x / unit_w;
-        float rel_y = new_px_y / unit_h;
+        const float new_rel_x = new_px_x / unit_w;
+        const float new_rel_y = new_px_y / unit_h;
 
-        el.rect[0] = rel_x;
-        el.rect[1] = rel_y;
-        return true;
+        const float dx = new_rel_x - anchor.rect[0];
+        const float dy = new_rel_y - anchor.rect[1];
+
+        bool moved_any = false;
+        for (int idx : selected_indices) {
+            if (idx >= 0 && idx < elem_count) {
+                elements[idx].rect[0] += dx;
+                elements[idx].rect[1] += dy;
+                moved_any = true;
+            }
+        }
+        return moved_any;
     }
 
     if (drag_mode_ == DragMode::Resize) {
+        auto& el = elements[anchor_idx];
         float el_px_x = el.rect[0] * unit_w;
         float el_px_y = el.rect[1] * unit_h;
 
@@ -228,6 +334,7 @@ bool UIEditorInteraction::HandleMouseMove(
 bool UIEditorInteraction::HandleMouseUp(int, int) {
     if (drag_mode_ != DragMode::None) {
         drag_mode_ = DragMode::None;
+        drag_anchor_index_ = -1;
         return true;
     }
     return false;
@@ -241,13 +348,37 @@ bool UIEditorInteraction::HandleSdlEvent(
     int& in_out_selected_index,
     float ref_w,
     float ref_h) {
+    std::vector<int> indices;
+    if (in_out_selected_index >= 0) {
+        indices.push_back(in_out_selected_index);
+    }
+    return HandleSdlEvent(
+        event,
+        win_w,
+        win_h,
+        elements,
+        indices,
+        in_out_selected_index,
+        ref_w,
+        ref_h);
+}
+
+bool UIEditorInteraction::HandleSdlEvent(
+    const SDL_Event& event,
+    int win_w,
+    int win_h,
+    std::vector<ElementConfig>& elements,
+    std::vector<int>& in_out_selected_indices,
+    int& in_out_primary_index,
+    float ref_w,
+    float ref_h) {
     switch (event.type) {
         case SDL_MOUSEBUTTONDOWN:
             if (event.button.button == SDL_BUTTON_LEFT) {
                 return HandleMouseDown(
                     event.button.x, event.button.y,
                     win_w, win_h,
-                    elements, in_out_selected_index,
+                    elements, in_out_selected_indices, in_out_primary_index,
                     ref_w, ref_h);
             }
             break;
@@ -257,7 +388,7 @@ bool UIEditorInteraction::HandleSdlEvent(
                 return HandleMouseMove(
                     event.motion.x, event.motion.y,
                     win_w, win_h,
-                    elements, in_out_selected_index,
+                    elements, in_out_selected_indices, in_out_primary_index,
                     ref_w, ref_h);
             }
             break;

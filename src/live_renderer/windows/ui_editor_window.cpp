@@ -42,7 +42,7 @@ void UIEditorWindow::SetCallbacks(Callbacks callbacks) {
 void UIEditorWindow::SetActiveWindowIndex(int index) {
     if (ui_config_.windows.empty()) {
         active_window_index_ = 0;
-        selected_element_index_ = -1;
+        SetSelectedElementIndex(-1);
         return;
     }
     if (index < 0) {
@@ -56,7 +56,7 @@ void UIEditorWindow::SetActiveWindowIndex(int index) {
     if (ui_config_.FindScene(win_scene_id) != nullptr) {
         active_scene_id_ = win_scene_id;
     }
-    selected_element_index_ = -1;
+    SetSelectedElementIndex(-1);
     if (callbacks_.on_active_window_changed) {
         callbacks_.on_active_window_changed(active_window_index_);
     }
@@ -283,8 +283,8 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
     if (selected_template_id_ < 0) {
         if (SceneConfig* scene = GetActiveScene()) {
             scene->elements.push_back(el);
-            selected_element_index_ =
-                static_cast<int>(scene->elements.size()) - 1;
+            SetSelectedElementIndex(
+                static_cast<int>(scene->elements.size()) - 1);
         }
     } else {
         auto it = std::find_if(
@@ -293,7 +293,8 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
             [this](const TemplateConfig& t) { return t.id == selected_template_id_; });
         if (it != ui_config_.templates.end()) {
             it->elements.push_back(el);
-            selected_element_index_ = static_cast<int>(it->elements.size()) - 1;
+            SetSelectedElementIndex(
+                static_cast<int>(it->elements.size()) - 1);
         }
     }
     PushUndoSnapshot(std::move(pre_snapshot));
@@ -393,7 +394,7 @@ void UIEditorWindow::SetActiveSceneId(int scene_id) {
         return;
     }
     active_scene_id_ = scene_id;
-    selected_element_index_ = -1;
+    SetSelectedElementIndex(-1);
     if (callbacks_.on_active_scene_changed) {
         callbacks_.on_active_scene_changed(active_scene_id_);
     }
@@ -474,7 +475,7 @@ bool UIEditorWindow::SetSceneEligibleForActiveWindow(
 
 void UIEditorWindow::SelectTemplateForEditing(int template_id) {
     selected_template_id_ = template_id;
-    selected_element_index_ = -1;
+    SetSelectedElementIndex(-1);
     if (callbacks_.on_active_template_changed) {
         callbacks_.on_active_template_changed(selected_template_id_);
     }
@@ -532,7 +533,7 @@ std::array<float, 2> UIEditorWindow::GetActiveTemplateAspectRatio() const {
 
 void UIEditorWindow::DoneWithTemplate() {
     selected_template_id_ = -1;
-    selected_element_index_ = -1;
+    SetSelectedElementIndex(-1);
     if (callbacks_.on_active_template_changed) {
         callbacks_.on_active_template_changed(-1);
     }
@@ -562,6 +563,7 @@ UIEditorWindow::UndoEntry UIEditorWindow::CaptureUndoSnapshot() const {
     entry.active_scene_id = active_scene_id_;
     entry.selected_template_id = selected_template_id_;
     entry.selected_element_index = selected_element_index_;
+    entry.selected_element_indices = selected_element_indices_;
     return entry;
 }
 
@@ -626,7 +628,12 @@ bool UIEditorWindow::Undo() {
         selected_template_id_ = -1;
     }
 
-    SetSelectedElementIndex(entry.selected_element_index);
+    if (!entry.selected_element_indices.empty()) {
+        SetSelectedElementIndices(
+            entry.selected_element_indices, entry.selected_element_index);
+    } else {
+        SetSelectedElementIndex(entry.selected_element_index);
+    }
 
     interaction_edit_active_ = false;
     SyncPendingUndoBaseline();
@@ -698,6 +705,8 @@ void UIEditorWindow::RenderImGui() {
         pending_imgui_snapshot_.active_scene_id = active_scene_id_;
         pending_imgui_snapshot_.selected_template_id = selected_template_id_;
         pending_imgui_snapshot_.selected_element_index = selected_element_index_;
+        pending_imgui_snapshot_.selected_element_indices =
+            selected_element_indices_;
     }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -732,7 +741,18 @@ void UIEditorWindow::RenderImGui() {
         RenderModals();
     }
     ImGui::End();
-    property_inspector_.RenderTemplateArgumentsWindow(GetSelectedElement());
+    {
+        ElementConfig* primary = GetSelectedElement();
+        const std::string before_text = primary ? primary->text : std::string();
+        property_inspector_.RenderTemplateArgumentsWindow(primary);
+        if (primary && primary->text != before_text) {
+            for (ElementConfig* el : GetSelectedElements()) {
+                if (el && el != primary) {
+                    el->text = primary->text;
+                }
+            }
+        }
+    }
 
     if (ImGui::IsAnyItemActive()) {
         imgui_edit_active_ = true;

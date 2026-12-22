@@ -702,7 +702,8 @@ bool DispatchEditorInteraction(
     int win_w,
     int win_h,
     std::vector<ElementConfig>& elements,
-    int& selected_index,
+    std::vector<int>& selected_indices,
+    int& primary_index,
     float ref_w,
     float ref_h) {
     const bool was_dragging = (interaction.GetDragMode() != DragMode::None);
@@ -710,7 +711,14 @@ bool DispatchEditorInteraction(
         editor_window.BeginInteractionEdit();
     }
     const bool handled = interaction.HandleSdlEvent(
-        event, win_w, win_h, elements, selected_index, ref_w, ref_h);
+        event,
+        win_w,
+        win_h,
+        elements,
+        selected_indices,
+        primary_index,
+        ref_w,
+        ref_h);
     const bool is_dragging = (interaction.GetDragMode() != DragMode::None);
     if (!is_dragging && editor_window.IsInteractionEditActive()) {
         editor_window.EndInteractionEdit();
@@ -739,6 +747,8 @@ bool WindowManager::HandleEvent(
             }
 
             if (event_win_id == tmpl_win_id) {
+                std::vector<int> sel_indices =
+                    editor_window->GetSelectedElementIndices();
                 int sel_idx = editor_window->GetSelectedElementIndex();
                 int win_w = 0, win_h = 0;
                 SDL_GetWindowSize(
@@ -758,11 +768,13 @@ bool WindowManager::HandleEvent(
                     win_w,
                     win_h,
                     elements,
+                    sel_indices,
                     sel_idx,
                     ref_w,
                     ref_h);
                 if (handled) {
-                    editor_window->SetSelectedElementIndex(sel_idx);
+                    editor_window->SetSelectedElementIndices(
+                        sel_indices, sel_idx);
                     if (TemplateConfig* tmpl =
                             editor_window->GetActiveTemplate()) {
                         template_instance_->vis_window->SetPreviewTemplate(
@@ -788,6 +800,8 @@ bool WindowManager::HandleEvent(
                     }
 
                     if (event_win_id == active_win_id) {
+                        std::vector<int> sel_indices =
+                            editor_window->GetSelectedElementIndices();
                         int sel_idx = editor_window->GetSelectedElementIndex();
                         int win_w = 0, win_h = 0;
                         SDL_GetWindowSize(
@@ -805,11 +819,13 @@ bool WindowManager::HandleEvent(
                             win_w,
                             win_h,
                             elements,
+                            sel_indices,
                             sel_idx,
                             0.0f,
                             0.0f);
                         if (handled) {
-                            editor_window->SetSelectedElementIndex(sel_idx);
+                            editor_window->SetSelectedElementIndices(
+                                sel_indices, sel_idx);
                             active_inst.vis_window->SetConfig(
                                 ui_config_.windows[active_idx]);
                             return true;
@@ -1061,7 +1077,12 @@ void WindowManager::RenderAllWindows(
     int active_editor_window_index,
     int active_editor_template_id,
     int selected_element_index,
-    int active_editor_scene_id) {
+    int active_editor_scene_id,
+    const std::vector<int>& selected_element_indices) {
+    std::vector<int> highlight_indices = selected_element_indices;
+    if (highlight_indices.empty() && selected_element_index >= 0) {
+        highlight_indices.push_back(selected_element_index);
+    }
     const auto now_steady =
         std::chrono::steady_clock::now().time_since_epoch();
     const int64_t now_ms =
@@ -1095,7 +1116,7 @@ void WindowManager::RenderAllWindows(
                     SDL_GL_MakeCurrent(template_instance_->sdl_window, ctx);
                     RenderBatch batch =
                         template_instance_->vis_window->GenerateBatch(
-                            state, now_ms, selected_element_index);
+                            state, now_ms, highlight_indices);
                     RenderWindowBatch(*template_instance_, batch, now_ms);
                 }
             }
@@ -1151,14 +1172,15 @@ void WindowManager::RenderAllWindows(
             inst.gl_context ? inst.gl_context : shared_gl_context_;
         if (ctx) {
             SDL_GL_MakeCurrent(inst.sdl_window, ctx);
-            const int highlight_elem =
+            const std::vector<int> empty_highlights;
+            const std::vector<int>& highlight_elems =
                 (is_editor_mode &&
                  active_editor_template_id < 0 &&
                  static_cast<int>(i) == active_editor_window_index)
-                    ? selected_element_index
-                    : -1;
+                    ? highlight_indices
+                    : empty_highlights;
             RenderBatch batch =
-                inst.vis_window->GenerateBatch(state, now_ms, highlight_elem);
+                inst.vis_window->GenerateBatch(state, now_ms, highlight_elems);
             RenderWindowBatch(inst, batch, now_ms);
         }
     }

@@ -50,7 +50,35 @@ public:
         const UIConfig& ui_config,
         const Callbacks& callbacks = {},
         const std::vector<FeedConfig>& feeds = {},
+        int active_window_index = -1,
+        int selected_count = 1);
+
+    /**
+     * @brief Renders the property inspector for one or more selected elements
+     *        and propagates any modified field values to all selected items.
+     * @param elements Pointers to all currently selected elements.
+     * @param primary Primary selected element whose values are displayed.
+     * @param ui_config Const reference to UIConfig.
+     * @param callbacks Actions for element deletion and reordering.
+     * @param feeds Available live video feeds.
+     * @param active_window_index Active window index or -1 in template mode.
+     */
+    void RenderMulti(
+        const std::vector<ElementConfig*>& elements,
+        ElementConfig* primary,
+        const UIConfig& ui_config,
+        const Callbacks& callbacks = {},
+        const std::vector<FeedConfig>& feeds = {},
         int active_window_index = -1);
+
+    /**
+     * @brief Propagates every field that differs between @p before and @p after
+     *        to all elements in @p targets.
+     */
+    static void ApplyChangedElementFields(
+        const ElementConfig& before,
+        const ElementConfig& after,
+        const std::vector<ElementConfig*>& targets);
 
     /**
      * @brief Renders margin, padding, border, and background controls for a
@@ -131,7 +159,8 @@ public:
 private:
     void RenderHeaderAndActions(
         const ElementConfig& element,
-        const Callbacks& callbacks);
+        const Callbacks& callbacks,
+        int selected_count = 1);
 
     void RenderGeometryControls(ElementConfig& element);
     void RenderPaddingAndMarginControls(

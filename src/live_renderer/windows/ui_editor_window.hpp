@@ -91,9 +91,22 @@ public:
     // Element selection and manipulation
     int GetSelectedElementIndex() const { return selected_element_index_; }
     void SetSelectedElementIndex(int index);
+    const std::vector<int>& GetSelectedElementIndices() const {
+        return selected_element_indices_;
+    }
+    void SetSelectedElementIndices(
+        const std::vector<int>& indices,
+        int primary_index = -1);
+    void ToggleElementSelection(int index);
+    bool IsElementSelected(int index) const;
+    bool HasMultiSelection() const {
+        return selected_element_indices_.size() > 1;
+    }
 
     ElementConfig* GetSelectedElement();
     const ElementConfig* GetSelectedElement() const;
+    std::vector<ElementConfig*> GetSelectedElements();
+    std::vector<const ElementConfig*> GetSelectedElements() const;
 
     void DeleteSelectedElement();
     void MoveSelectedElementUp();
@@ -150,6 +163,7 @@ private:
         int active_scene_id = -1;
         int selected_template_id = -1;
         int selected_element_index = -1;
+        std::vector<int> selected_element_indices;
     };
 
     static constexpr size_t kMaxUndoHistory = 100;
@@ -180,6 +194,7 @@ private:
     int active_scene_id_ = -1;
     int selected_template_id_ = -1; // -1 means viewing/editing scenes
     int selected_element_index_ = -1; // -1 means no element selected
+    std::vector<int> selected_element_indices_; // sorted unique indices
 
     ElementPropertyInspector property_inspector_;
     std::vector<FeedConfig> available_feeds_;

@@ -157,8 +157,9 @@ void ElementPropertyInspector::Render(
     const UIConfig& ui_config,
     const Callbacks& callbacks,
     const std::vector<FeedConfig>& feeds,
-    int active_window_index) {
-    RenderHeaderAndActions(element, callbacks);
+    int active_window_index,
+    int selected_count) {
+    RenderHeaderAndActions(element, callbacks, selected_count);
     ImGui::Spacing();
     RenderGeometryControls(element);
     ImGui::Spacing();
@@ -194,10 +195,246 @@ void ElementPropertyInspector::Render(
     RenderPlayerProfileEffectsControls(element);
 }
 
+void ElementPropertyInspector::RenderMulti(
+    const std::vector<ElementConfig*>& elements,
+    ElementConfig* primary,
+    const UIConfig& ui_config,
+    const Callbacks& callbacks,
+    const std::vector<FeedConfig>& feeds,
+    int active_window_index) {
+    if (elements.empty()) {
+        return;
+    }
+    ElementConfig* active_primary = primary ? primary : elements.front();
+    if (!active_primary) {
+        return;
+    }
+    if (elements.size() == 1) {
+        Render(*active_primary, ui_config, callbacks, feeds, active_window_index, 1);
+        return;
+    }
+
+    const ElementConfig before = *active_primary;
+    Render(
+        *active_primary,
+        ui_config,
+        callbacks,
+        feeds,
+        active_window_index,
+        static_cast<int>(elements.size()));
+    ApplyChangedElementFields(before, *active_primary, elements);
+}
+
+void ElementPropertyInspector::ApplyChangedElementFields(
+    const ElementConfig& before,
+    const ElementConfig& after,
+    const std::vector<ElementConfig*>& targets) {
+    auto apply_insets = [&](const InsetsConfig& b,
+                            const InsetsConfig& a,
+                            InsetsConfig ElementConfig::* member) {
+        if (a.left != b.left) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).left = a.left;
+            }
+        }
+        if (a.right != b.right) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).right = a.right;
+            }
+        }
+        if (a.up != b.up) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).up = a.up;
+            }
+        }
+        if (a.down != b.down) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).down = a.down;
+            }
+        }
+    };
+
+    auto apply_bg = [&](const BackgroundConfig& b,
+                        const BackgroundConfig& a,
+                        BackgroundConfig ElementConfig::* member) {
+        if (a.enabled != b.enabled) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).enabled = a.enabled;
+            }
+        }
+        if (a.color != b.color) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).color = a.color;
+            }
+        }
+        if (a.image_file != b.image_file) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).image_file = a.image_file;
+            }
+        }
+        if (a.movie_file != b.movie_file) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).movie_file = a.movie_file;
+            }
+        }
+        if (a.fit != b.fit) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).fit = a.fit;
+            }
+        }
+        if (a.zoom != b.zoom) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).zoom = a.zoom;
+            }
+        }
+        if (a.zoom_anchor_x != b.zoom_anchor_x) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).zoom_anchor_x = a.zoom_anchor_x;
+            }
+        }
+        if (a.zoom_anchor_y != b.zoom_anchor_y) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).zoom_anchor_y = a.zoom_anchor_y;
+            }
+        }
+        if (a.aliasing != b.aliasing) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).aliasing = a.aliasing;
+            }
+        }
+        if (a.playback_speed != b.playback_speed) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).playback_speed = a.playback_speed;
+            }
+        }
+        if (a.tint_team_color != b.tint_team_color) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).tint_team_color = a.tint_team_color;
+            }
+        }
+        if (a.opacity != b.opacity) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).opacity = a.opacity;
+            }
+        }
+        if (a.corner_radius != b.corner_radius) {
+            for (ElementConfig* t : targets) {
+                if (t) (t->*member).corner_radius = a.corner_radius;
+            }
+        }
+    };
+
+    #define APPLY_IF_CHANGED(field)                                        \
+        if (after.field != before.field) {                                 \
+            for (ElementConfig* t : targets) {                             \
+                if (t) t->field = after.field;                             \
+            }                                                              \
+        }
+
+    APPLY_IF_CHANGED(name);
+    APPLY_IF_CHANGED(rect[0]);
+    APPLY_IF_CHANGED(rect[1]);
+    APPLY_IF_CHANGED(rect[2]);
+    APPLY_IF_CHANGED(rect[3]);
+    apply_insets(before.padding, after.padding, &ElementConfig::padding);
+    apply_insets(before.margin, after.margin, &ElementConfig::margin);
+    APPLY_IF_CHANGED(border.color);
+    APPLY_IF_CHANGED(border.thickness);
+    APPLY_IF_CHANGED(border.hardness);
+    APPLY_IF_CHANGED(border.roundness);
+    APPLY_IF_CHANGED(border.tint_team_color);
+    APPLY_IF_CHANGED(z_position);
+    APPLY_IF_CHANGED(text);
+    APPLY_IF_CHANGED(font);
+    APPLY_IF_CHANGED(color);
+    APPLY_IF_CHANGED(font_size);
+    APPLY_IF_CHANGED(text_border_alpha);
+    APPLY_IF_CHANGED(text_border_size);
+    APPLY_IF_CHANGED(text_tint_team_color);
+    APPLY_IF_CHANGED(alignment);
+    APPLY_IF_CHANGED(vertical_alignment);
+    APPLY_IF_CHANGED(timer_mode);
+    APPLY_IF_CHANGED(render_mode);
+    APPLY_IF_CHANGED(label);
+    APPLY_IF_CHANGED(tick_full_image);
+    APPLY_IF_CHANGED(tick_empty_image);
+    APPLY_IF_CHANGED(tick_minimum);
+    APPLY_IF_CHANGED(tick_maximum);
+    APPLY_IF_CHANGED(tick_frequency);
+    APPLY_IF_CHANGED(tick_scale);
+    APPLY_IF_CHANGED(image_file);
+    APPLY_IF_CHANGED(movie_file);
+    APPLY_IF_CHANGED(feed_name);
+    APPLY_IF_CHANGED(feed_container_name);
+    APPLY_IF_CHANGED(fit);
+    APPLY_IF_CHANGED(zoom);
+    APPLY_IF_CHANGED(zoom_anchor_x);
+    APPLY_IF_CHANGED(zoom_anchor_y);
+    APPLY_IF_CHANGED(aliasing);
+    APPLY_IF_CHANGED(playback_speed);
+    APPLY_IF_CHANGED(tint_team_color);
+    APPLY_IF_CHANGED(opacity);
+    APPLY_IF_CHANGED(tilt);
+    APPLY_IF_CHANGED(orientation);
+    APPLY_IF_CHANGED(sort_order);
+    APPLY_IF_CHANGED(add_totals);
+    APPLY_IF_CHANGED(team_index);
+    APPLY_IF_CHANGED(row_template_id);
+    APPLY_IF_CHANGED(header_template_id);
+    APPLY_IF_CHANGED(player_profile_template_id);
+    APPLY_IF_CHANGED(player_hud_template_id);
+    APPLY_IF_CHANGED(focus_player_index);
+    APPLY_IF_CHANGED(change_animation);
+    APPLY_IF_CHANGED(animation_duration);
+    APPLY_IF_CHANGED(player_change_animation);
+    APPLY_IF_CHANGED(player_animation_duration);
+    APPLY_IF_CHANGED(team_change_animation);
+    APPLY_IF_CHANGED(team_animation_duration);
+    APPLY_IF_CHANGED(vertical_spacing);
+    APPLY_IF_CHANGED(lines);
+    APPLY_IF_CHANGED(display_time);
+    APPLY_IF_CHANGED(fadeout_time);
+    apply_bg(before.background, after.background, &ElementConfig::background);
+    apply_bg(
+        before.team_background,
+        after.team_background,
+        &ElementConfig::team_background);
+    APPLY_IF_CHANGED(shake_on_down.duration);
+    APPLY_IF_CHANGED(shake_on_down.strength);
+    APPLY_IF_CHANGED(dim_while_down);
+    APPLY_IF_CHANGED(momentum_max_diff);
+    APPLY_IF_CHANGED(momentum_scale);
+    APPLY_IF_CHANGED(map_definition_file);
+    APPLY_IF_CHANGED(map_image_name);
+    APPLY_IF_CHANGED(border_duration_hp_s);
+    APPLY_IF_CHANGED(border_duration_down_s);
+    APPLY_IF_CHANGED(border_max_scale);
+    APPLY_IF_CHANGED(border_color_zapped_hp);
+    APPLY_IF_CHANGED(border_color_resupplied);
+    APPLY_IF_CHANGED(border_color_other);
+    APPLY_IF_CHANGED(border_color_penalty);
+    APPLY_IF_CHANGED(border_color_ball_carrier);
+    APPLY_IF_CHANGED(border_ball_pulse_speed);
+
+    #undef APPLY_IF_CHANGED
+}
+
 void ElementPropertyInspector::RenderHeaderAndActions(
     const ElementConfig& element,
-    const Callbacks& callbacks) {
-    ImGui::TextColored(ImVec4(0.35f, 0.85f, 1.0f, 1.0f), "Element Properties: [%s]", element.type.c_str());
+    const Callbacks& callbacks,
+    int selected_count) {
+    if (selected_count > 1) {
+        ImGui::TextColored(
+            ImVec4(0.35f, 0.85f, 1.0f, 1.0f),
+            "Element Properties: [%s] (%d selected)",
+            element.type.c_str(),
+            selected_count);
+    } else {
+        ImGui::TextColored(
+            ImVec4(0.35f, 0.85f, 1.0f, 1.0f),
+            "Element Properties: [%s]",
+            element.type.c_str());
+    }
     ImGui::SameLine();
 
     if (ImGui::Button("Move Up##elem")) {

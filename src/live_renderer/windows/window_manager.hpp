@@ -76,7 +76,8 @@ public:
         int active_editor_window_index,
         int active_editor_template_id,
         int selected_element_index = -1,
-        int active_editor_scene_id = -1);
+        int active_editor_scene_id = -1,
+        const std::vector<int>& selected_element_indices = {});
 
     /**
      * @brief Switches the visualization window at index to show the given scene.

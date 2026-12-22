@@ -79,6 +79,15 @@ public:
         int highlight_element_index = -1) const;
 
     /**
+     * @brief Generates all 2D draw commands for the window, highlighting
+     *        multiple selected elements.
+     */
+    RenderBatch GenerateBatch(
+        const GameStateSnapshot& state,
+        int64_t current_time_ms,
+        const std::vector<int>& highlight_element_indices) const;
+
+    /**
      * @brief Converts relative rect [x, y, w, h] to absolute window pixels.
      *
      * Coordinates assume a 16:9 aspect ratio anchored at top-left (0,0),

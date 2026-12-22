@@ -81,6 +81,25 @@ public:
         float ref_h = 0.0f);
 
     /**
+     * @brief Handles mouse button press with multi-selection support.
+     *
+     * If clicking inside any currently selected element, preserves the
+     * selection and begins moving all selected elements together. Resize is
+     * enabled only when a single element is selected. Clicking outside the
+     * current selection selects the element under the cursor (if any).
+     */
+    bool HandleMouseDown(
+        int mouse_x,
+        int mouse_y,
+        int win_w,
+        int win_h,
+        std::vector<ElementConfig>& elements,
+        std::vector<int>& in_out_selected_indices,
+        int& in_out_primary_index,
+        float ref_w = 0.0f,
+        float ref_h = 0.0f);
+
+    /**
      * @brief Handles mouse motion during an active drag operation.
      *
      * Updates the position or size of the currently selected element based
@@ -101,6 +120,23 @@ public:
         int win_h,
         std::vector<ElementConfig>& elements,
         int selected_index,
+        float ref_w = 0.0f,
+        float ref_h = 0.0f);
+
+    /**
+     * @brief Handles mouse motion during an active drag with multi-selection.
+     *
+     * Moves all selected elements by the same offset when in Move mode, or
+     * resizes the single selected element when in Resize mode.
+     */
+    bool HandleMouseMove(
+        int mouse_x,
+        int mouse_y,
+        int win_w,
+        int win_h,
+        std::vector<ElementConfig>& elements,
+        const std::vector<int>& selected_indices,
+        int primary_index,
         float ref_w = 0.0f,
         float ref_h = 0.0f);
 
@@ -133,6 +169,20 @@ public:
         int win_h,
         std::vector<ElementConfig>& elements,
         int& in_out_selected_index,
+        float ref_w = 0.0f,
+        float ref_h = 0.0f);
+
+    /**
+     * @brief Processes an SDL event for UI editor mouse interactions with
+     *        multi-selection support.
+     */
+    bool HandleSdlEvent(
+        const SDL_Event& event,
+        int win_w,
+        int win_h,
+        std::vector<ElementConfig>& elements,
+        std::vector<int>& in_out_selected_indices,
+        int& in_out_primary_index,
         float ref_w = 0.0f,
         float ref_h = 0.0f);
 
@@ -187,6 +237,7 @@ public:
 
 private:
     DragMode drag_mode_ = DragMode::None;
+    int drag_anchor_index_ = -1;
     float drag_offset_x_ = 0.0f;
     float drag_offset_y_ = 0.0f;
 };

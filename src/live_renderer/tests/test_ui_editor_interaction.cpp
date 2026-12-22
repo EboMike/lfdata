@@ -251,4 +251,61 @@ TEST_F(UIEditorInteractionTest, AllowsOutOfBoundsMoveAndResize) {
     interaction.HandleMouseUp(1920, 1080);
 }
 
+TEST_F(UIEditorInteractionTest, DragsAllMultiSelectedElementsBySameOffset) {
+    UIEditorInteraction interaction;
+    std::vector<int> selected_indices = {0, 1};
+    int primary_index = 1;
+
+    // Click inside element 0 at (200, 150) while both 0 and 1 are selected
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        200, 150, win_w_, win_h_, elements_, selected_indices, primary_index));
+    EXPECT_EQ(interaction.GetDragMode(), DragMode::Move);
+    EXPECT_EQ(selected_indices, (std::vector<int>{0, 1}));
+
+    // Drag by (+160px, +90px) -> (+0.10, +0.10) in 1600x900 unit space
+    ASSERT_TRUE(interaction.HandleMouseMove(
+        360, 240, win_w_, win_h_, elements_, selected_indices, primary_index));
+
+    // Both elements moved by (+0.10, +0.10)
+    EXPECT_NEAR(elements_[0].rect[0], 0.20f, 0.001f);
+    EXPECT_NEAR(elements_[0].rect[1], 0.20f, 0.001f);
+    EXPECT_NEAR(elements_[1].rect[0], 0.60f, 0.001f);
+    EXPECT_NEAR(elements_[1].rect[1], 0.60f, 0.001f);
+
+    // Sizes remain unchanged
+    EXPECT_NEAR(elements_[0].rect[2], 0.20f, 0.001f);
+    EXPECT_NEAR(elements_[0].rect[3], 0.20f, 0.001f);
+    EXPECT_NEAR(elements_[1].rect[2], 0.30f, 0.001f);
+    EXPECT_NEAR(elements_[1].rect[3], 0.20f, 0.001f);
+
+    interaction.HandleMouseUp(360, 240);
+    EXPECT_EQ(interaction.GetDragMode(), DragMode::None);
+}
+
+TEST_F(UIEditorInteractionTest, MultiSelectionDoesNotResizeAndCollapsesOnOutsideClick) {
+    UIEditorInteraction interaction;
+    // Add element 2 outside elements 0 and 1
+    ElementConfig el2;
+    el2.type = "team_name";
+    el2.rect = {0.02f, 0.70f, 0.15f, 0.10f};
+    elements_.push_back(el2);
+
+    std::vector<int> selected_indices = {0, 1};
+    int primary_index = 0;
+
+    // Clicking bottom-right corner of element 0 (478, 268) during multi-select
+    // should start Move (not Resize) and keep multi-selection intact.
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        478, 268, win_w_, win_h_, elements_, selected_indices, primary_index));
+    EXPECT_EQ(interaction.GetDragMode(), DragMode::Move);
+    EXPECT_EQ(selected_indices, (std::vector<int>{0, 1}));
+    interaction.HandleMouseUp(478, 268);
+
+    // Clicking inside unselected element 2 at (50, 650) collapses selection to {2}
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        50, 650, win_w_, win_h_, elements_, selected_indices, primary_index));
+    EXPECT_EQ(selected_indices, (std::vector<int>{2}));
+    EXPECT_EQ(primary_index, 2);
+}
+
 

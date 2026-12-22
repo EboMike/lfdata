@@ -515,3 +515,41 @@ TEST_F(
     EXPECT_EQ(el.player_hud_template_id, 4);
     EXPECT_EQ(el.focus_player_index, 1);
 }
+
+TEST_F(ElementPropertyInspectorTest, ApplyChangedElementFieldsPropagatesOnlyModifiedFields) {
+    ElementConfig el0;
+    el0.type = "user_text";
+    el0.rect = {0.10f, 0.20f, 0.30f, 0.10f};
+    el0.font_size = 24.0f;
+    el0.color = "#ff0000";
+    el0.padding.left = 0.01f;
+    el0.border.thickness = 0.002f;
+
+    ElementConfig el1;
+    el1.type = "game_timer";
+    el1.rect = {0.50f, 0.40f, 0.20f, 0.15f};
+    el1.font_size = 18.0f;
+    el1.color = "#00ff00";
+    el1.padding.left = 0.02f;
+    el1.border.thickness = 0.005f;
+
+    const ElementConfig before = el0;
+    el0.rect[1] = 0.25f;
+    el0.font_size = 32.0f;
+    el0.border.thickness = 0.010f;
+
+    std::vector<ElementConfig*> targets = {&el0, &el1};
+    ElementPropertyInspector::ApplyChangedElementFields(before, el0, targets);
+
+    // Modified fields are assigned to all selected items
+    EXPECT_FLOAT_EQ(el1.rect[1], 0.25f);
+    EXPECT_FLOAT_EQ(el1.font_size, 32.0f);
+    EXPECT_FLOAT_EQ(el1.border.thickness, 0.010f);
+
+    // Unmodified fields on el1 are preserved
+    EXPECT_FLOAT_EQ(el1.rect[0], 0.50f);
+    EXPECT_FLOAT_EQ(el1.rect[2], 0.20f);
+    EXPECT_FLOAT_EQ(el1.rect[3], 0.15f);
+    EXPECT_EQ(el1.color, "#00ff00");
+    EXPECT_FLOAT_EQ(el1.padding.left, 0.02f);
+}
