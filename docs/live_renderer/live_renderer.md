@@ -143,7 +143,11 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   list to select multiple elements at once: all selected elements are
   highlighted in the preview, dragging any selected element moves all of them
   by the same offset, and entering a value in any input field assigns that
-  value to all selected items. Configurable properties include
+  value to all selected items. When multiple items are selected, a **Group
+  Translation** section at the bottom provides **X offset** / **Y offset**
+  inputs to shift all selected elements by a relative delta, plus **Distribute
+  along X** / **Distribute along Y** buttons to space non-overlapping elements
+  evenly between their outermost edges. Configurable properties include
   an optional **Element Name** (used, for example, to reference a `user_image`
   from a `map` element), geometry (`X`, `Y`, `Width`, `Height`, `Z Position`,
   `Padding`, `Margin`),

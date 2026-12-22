@@ -156,6 +156,42 @@ public:
      */
     static void ClearPlayerHudSource(ElementConfig& element);
 
+    /**
+     * @brief Adds (@p dx, @p dy) to the relative (X, Y) position of all elements.
+     */
+    static void ApplyGroupOffset(
+        const std::vector<ElementConfig*>& elements,
+        float dx,
+        float dy);
+
+    /**
+     * @brief Returns true if at least 2 elements are provided and none overlap
+     *        horizontally.
+     */
+    static bool CanDistributeAlongX(
+        const std::vector<ElementConfig*>& elements);
+
+    /**
+     * @brief Returns true if at least 2 elements are provided and none overlap
+     *        vertically.
+     */
+    static bool CanDistributeAlongY(
+        const std::vector<ElementConfig*>& elements);
+
+    /**
+     * @brief Spaces elements evenly between the leftmost and rightmost edges
+     *        when none overlap horizontally.
+     * @return True if distribution was applied, false if overlapping or < 2.
+     */
+    static bool DistributeAlongX(const std::vector<ElementConfig*>& elements);
+
+    /**
+     * @brief Spaces elements evenly between the topmost and bottommost edges
+     *        when none overlap vertically.
+     * @return True if distribution was applied, false if overlapping or < 2.
+     */
+    static bool DistributeAlongY(const std::vector<ElementConfig*>& elements);
+
 private:
     void RenderHeaderAndActions(
         const ElementConfig& element,
@@ -203,6 +239,8 @@ private:
     void RenderScrollerControls(ElementConfig& element);
     void RenderMessagesDisplayControls(ElementConfig& element);
     void RenderPlayerProfileEffectsControls(ElementConfig& element);
+    void RenderGroupTranslationControls(
+        const std::vector<ElementConfig*>& elements);
 
     enum class PathPickerKind {
         Image,
@@ -226,6 +264,8 @@ private:
     bool cached_map_valid_ = false;
     size_t cached_map_location_count_ = 0;
     std::string cached_map_error_;
+    float group_x_offset_ = 0.0f;
+    float group_y_offset_ = 0.0f;
 };
 
 }  // namespace live_renderer

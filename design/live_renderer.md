@@ -1048,7 +1048,11 @@ for editing. Holding `Ctrl` while clicking elements in the list toggles
 multi-selection: all selected elements are highlighted in the preview window,
 dragging any selected element moves all selected elements by the same offset,
 and entering a value in any property input field assigns that value to all
-selected elements.
+selected elements. Multi-selection also reveals a **Group Translation** section
+at the bottom of the inspector with **X offset** / **Y offset** inputs (added to
+every selected element's position) and **Distribute along X** / **Distribute
+along Y** buttons (spacing non-overlapping elements evenly between the outermost
+selected edges).
 
 For the active window (and optionally when creating a new window), the editor
 also provides an **Enforce Aspect Ratio** option with common presets (such as

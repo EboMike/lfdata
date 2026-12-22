@@ -223,6 +223,8 @@ void ElementPropertyInspector::RenderMulti(
         active_window_index,
         static_cast<int>(elements.size()));
     ApplyChangedElementFields(before, *active_primary, elements);
+    ImGui::Spacing();
+    RenderGroupTranslationControls(elements);
 }
 
 void ElementPropertyInspector::ApplyChangedElementFields(
@@ -417,6 +419,172 @@ void ElementPropertyInspector::ApplyChangedElementFields(
     APPLY_IF_CHANGED(border_ball_pulse_speed);
 
     #undef APPLY_IF_CHANGED
+}
+
+void ElementPropertyInspector::ApplyGroupOffset(
+    const std::vector<ElementConfig*>& elements,
+    float dx,
+    float dy) {
+    for (ElementConfig* el : elements) {
+        if (!el) continue;
+        el->rect[0] += dx;
+        el->rect[1] += dy;
+    }
+}
+
+namespace {
+
+std::vector<ElementConfig*> CollectSortedElements(
+    const std::vector<ElementConfig*>& elements,
+    int axis_index) {
+    std::vector<ElementConfig*> sorted;
+    sorted.reserve(elements.size());
+    for (ElementConfig* el : elements) {
+        if (el) {
+            sorted.push_back(el);
+        }
+    }
+    std::sort(
+        sorted.begin(),
+        sorted.end(),
+        [axis_index](const ElementConfig* a, const ElementConfig* b) {
+            return a->rect[axis_index] < b->rect[axis_index];
+        });
+    return sorted;
+}
+
+bool HasOverlapAlongAxis(
+    const std::vector<ElementConfig*>& sorted,
+    int pos_index,
+    int size_index) {
+    constexpr float kEpsilon = 1e-6f;
+    for (size_t i = 0; i + 1 < sorted.size(); ++i) {
+        const float end_i =
+            sorted[i]->rect[pos_index] + sorted[i]->rect[size_index];
+        const float start_next = sorted[i + 1]->rect[pos_index];
+        if (end_i > start_next + kEpsilon) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool DistributeAlongAxis(
+    const std::vector<ElementConfig*>& elements,
+    int pos_index,
+    int size_index) {
+    auto sorted = CollectSortedElements(elements, pos_index);
+    if (sorted.size() < 2 ||
+        HasOverlapAlongAxis(sorted, pos_index, size_index)) {
+        return false;
+    }
+
+    const float min_start = sorted.front()->rect[pos_index];
+    const float max_end =
+        sorted.back()->rect[pos_index] + sorted.back()->rect[size_index];
+    float total_size = 0.0f;
+    for (const ElementConfig* el : sorted) {
+        total_size += el->rect[size_index];
+    }
+    const float gap =
+        (max_end - min_start - total_size) /
+        static_cast<float>(sorted.size() - 1);
+
+    float cursor = min_start;
+    for (ElementConfig* el : sorted) {
+        el->rect[pos_index] = cursor;
+        cursor += el->rect[size_index] + gap;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool ElementPropertyInspector::CanDistributeAlongX(
+    const std::vector<ElementConfig*>& elements) {
+    auto sorted = CollectSortedElements(elements, 0);
+    return sorted.size() >= 2 && !HasOverlapAlongAxis(sorted, 0, 2);
+}
+
+bool ElementPropertyInspector::CanDistributeAlongY(
+    const std::vector<ElementConfig*>& elements) {
+    auto sorted = CollectSortedElements(elements, 1);
+    return sorted.size() >= 2 && !HasOverlapAlongAxis(sorted, 1, 3);
+}
+
+bool ElementPropertyInspector::DistributeAlongX(
+    const std::vector<ElementConfig*>& elements) {
+    return DistributeAlongAxis(elements, 0, 2);
+}
+
+bool ElementPropertyInspector::DistributeAlongY(
+    const std::vector<ElementConfig*>& elements) {
+    return DistributeAlongAxis(elements, 1, 3);
+}
+
+void ElementPropertyInspector::RenderGroupTranslationControls(
+    const std::vector<ElementConfig*>& elements) {
+    if (elements.size() < 2) {
+        return;
+    }
+    if (ImGui::CollapsingHeader(
+            "Group Translation", ImGuiTreeNodeFlags_DefaultOpen)) {
+        const bool x_entered = ImGui::InputFloat(
+            "X offset##group_x_offset",
+            &group_x_offset_,
+            0.0f,
+            0.0f,
+            "%.3f",
+            ImGuiInputTextFlags_EnterReturnsTrue);
+        if ((x_entered || ImGui::IsItemDeactivatedAfterEdit()) &&
+            group_x_offset_ != 0.0f) {
+            ApplyGroupOffset(elements, group_x_offset_, 0.0f);
+            group_x_offset_ = 0.0f;
+        }
+
+        const bool y_entered = ImGui::InputFloat(
+            "Y offset##group_y_offset",
+            &group_y_offset_,
+            0.0f,
+            0.0f,
+            "%.3f",
+            ImGuiInputTextFlags_EnterReturnsTrue);
+        if ((y_entered || ImGui::IsItemDeactivatedAfterEdit()) &&
+            group_y_offset_ != 0.0f) {
+            ApplyGroupOffset(elements, 0.0f, group_y_offset_);
+            group_y_offset_ = 0.0f;
+        }
+
+        const bool can_dist_x = CanDistributeAlongX(elements);
+        if (!can_dist_x) {
+            ImGui::BeginDisabled();
+        }
+        if (ImGui::Button("Distribute along X##group_dist_x")) {
+            DistributeAlongX(elements);
+        }
+        if (!can_dist_x) {
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Selected elements overlap horizontally");
+            }
+        }
+
+        ImGui::SameLine();
+
+        const bool can_dist_y = CanDistributeAlongY(elements);
+        if (!can_dist_y) {
+            ImGui::BeginDisabled();
+        }
+        if (ImGui::Button("Distribute along Y##group_dist_y")) {
+            DistributeAlongY(elements);
+        }
+        if (!can_dist_y) {
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip("Selected elements overlap vertically");
+            }
+        }
+    }
 }
 
 void ElementPropertyInspector::RenderHeaderAndActions(

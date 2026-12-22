@@ -553,3 +553,114 @@ TEST_F(ElementPropertyInspectorTest, ApplyChangedElementFieldsPropagatesOnlyModi
     EXPECT_EQ(el1.color, "#00ff00");
     EXPECT_FLOAT_EQ(el1.padding.left, 0.02f);
 }
+
+TEST_F(ElementPropertyInspectorTest, ApplyGroupOffsetShiftsAllSelectedElements) {
+    ElementConfig el0;
+    el0.rect = {0.10f, 0.20f, 0.15f, 0.10f};
+    ElementConfig el1;
+    el1.rect = {0.50f, 0.40f, 0.20f, 0.10f};
+
+    std::vector<ElementConfig*> targets = {&el0, &el1};
+    ElementPropertyInspector::ApplyGroupOffset(targets, 0.05f, -0.10f);
+
+    EXPECT_NEAR(el0.rect[0], 0.15f, 1e-5f);
+    EXPECT_NEAR(el0.rect[1], 0.10f, 1e-5f);
+    EXPECT_NEAR(el1.rect[0], 0.55f, 1e-5f);
+    EXPECT_NEAR(el1.rect[1], 0.30f, 1e-5f);
+}
+
+TEST_F(ElementPropertyInspectorTest, DistributeAlongXSpacesNonOverlappingElementsEvenly) {
+    // Unsorted input order:
+    // Leftmost:  x=0.10, w=0.10 -> [0.10, 0.20]
+    // Middle:    x=0.22, w=0.20 -> [0.22, 0.42]
+    // Rightmost: x=0.70, w=0.10 -> [0.70, 0.80]
+    // Total span: 0.80 - 0.10 = 0.70, total width = 0.40, gap = 0.30 / 2 = 0.15
+    // Expected: x=0.10, x=0.35, x=0.70
+    ElementConfig el_mid;
+    el_mid.rect = {0.22f, 0.30f, 0.20f, 0.10f};
+    ElementConfig el_right;
+    el_right.rect = {0.70f, 0.10f, 0.10f, 0.10f};
+    ElementConfig el_left;
+    el_left.rect = {0.10f, 0.50f, 0.10f, 0.10f};
+
+    std::vector<ElementConfig*> targets = {&el_mid, &el_right, &el_left};
+    EXPECT_TRUE(ElementPropertyInspector::CanDistributeAlongX(targets));
+    EXPECT_TRUE(ElementPropertyInspector::DistributeAlongX(targets));
+
+    EXPECT_NEAR(el_left.rect[0], 0.10f, 1e-5f);
+    EXPECT_NEAR(el_mid.rect[0], 0.35f, 1e-5f);
+    EXPECT_NEAR(el_right.rect[0], 0.70f, 1e-5f);
+    // Y coordinates remain untouched
+    EXPECT_NEAR(el_left.rect[1], 0.50f, 1e-5f);
+    EXPECT_NEAR(el_mid.rect[1], 0.30f, 1e-5f);
+    EXPECT_NEAR(el_right.rect[1], 0.10f, 1e-5f);
+}
+
+TEST_F(ElementPropertyInspectorTest, DistributeAlongXRejectsHorizontalOverlap) {
+    ElementConfig el0;
+    el0.rect = {0.10f, 0.10f, 0.20f, 0.10f};  // [0.10, 0.30]
+    ElementConfig el1;
+    el1.rect = {0.25f, 0.40f, 0.20f, 0.10f};  // [0.25, 0.45] overlaps el0
+    ElementConfig el2;
+    el2.rect = {0.70f, 0.70f, 0.10f, 0.10f};
+
+    std::vector<ElementConfig*> targets = {&el0, &el1, &el2};
+    EXPECT_FALSE(ElementPropertyInspector::CanDistributeAlongX(targets));
+    EXPECT_FALSE(ElementPropertyInspector::DistributeAlongX(targets));
+    EXPECT_NEAR(el1.rect[0], 0.25f, 1e-5f);
+}
+
+TEST_F(ElementPropertyInspectorTest, DistributeAlongYSpacesNonOverlappingElementsEvenly) {
+    // Top:    y=0.10, h=0.10 -> [0.10, 0.20]
+    // Middle: y=0.25, h=0.10 -> [0.25, 0.35]
+    // Bottom: y=0.70, h=0.20 -> [0.70, 0.90]
+    // Total span: 0.80, total height = 0.40, gap = 0.40 / 2 = 0.20
+    // Expected: y=0.10, y=0.40, y=0.70
+    ElementConfig el_top;
+    el_top.rect = {0.10f, 0.10f, 0.10f, 0.10f};
+    ElementConfig el_mid;
+    el_mid.rect = {0.30f, 0.25f, 0.10f, 0.10f};
+    ElementConfig el_bot;
+    el_bot.rect = {0.50f, 0.70f, 0.10f, 0.20f};
+
+    std::vector<ElementConfig*> targets = {&el_top, &el_mid, &el_bot};
+    EXPECT_TRUE(ElementPropertyInspector::CanDistributeAlongY(targets));
+    EXPECT_TRUE(ElementPropertyInspector::DistributeAlongY(targets));
+
+    EXPECT_NEAR(el_top.rect[1], 0.10f, 1e-5f);
+    EXPECT_NEAR(el_mid.rect[1], 0.40f, 1e-5f);
+    EXPECT_NEAR(el_bot.rect[1], 0.70f, 1e-5f);
+}
+
+TEST_F(ElementPropertyInspectorTest, DistributeAlongYRejectsVerticalOverlap) {
+    ElementConfig el0;
+    el0.rect = {0.10f, 0.10f, 0.10f, 0.25f};  // [0.10, 0.35]
+    ElementConfig el1;
+    el1.rect = {0.40f, 0.30f, 0.10f, 0.15f};  // [0.30, 0.45] overlaps el0
+    ElementConfig el2;
+    el2.rect = {0.70f, 0.70f, 0.10f, 0.10f};
+
+    std::vector<ElementConfig*> targets = {&el0, &el1, &el2};
+    EXPECT_FALSE(ElementPropertyInspector::CanDistributeAlongY(targets));
+    EXPECT_FALSE(ElementPropertyInspector::DistributeAlongY(targets));
+    EXPECT_NEAR(el1.rect[1], 0.30f, 1e-5f);
+}
+
+TEST_F(ElementPropertyInspectorTest, RenderMultiWithGroupTranslationWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+    ElementConfig el0;
+    el0.type = "user_text";
+    el0.rect = {0.10f, 0.10f, 0.15f, 0.10f};
+    ElementConfig el1;
+    el1.type = "user_text";
+    el1.rect = {0.40f, 0.30f, 0.15f, 0.10f};
+
+    std::vector<ElementConfig*> selected = {&el0, &el1};
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.RenderMulti(selected, &el0, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+}
