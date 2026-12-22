@@ -158,6 +158,47 @@ void EmitTeamScoreElementCommands(
         ScorecardHelper::ResolveTeamName(state, team_id));
 }
 
+void EmitPlayerContextUserTextCommands(
+    const ElementConfig& resolved_el,
+    const PlayerSnapshot& player,
+    const GameStateSnapshot& state,
+    const std::string& team_rgb,
+    const std::string& resolved_team_name,
+    const std::array<float, 4>& pixel_rect,
+    float ref_height_px,
+    RenderBatch& batch) {
+    ElementConfig text_el = resolved_el;
+    if (!resolved_team_name.empty()) {
+        size_t pos = 0;
+        while ((pos = text_el.text.find("{team_name}", pos)) !=
+               std::string::npos) {
+            text_el.text.replace(pos, 11, resolved_team_name);
+            pos += resolved_team_name.size();
+        }
+    }
+    const std::string score_str =
+        ResolveTeamScoreText(state, player.team_id);
+    {
+        size_t pos = 0;
+        while ((pos = text_el.text.find("{team_score}", pos)) !=
+               std::string::npos) {
+            text_el.text.replace(pos, 12, score_str);
+            pos += score_str.size();
+        }
+    }
+    text_el.text = RichTextLayout::SubstitutePlaceholders(
+        text_el.text, state);
+    TextComponent::GeneratePlayerElementCommands(
+        text_el,
+        player,
+        team_rgb,
+        pixel_rect,
+        ref_height_px,
+        batch,
+        state.game_type,
+        state.center_name);
+}
+
 void EmitPlayerContextElementCommands(
     const ElementConfig& resolved_el,
     const PlayerSnapshot& player,
@@ -168,7 +209,34 @@ void EmitPlayerContextElementCommands(
     float ref_height_px,
     bool skip_media_for_dummy,
     RenderBatch& batch) {
-    if (resolved_el.type == "player_profile_picture") {
+    if (resolved_el.type == "user_image" || resolved_el.type == "image") {
+        if (skip_media_for_dummy && player.is_dummy) return;
+        if (!resolved_el.image_file.empty()) {
+            RenderCommand cmd;
+            cmd.type = RenderCommand::Type::TexturedQuad;
+            cmd.pixel_rect = pixel_rect;
+            cmd.texture_asset = resolved_el.image_file;
+            cmd.opacity = resolved_el.opacity;
+            ApplyFitSettings(cmd, resolved_el);
+            cmd.aliasing = resolved_el.aliasing.empty()
+                ? "trilinear" : resolved_el.aliasing;
+            if (resolved_el.tint_team_color > 0.0f) {
+                cmd.color_rgba = ScorecardHelper::ComputeTeamTint(
+                    team_rgb, resolved_el.tint_team_color);
+            }
+            batch.commands.push_back(std::move(cmd));
+        }
+    } else if (resolved_el.type == "user_text") {
+        EmitPlayerContextUserTextCommands(
+            resolved_el,
+            player,
+            state,
+            team_rgb,
+            resolved_team_name,
+            pixel_rect,
+            ref_height_px,
+            batch);
+    } else if (resolved_el.type == "player_profile_picture") {
         if (skip_media_for_dummy && player.is_dummy) return;
         RenderCommand cmd;
         cmd.type = RenderCommand::Type::TexturedQuad;
@@ -914,6 +982,33 @@ void VisualizationWindow::GenerateElementCommands(
             team_rgb,
             content_px_rect,
             static_cast<float>(GetHeight()),
+            batch);
+    } else if (preview_template_.has_value() &&
+               (preview_template_->type == "player_hud" ||
+                preview_template_->type == "player_profile" ||
+                preview_template_->type == "scorecard_row") &&
+               (resolved_el.type == "user_text" ||
+                resolved_el.type == "user_image" ||
+                resolved_el.type == "image")) {
+        const PlayerSnapshot preview_player =
+            ResolvePlayerHudPreviewPlayer(state);
+        std::string team_rgb = "#FF5000";
+        const auto tit = state.teams.find(preview_player.team_id);
+        if (tit != state.teams.end() && !tit->second.rgb.empty()) {
+            team_rgb = tit->second.rgb;
+        }
+        const std::string resolved_team_name = !preview_player.team_name.empty()
+            ? preview_player.team_name
+            : ScorecardHelper::ResolveTeamName(state, preview_player.team_id);
+        EmitPlayerContextElementCommands(
+            resolved_el,
+            preview_player,
+            state,
+            team_rgb,
+            resolved_team_name,
+            content_px_rect,
+            static_cast<float>(GetHeight()),
+            false,
             batch);
     } else if (resolved_el.type == "user_text" ||
         resolved_el.type == "competition_name" ||
@@ -1867,40 +1962,19 @@ void VisualizationWindow::GenerateTeamScorecardCommands(
                             batch);
                     }
                 } else if (rel.type == "user_text") {
-                    ElementConfig text_el = ResolveElementFont(rel);
                     const std::string resolved_team_name =
                         !player.team_name.empty()
                             ? player.team_name
                             : ScorecardHelper::ResolveTeamName(state, team_id);
-                    if (!resolved_team_name.empty()) {
-                        size_t pos = 0;
-                        while ((pos = text_el.text.find("{team_name}", pos)) !=
-                               std::string::npos) {
-                            text_el.text.replace(pos, 11, resolved_team_name);
-                            pos += resolved_team_name.size();
-                        }
-                    }
-                    const std::string score_str =
-                        ResolveTeamScoreText(state, team_id);
-                    {
-                        size_t pos = 0;
-                        while ((pos = text_el.text.find("{team_score}", pos)) !=
-                               std::string::npos) {
-                            text_el.text.replace(pos, 12, score_str);
-                            pos += score_str.size();
-                        }
-                    }
-                    text_el.text = RichTextLayout::SubstitutePlaceholders(
-                        text_el.text, state);
-                    TextComponent::GeneratePlayerElementCommands(
-                        text_el,
+                    EmitPlayerContextUserTextCommands(
+                        ResolveElementFont(rel),
                         player,
+                        state,
                         team.rgb,
+                        resolved_team_name,
                         rpx_rect,
                         row_height_px,
-                        batch,
-                        state.game_type,
-                        state.center_name);
+                        batch);
                 } else {
                     TextComponent::GeneratePlayerElementCommands(
                         ResolveElementFont(rel),

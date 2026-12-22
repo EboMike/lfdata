@@ -4021,6 +4021,129 @@ TEST(VisualizationWindowTest, PlayerHudRendersPlayerAndTeamElements) {
     EXPECT_TRUE(has_text("1"));
 }
 
+TEST(
+    VisualizationWindowTest,
+    PlayerHudRendersUserTextAndUserImageInFocusPlayerContext) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 53;
+    hud_tmpl.name = "Focus User Elements HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig ut;
+    ut.type = "user_text";
+    ut.rect = {0.05f, 0.05f, 0.60f, 0.12f};
+    ut.text = "{player_name} ({team_name}: {team_score}) - {player_score} [{game_type}]";
+    hud_tmpl.elements.push_back(ut);
+
+    ElementConfig uimg;
+    uimg.type = "user_image";
+    uimg.rect = {0.70f, 0.05f, 0.25f, 0.25f};
+    uimg.image_file = "assets/custom_badge.png";
+    uimg.fit = "crop";
+    uimg.opacity = 0.8f;
+    uimg.aliasing = "nearest";
+    uimg.tint_team_color = 1.0f;
+    hud_tmpl.elements.push_back(uimg);
+
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
+    wcfg.rect = {0, 0, 1600, 900};
+
+    ElementConfig hud_top;
+    hud_top.type = "player_hud";
+    hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_top.player_hud_template_id = 53;
+    hud_top.focus_player_index = 0;
+    wcfg_scene.elements.push_back(hud_top);
+
+    LiveStateStore store;
+    store.SetGameType("SM5", 900);
+    store.UpdateTeamDescription(1, "Fire", "#FF0000", 0);
+    store.UpdateTeamScore(1, 12000);
+    store.UpdateTeamDescription(2, "Earth", "#00FF00", 0);
+    store.UpdateTeamScore(2, 9500);
+    store.UpdatePlayerDescription(11, "AlphaFocus", "#P1", 1, "commander");
+    store.UpdatePlayerLives(11, 10);
+    store.UpdatePlayerScore(11, 4500);
+    store.UpdatePlayerDescription(21, "BravoOther", "#P2", 2, "scout");
+    store.UpdatePlayerLives(21, 10);
+    store.UpdatePlayerScore(21, 3100);
+    store.SetFocusPlayer(0, 11);
+
+    VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
+    const auto batch1 = win.GenerateBatch(store.GetSnapshot(), 1000);
+
+    bool found_text = false;
+    bool found_img = false;
+    for (const auto& cmd : batch1.commands) {
+        if (cmd.type == RenderCommand::Type::Text &&
+            cmd.text == "AlphaFocus (Fire: 12000) - 4500 [SM5]") {
+            found_text = true;
+            // Team 1 red tint stored in hex_color for Text commands.
+            EXPECT_EQ(cmd.hex_color, "#ff0000");
+        }
+        if (cmd.type == RenderCommand::Type::TexturedQuad &&
+            cmd.texture_asset == "assets/custom_badge.png") {
+            found_img = true;
+            EXPECT_EQ(cmd.fit, "crop");
+            EXPECT_FLOAT_EQ(cmd.opacity, 0.8f);
+            EXPECT_EQ(cmd.aliasing, "nearest");
+            EXPECT_FLOAT_EQ(cmd.color_rgba[0], 1.0f);
+            EXPECT_FLOAT_EQ(cmd.color_rgba[1], 0.0f);
+            EXPECT_FLOAT_EQ(cmd.color_rgba[2], 0.0f);
+        }
+    }
+    EXPECT_TRUE(found_text);
+    EXPECT_TRUE(found_img);
+
+    // Switching focus player to team 2 updates text and team-tinted user_image.
+    store.SetFocusPlayer(0, 21);
+    const auto batch2 = win.GenerateBatch(store.GetSnapshot(), 1000);
+    bool found_text2 = false;
+    bool found_img2 = false;
+    for (const auto& cmd : batch2.commands) {
+        if (cmd.type == RenderCommand::Type::Text &&
+            cmd.text == "BravoOther (Earth: 9500) - 3100 [SM5]") {
+            found_text2 = true;
+        }
+        if (cmd.type == RenderCommand::Type::TexturedQuad &&
+            cmd.texture_asset == "assets/custom_badge.png") {
+            found_img2 = true;
+            EXPECT_FLOAT_EQ(cmd.color_rgba[0], 0.0f);
+            EXPECT_FLOAT_EQ(cmd.color_rgba[1], 1.0f);
+            EXPECT_FLOAT_EQ(cmd.color_rgba[2], 0.0f);
+        }
+    }
+    EXPECT_TRUE(found_text2);
+    EXPECT_TRUE(found_img2);
+
+    // Template preview mode also evaluates user_text and user_image for focus player.
+    win.SetPreviewTemplate(hud_tmpl);
+    const auto preview_batch = win.GenerateBatch(store.GetSnapshot(), 1000);
+    const bool preview_has_text = std::any_of(
+        preview_batch.commands.begin(),
+        preview_batch.commands.end(),
+        [](const RenderCommand& cmd) {
+            return cmd.type == RenderCommand::Type::Text &&
+                cmd.text == "BravoOther (Earth: 9500) - 3100 [SM5]";
+        });
+    const bool preview_has_img = std::any_of(
+        preview_batch.commands.begin(),
+        preview_batch.commands.end(),
+        [](const RenderCommand& cmd) {
+            return cmd.type == RenderCommand::Type::TexturedQuad &&
+                cmd.texture_asset == "assets/custom_badge.png";
+        });
+    EXPECT_TRUE(preview_has_text);
+    EXPECT_TRUE(preview_has_img);
+}
+
 TEST(VisualizationWindowTest, TeamScoreElementRendersWithTeamIndexAndCustomText) {
     UIConfig ui;
     WindowConfig wcfg;

@@ -768,6 +768,8 @@ TEST(UIEditorWindowTest, PlayerHudTemplateTypeAndDowntimeBarElement) {
             available.begin(), available.end(), "player_hud_player_events"),
         available.end());
     for (const char* expected_type : {
+             "user_text",
+             "user_image",
              "player_name",
              "player_role",
              "player_profile_picture",

@@ -102,6 +102,8 @@ inline constexpr const char* const kPlayerProfileElementTypes[] = {
 };
 
 inline constexpr const char* const kPlayerHudElementTypes[] = {
+    "user_text",
+    "user_image",
     "player_hud_downtime_bar",
     "player_hud_border",
     "player_hud_player_events",
