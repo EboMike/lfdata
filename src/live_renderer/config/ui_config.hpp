@@ -164,6 +164,7 @@ struct ElementConfig {
   std::string border_color_penalty = "#ffff00";
   std::string border_color_ball_carrier = "#0000ff";
   float border_ball_pulse_speed = 1.0f;
+  std::vector<ElementConfig> elements; // Child elements when type == "group"
 
   bool operator==(const ElementConfig &) const = default;
 };
@@ -205,16 +206,29 @@ struct SceneConfig {
   std::vector<ElementConfig> elements;
 
   /**
-   * @brief Finds the first element in this scene with the given non-empty name.
+   * @brief Finds the first element in this scene with the given non-empty name,
+   *        searching recursively into group elements.
    */
   const ElementConfig *
   FindElementByName(const std::string &element_name) const {
     if (element_name.empty()) {
       return nullptr;
     }
-    for (const auto &el : elements) {
+    return FindElementByNameInList(elements, element_name);
+  }
+
+  static const ElementConfig *
+  FindElementByNameInList(const std::vector<ElementConfig> &list,
+                          const std::string &element_name) {
+    for (const auto &el : list) {
       if (el.name == element_name) {
         return &el;
+      }
+      if (!el.elements.empty()) {
+        if (const ElementConfig *found =
+                FindElementByNameInList(el.elements, element_name)) {
+          return found;
+        }
       }
     }
     return nullptr;
@@ -532,6 +546,72 @@ struct UIConfig {
 
   bool operator==(const UIConfig &) const = default;
 };
+
+/**
+ * @brief Mutable reference to an element in a flattened pre-order element tree.
+ */
+struct FlattenedElementEntry {
+  ElementConfig *element = nullptr;
+  std::vector<ElementConfig> *parent_list = nullptr;
+  int depth = 0;
+  float parent_x = 0.0f;
+  float parent_y = 0.0f;
+  int index_in_parent = -1;
+  int parent_flat_index = -1;
+};
+
+/**
+ * @brief Const reference to an element in a flattened pre-order element tree.
+ */
+struct ConstFlattenedElementEntry {
+  const ElementConfig *element = nullptr;
+  const std::vector<ElementConfig> *parent_list = nullptr;
+  int depth = 0;
+  float parent_x = 0.0f;
+  float parent_y = 0.0f;
+  int index_in_parent = -1;
+  int parent_flat_index = -1;
+};
+
+namespace detail {
+
+template <typename EntryT, typename VectorT>
+void FlattenElementsImpl(VectorT &list, int depth, float parent_x,
+                         float parent_y, int parent_flat_index,
+                         std::vector<EntryT> &out) {
+  for (int i = 0; i < static_cast<int>(list.size()); ++i) {
+    auto &el = list[i];
+    const int flat_idx = static_cast<int>(out.size());
+    out.push_back(EntryT{&el, &list, depth, parent_x, parent_y, i,
+                         parent_flat_index});
+    if (el.type == "group" || !el.elements.empty()) {
+      FlattenElementsImpl(el.elements, depth + 1, parent_x + el.rect[0],
+                          parent_y + el.rect[1], flat_idx, out);
+    }
+  }
+}
+
+} // namespace detail
+
+/**
+ * @brief Flattens a hierarchical element list into pre-order entries.
+ */
+inline std::vector<FlattenedElementEntry>
+FlattenElements(std::vector<ElementConfig> &elements) {
+  std::vector<FlattenedElementEntry> out;
+  detail::FlattenElementsImpl(elements, 0, 0.0f, 0.0f, -1, out);
+  return out;
+}
+
+/**
+ * @brief Flattens a const hierarchical element list into pre-order entries.
+ */
+inline std::vector<ConstFlattenedElementEntry>
+FlattenElements(const std::vector<ElementConfig> &elements) {
+  std::vector<ConstFlattenedElementEntry> out;
+  detail::FlattenElementsImpl(elements, 0, 0.0f, 0.0f, -1, out);
+  return out;
+}
 
 } // namespace live_renderer
 

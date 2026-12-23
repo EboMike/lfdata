@@ -308,4 +308,55 @@ TEST_F(UIEditorInteractionTest, MultiSelectionDoesNotResizeAndCollapsesOnOutside
     EXPECT_EQ(primary_index, 2);
 }
 
+TEST_F(UIEditorInteractionTest, HitTestsAndDragsChildElementInsideGroup) {
+    UIEditorInteraction interaction;
+
+    ElementConfig group;
+    group.type = "group";
+    group.rect = {0.20f, 0.20f, 0.50f, 0.50f};
+
+    ElementConfig child;
+    child.type = "user_text";
+    // Relative to group: abs = (0.30, 0.30), size = (0.20, 0.10)
+    // With win_h_ = 900 -> unit_w = 1600: x = 480, y = 270, w = 320, h = 90
+    child.rect = {0.10f, 0.10f, 0.20f, 0.10f};
+    group.elements.push_back(child);
+
+    std::vector<ElementConfig> tree = {group};
+    std::vector<int> selected_indices;
+    int primary_index = -1;
+
+    // Click inside child at (500, 300) -> selects flat index 1 (the child)
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        500, 300, win_w_, win_h_, tree, selected_indices, primary_index));
+    EXPECT_EQ(selected_indices, (std::vector<int>{1}));
+    EXPECT_EQ(primary_index, 1);
+
+    // Drag right by 160px (0.10) and down by 90px (0.10)
+    ASSERT_TRUE(interaction.HandleMouseMove(
+        660, 390, win_w_, win_h_, tree, selected_indices, primary_index));
+    interaction.HandleMouseUp(660, 390);
+
+    // Group stays at (0.20, 0.20), child relative rect updates to (0.20, 0.20)
+    EXPECT_NEAR(tree[0].rect[0], 0.20f, 1e-4f);
+    EXPECT_NEAR(tree[0].rect[1], 0.20f, 1e-4f);
+    EXPECT_NEAR(tree[0].elements[0].rect[0], 0.20f, 1e-4f);
+    EXPECT_NEAR(tree[0].elements[0].rect[1], 0.20f, 1e-4f);
+
+    // Dragging group + child together moves group once without double-moving child
+    // Group starts at (320, 180) in 1600x900
+    selected_indices = {0, 1};
+    primary_index = 0;
+    ASSERT_TRUE(interaction.HandleMouseDown(
+        340, 200, win_w_, win_h_, tree, selected_indices, primary_index));
+    ASSERT_TRUE(interaction.HandleMouseMove(
+        500, 290, win_w_, win_h_, tree, selected_indices, primary_index));
+    interaction.HandleMouseUp(500, 290);
+
+    EXPECT_NEAR(tree[0].rect[0], 0.30f, 1e-4f);
+    EXPECT_NEAR(tree[0].rect[1], 0.30f, 1e-4f);
+    EXPECT_NEAR(tree[0].elements[0].rect[0], 0.20f, 1e-4f);
+    EXPECT_NEAR(tree[0].elements[0].rect[1], 0.20f, 1e-4f);
+}
+
 

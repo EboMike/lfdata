@@ -4480,3 +4480,68 @@ TEST(
     EXPECT_FLOAT_EQ(batch.commands[1].color_rgba[2], 0.0f);
 }
 
+TEST(VisualizationWindowTest, GroupRendersBackgroundBorderAndOffsetChildren) {
+    UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Group Scene";
+
+    ElementConfig group;
+    group.type = "group";
+    group.rect = {0.25f, 0.25f, 0.50f, 0.50f};
+    group.background.enabled = true;
+    group.background.color = "#102030";
+    group.border.color = "#ffffff";
+    group.border.thickness = 0.005f;
+
+    ElementConfig child;
+    child.type = "user_image";
+    child.rect = {0.10f, 0.05f, 0.20f, 0.15f};
+    child.image_file = "assets/logo.png";
+    group.elements.push_back(child);
+
+    scene.elements.push_back(group);
+    ui.scenes.push_back(scene);
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1280, 720};
+    wcfg.scene_id = 1;
+
+    VisualizationWindow win(wcfg, ui);
+    GameStateSnapshot state;
+
+    // Highlight flat index 1 (the child inside the group)
+    const RenderBatch batch = win.GenerateBatch(state, 1000, 1);
+
+    // Find child's TexturedQuad: x = (0.25 + 0.10) * 1280 = 448,
+    // y = (0.25 + 0.05) * 720 = 216
+    bool found_child = false;
+    bool found_group_bg = false;
+    bool found_highlight_at_child = false;
+    for (const auto& cmd : batch.commands) {
+        if (cmd.type == RenderCommand::Type::TexturedQuad &&
+            cmd.texture_asset == "assets/logo.png") {
+            found_child = true;
+            EXPECT_NEAR(cmd.pixel_rect[0], 448.0f, 0.5f);
+            EXPECT_NEAR(cmd.pixel_rect[1], 216.0f, 0.5f);
+            EXPECT_NEAR(cmd.pixel_rect[2], 256.0f, 0.5f);
+            EXPECT_NEAR(cmd.pixel_rect[3], 108.0f, 0.5f);
+        } else if (cmd.type == RenderCommand::Type::SolidQuad &&
+                   std::abs(cmd.pixel_rect[0] - 320.0f) < 0.5f &&
+                   std::abs(cmd.pixel_rect[1] - 180.0f) < 0.5f &&
+                   std::abs(cmd.pixel_rect[2] - 640.0f) < 0.5f) {
+            found_group_bg = true;
+        } else if (cmd.type == RenderCommand::Type::SolidQuad &&
+                   cmd.color_rgba[0] > 0.9f &&
+                   cmd.color_rgba[1] > 0.5f &&
+                   cmd.color_rgba[1] < 0.6f &&
+                   std::abs(cmd.pixel_rect[0] - 446.0f) < 0.5f) {
+            found_highlight_at_child = true;
+        }
+    }
+    EXPECT_TRUE(found_group_bg);
+    EXPECT_TRUE(found_child);
+    EXPECT_TRUE(found_highlight_at_child);
+}
+

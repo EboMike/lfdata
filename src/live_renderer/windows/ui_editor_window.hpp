@@ -58,7 +58,9 @@ public:
     void ClickPreviousWindow();
 
     void ClickAddElement();
-    bool ConfirmAddElement(const std::string& type_name);
+    bool ConfirmAddElement(
+        const std::string& type_name,
+        int target_group_flat_index = -1);
     void CancelAddElement();
 
     void ClickNewTemplate();
@@ -111,6 +113,7 @@ public:
     void DeleteSelectedElement();
     void MoveSelectedElementUp();
     void MoveSelectedElementDown();
+    bool MoveElementToGroup(int element_flat_index, int target_group_flat_index);
 
     std::vector<ElementConfig>& GetActiveElements();
     const std::vector<ElementConfig>& GetActiveElements() const;
@@ -219,6 +222,7 @@ private:
     bool show_add_element_modal_ = false;
     bool pending_open_add_element_ = false;
     int add_element_type_index_ = 0;
+    int add_element_target_group_index_ = -1;
 
     std::string editor_error_message_;
 

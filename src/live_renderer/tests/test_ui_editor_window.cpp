@@ -960,3 +960,60 @@ TEST(UIEditorWindowTest, MultiSelectionToggleReorderDeleteAndUndo) {
     ASSERT_EQ(editor.GetActiveElements().size(), 3u);
     EXPECT_EQ(editor.GetSelectedElementIndices(), (std::vector<int>{1, 2}));
 }
+
+TEST(UIEditorWindowTest, GroupElementsSupportNestedAddMoveDeleteAndRender) {
+    UIConfig cfg;
+    WindowConfig win;
+    win.id = 1;
+    win.title = "Main";
+    cfg.windows.push_back(win);
+
+    UIEditorWindow editor(cfg, "");
+    const auto avail = editor.GetAvailableElementTypes();
+    EXPECT_NE(std::find(avail.begin(), avail.end(), "group"), avail.end());
+
+    // Add group (flat 0) and top-level text (flat 1)
+    ASSERT_TRUE(editor.ConfirmAddElement("group"));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 0);
+    editor.GetSelectedElement()->rect = {0.20f, 0.10f, 0.40f, 0.30f};
+
+    ASSERT_TRUE(editor.ConfirmAddElement("user_text"));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+    editor.GetSelectedElement()->rect = {0.25f, 0.15f, 0.20f, 0.08f};
+
+    // Move top-level text (flat 1) into group (flat 0), preserving screen position
+    ASSERT_TRUE(editor.MoveElementToGroup(1, 0));
+    EXPECT_EQ(editor.GetActiveElements().size(), 1u);
+    ASSERT_EQ(editor.GetActiveElements()[0].elements.size(), 1u);
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+    EXPECT_NEAR(editor.GetActiveElements()[0].elements[0].rect[0], 0.05f, 1e-5f);
+    EXPECT_NEAR(editor.GetActiveElements()[0].elements[0].rect[1], 0.05f, 1e-5f);
+
+    // Add a second child directly into group (flat 0)
+    ASSERT_TRUE(editor.ConfirmAddElement("game_timer", 0));
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 2);
+    ASSERT_EQ(editor.GetActiveElements()[0].elements.size(), 2u);
+
+    // Move second child up within the group
+    editor.MoveSelectedElementUp();
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+    EXPECT_EQ(editor.GetActiveElements()[0].elements[0].type, "game_timer");
+    EXPECT_EQ(editor.GetActiveElements()[0].elements[1].type, "user_text");
+
+    // Deleting child removes only that child from group
+    editor.DeleteSelectedElement();
+    ASSERT_EQ(editor.GetActiveElements()[0].elements.size(), 1u);
+    EXPECT_EQ(editor.GetActiveElements()[0].elements[0].type, "user_text");
+
+    // Undo restores deleted child
+    EXPECT_TRUE(editor.Undo());
+    ASSERT_EQ(editor.GetActiveElements()[0].elements.size(), 2u);
+
+    // Move child back out to top-level
+    ASSERT_TRUE(editor.MoveElementToGroup(1, -1));
+    EXPECT_EQ(editor.GetActiveElements().size(), 2u);
+    EXPECT_EQ(editor.GetActiveElements()[0].elements.size(), 1u);
+
+    // Cannot move group into itself or its own descendant
+    EXPECT_FALSE(editor.MoveElementToGroup(0, 0));
+}

@@ -664,3 +664,23 @@ TEST_F(ElementPropertyInspectorTest, RenderMultiWithGroupTranslationWithoutCrash
     ImGui::End();
     ImGui::Render();
 }
+
+TEST_F(ElementPropertyInspectorTest, RenderGroupElementInspectorWithoutCrashing) {
+    ElementPropertyInspector inspector;
+    UIConfig ui_config;
+    ElementConfig group;
+    group.type = "group";
+    group.rect = {0.10f, 0.20f, 0.50f, 0.40f};
+    group.background.enabled = true;
+    group.background.color = "#223344";
+    group.border.thickness = 0.005f;
+    group.padding = {0.01f, 0.01f, 0.01f, 0.01f};
+    group.margin = {0.01f, 0.01f, 0.01f, 0.01f};
+
+    ImGui::NewFrame();
+    if (ImGui::Begin("InspectorHost")) {
+        inspector.Render(group, ui_config);
+    }
+    ImGui::End();
+    ImGui::Render();
+}

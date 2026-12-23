@@ -634,6 +634,11 @@ static ElementConfig ParseElementNode(const YAML::Node& node) {
         el.border_ball_pulse_speed = std::max(
             0.0f, node["ball_pulse_speed"].as<float>());
     }
+    if (node["elements"] && node["elements"].IsSequence()) {
+        for (const auto& child_node : node["elements"]) {
+            el.elements.push_back(ParseElementNode(child_node));
+        }
+    }
     return el;
 }
 
@@ -957,6 +962,13 @@ static void EmitElementNode(YAML::Emitter& out, const ElementConfig& el) {
     if (el.text_border_size.has_value()) {
         out << YAML::Key << "text_border_size" << YAML::Value
             << *el.text_border_size;
+    }
+    if (!el.elements.empty()) {
+        out << YAML::Key << "elements" << YAML::Value << YAML::BeginSeq;
+        for (const auto& child : el.elements) {
+            EmitElementNode(out, child);
+        }
+        out << YAML::EndSeq;
     }
     if (el.text_tint_team_color.has_value()) {
         out << YAML::Key << "text_tint_team_color" << YAML::Value

@@ -447,6 +447,13 @@ A team roster component.
 
 An event scroller component.
 
+### Group
+
+A container element (`group`) that supports position, dimensions, background,
+border, padding, and margin, and can contain any number of child elements
+(`elements`). Child elements' `x` and `y` positions are relative to the `x`
+and `y` of the group they belong to.
+
 ## Render elements within templates
 
 These elements are only available within certain templates:
@@ -1045,7 +1052,9 @@ with template".
 
 There is also a list box with all elements in the current window. Clicking an
 element selects it, highlights it in the window, and shows all its properties
-for editing. Holding `Ctrl` while clicking elements in the list toggles
+for editing. Children of a `group` element are listed underneath the group,
+indented by 2 more spaces per nesting level, and can be added to a group or
+moved between groups via **Parent Group**. Holding `Ctrl` while clicking elements in the list toggles
 multi-selection: all selected elements are highlighted in the preview window,
 dragging any selected element moves all selected elements by the same offset,
 and entering a value in any property input field assigns that value to all

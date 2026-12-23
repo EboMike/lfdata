@@ -1189,6 +1189,69 @@ TEST(ConfigSerializerTest, RoundTripsSoundMixesAndFeedVolumes) {
     std::filesystem::remove(cfg_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripGroupElementWithNestedChildren) {
+    UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Group Scene";
+
+    ElementConfig group;
+    group.type = "group";
+    group.name = "hud_group";
+    group.rect = {0.10f, 0.20f, 0.50f, 0.40f};
+    group.padding = {0.01f, 0.01f, 0.02f, 0.02f};
+    group.margin = {0.005f, 0.005f, 0.005f, 0.005f};
+    group.background.enabled = true;
+    group.background.color = "#112233";
+    group.border.color = "#ffaa00";
+    group.border.thickness = 0.004f;
+
+    ElementConfig child_text;
+    child_text.type = "user_text";
+    child_text.rect = {0.05f, 0.06f, 0.30f, 0.08f};
+    child_text.text = "Inside Group";
+
+    ElementConfig nested_group;
+    nested_group.type = "group";
+    nested_group.rect = {0.02f, 0.15f, 0.25f, 0.15f};
+
+    ElementConfig grandchild;
+    grandchild.type = "user_image";
+    grandchild.rect = {0.01f, 0.02f, 0.10f, 0.10f};
+    grandchild.image_file = "assets/icon.png";
+    nested_group.elements.push_back(grandchild);
+
+    group.elements.push_back(child_text);
+    group.elements.push_back(nested_group);
+    scene.elements.push_back(group);
+    ui.scenes.push_back(scene);
+
+    const std::string ui_path = "test_group_roundtrip_ui.yaml";
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err)) << err;
+    ASSERT_EQ(loaded.scenes.size(), 1u);
+    ASSERT_EQ(loaded.scenes[0].elements.size(), 1u);
+    const auto& loaded_group = loaded.scenes[0].elements[0];
+    EXPECT_EQ(loaded_group.type, "group");
+    EXPECT_EQ(loaded_group.name, "hud_group");
+    EXPECT_FLOAT_EQ(loaded_group.rect[0], 0.10f);
+    EXPECT_FLOAT_EQ(loaded_group.rect[1], 0.20f);
+    EXPECT_TRUE(loaded_group.background.enabled);
+    EXPECT_EQ(loaded_group.background.color, "#112233");
+    EXPECT_FLOAT_EQ(loaded_group.border.thickness, 0.004f);
+    ASSERT_EQ(loaded_group.elements.size(), 2u);
+    EXPECT_EQ(loaded_group.elements[0].type, "user_text");
+    EXPECT_EQ(loaded_group.elements[0].text, "Inside Group");
+    EXPECT_EQ(loaded_group.elements[1].type, "group");
+    ASSERT_EQ(loaded_group.elements[1].elements.size(), 1u);
+    EXPECT_EQ(loaded_group.elements[1].elements[0].image_file, "assets/icon.png");
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

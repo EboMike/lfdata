@@ -2013,6 +2013,7 @@ void ElementPropertyInspector::RenderBackgroundControls(
         element.type == "game_scorecard" ||
         element.type == "team_scorecard" ||
         element.type == "team_roster" ||
+        element.type == "group" ||
         IsTextualElementType(element.type));
 
     if (element.type == "game_scorecard") {

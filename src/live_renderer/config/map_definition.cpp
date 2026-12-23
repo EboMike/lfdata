@@ -70,6 +70,12 @@ const ElementConfig* MapDefinition::FindTargetUserImage(
             el.name == image_name) {
             return &el;
         }
+        if (!el.elements.empty()) {
+            if (const ElementConfig* found =
+                    FindTargetUserImage(el.elements, image_name)) {
+                return found;
+            }
+        }
     }
     return nullptr;
 }

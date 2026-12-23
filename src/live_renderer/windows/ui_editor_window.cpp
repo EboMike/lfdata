@@ -259,11 +259,18 @@ void UIEditorWindow::ClickPreviousWindow() {
 
 void UIEditorWindow::ClickAddElement() {
     add_element_type_index_ = 0;
+    add_element_target_group_index_ = -1;
+    if (const ElementConfig* sel = GetSelectedElement();
+        sel != nullptr && sel->type == "group") {
+        add_element_target_group_index_ = selected_element_index_;
+    }
     show_add_element_modal_ = true;
     pending_open_add_element_ = true;
 }
 
-bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
+bool UIEditorWindow::ConfirmAddElement(
+    const std::string& type_name,
+    int target_group_flat_index) {
     if (type_name.empty()) return false;
 
     UndoEntry pre_snapshot = CaptureUndoSnapshot();
@@ -276,26 +283,42 @@ bool UIEditorWindow::ConfirmAddElement(const std::string& type_name) {
         el.rect = {0.05f, 0.25f, 0.40f, 0.25f};
     } else if (type_name == "player_hud" || type_name == "player_hud_border") {
         el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    } else if (type_name == "group") {
+        el.rect = {0.05f, 0.05f, 0.40f, 0.30f};
     } else {
         el.rect = {0.05f, 0.05f, 0.40f, 0.10f};
     }
 
+    auto& active_elements = GetActiveElements();
+    bool has_container = false;
     if (selected_template_id_ < 0) {
-        if (SceneConfig* scene = GetActiveScene()) {
-            scene->elements.push_back(el);
-            SetSelectedElementIndex(
-                static_cast<int>(scene->elements.size()) - 1);
-        }
+        has_container = (GetActiveScene() != nullptr);
     } else {
-        auto it = std::find_if(
-            ui_config_.templates.begin(),
-            ui_config_.templates.end(),
-            [this](const TemplateConfig& t) { return t.id == selected_template_id_; });
-        if (it != ui_config_.templates.end()) {
-            it->elements.push_back(el);
-            SetSelectedElementIndex(
-                static_cast<int>(it->elements.size()) - 1);
+        has_container = (GetActiveTemplate() != nullptr);
+    }
+    if (has_container) {
+        const ElementConfig* added_ptr = nullptr;
+        auto flat = FlattenElements(active_elements);
+        if (target_group_flat_index >= 0 &&
+            target_group_flat_index < static_cast<int>(flat.size()) &&
+            flat[target_group_flat_index].element->type == "group") {
+            auto& target_children =
+                flat[target_group_flat_index].element->elements;
+            target_children.push_back(el);
+            added_ptr = &target_children.back();
+        } else {
+            active_elements.push_back(el);
+            added_ptr = &active_elements.back();
         }
+        const auto new_flat = FlattenElements(active_elements);
+        int new_idx = -1;
+        for (int i = 0; i < static_cast<int>(new_flat.size()); ++i) {
+            if (new_flat[i].element == added_ptr) {
+                new_idx = i;
+                break;
+            }
+        }
+        SetSelectedElementIndex(new_idx);
     }
     PushUndoSnapshot(std::move(pre_snapshot));
 
@@ -1378,6 +1401,47 @@ void UIEditorWindow::RenderModals() {
             }
             ImGui::SetNextItemWidth(300.0f);
             ImGui::Combo("##el_type", &add_element_type_index_, type_ptrs.data(), static_cast<int>(type_ptrs.size()));
+
+            const auto flat = FlattenElements(GetActiveElements());
+            std::vector<int> group_flat_indices;
+            std::vector<std::string> group_labels;
+            group_flat_indices.push_back(-1);
+            group_labels.push_back("(None - Top Level)");
+            for (int i = 0; i < static_cast<int>(flat.size()); ++i) {
+                if (flat[i].element->type == "group") {
+                    std::string label = std::string(static_cast<size_t>(flat[i].depth * 2), ' ') +
+                        "#" + std::to_string(i + 1) + ": group";
+                    if (!flat[i].element->name.empty()) {
+                        label += " <" + flat[i].element->name + ">";
+                    }
+                    group_flat_indices.push_back(i);
+                    group_labels.push_back(std::move(label));
+                }
+            }
+            if (group_flat_indices.size() > 1) {
+                int selected_group_combo = 0;
+                for (int gi = 0; gi < static_cast<int>(group_flat_indices.size()); ++gi) {
+                    if (group_flat_indices[gi] == add_element_target_group_index_) {
+                        selected_group_combo = gi;
+                        break;
+                    }
+                }
+                std::vector<const char*> group_ptrs;
+                group_ptrs.reserve(group_labels.size());
+                for (const auto& gl : group_labels) {
+                    group_ptrs.push_back(gl.c_str());
+                }
+                ImGui::Spacing();
+                ImGui::TextUnformatted("Parent Group:");
+                ImGui::SetNextItemWidth(300.0f);
+                if (ImGui::Combo("##el_parent_group", &selected_group_combo,
+                                 group_ptrs.data(), static_cast<int>(group_ptrs.size()))) {
+                    add_element_target_group_index_ =
+                        group_flat_indices[selected_group_combo];
+                }
+            } else {
+                add_element_target_group_index_ = -1;
+            }
         }
 
         ImGui::Spacing();
@@ -1386,7 +1450,9 @@ void UIEditorWindow::RenderModals() {
 
         if (!avail_types.empty()) {
             if (ImGui::Button("Add", ImVec2(120.0f, 0.0f))) {
-                if (ConfirmAddElement(avail_types[add_element_type_index_])) {
+                if (ConfirmAddElement(
+                        avail_types[add_element_type_index_],
+                        add_element_target_group_index_)) {
                     ImGui::CloseCurrentPopup();
                 }
             }

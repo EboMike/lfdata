@@ -42,21 +42,22 @@ int UIEditorInteraction::FindHitElementIndex(
     int win_h,
     float ref_w,
     float ref_h) {
-    if (win_w <= 0 || win_h <= 0 || elements.empty()) {
+    const auto flat = FlattenElements(elements);
+    if (win_w <= 0 || win_h <= 0 || flat.empty()) {
         return -1;
     }
 
     // Sort element indices by z_position ascending (render order)
     std::vector<size_t> ordered_indices;
-    ordered_indices.reserve(elements.size());
-    for (size_t i = 0; i < elements.size(); ++i) {
+    ordered_indices.reserve(flat.size());
+    for (size_t i = 0; i < flat.size(); ++i) {
         ordered_indices.push_back(i);
     }
     std::stable_sort(
         ordered_indices.begin(),
         ordered_indices.end(),
-        [&elements](size_t a, size_t b) {
-            return elements[a].z_position < elements[b].z_position;
+        [&flat](size_t a, size_t b) {
+            return flat[a].element->z_position < flat[b].element->z_position;
         });
 
     // Check from top to bottom (highest Z on top)
@@ -69,10 +70,11 @@ int UIEditorInteraction::FindHitElementIndex(
     for (auto it = ordered_indices.rbegin();
          it != ordered_indices.rend(); ++it) {
         const size_t idx = *it;
-        const auto& el = elements[idx];
+        const auto& entry = flat[idx];
+        const auto& el = *entry.element;
         const std::array<float, 4> content_px{
-            el.rect[0] * unit_w,
-            el.rect[1] * unit_h,
+            (entry.parent_x + el.rect[0]) * unit_w,
+            (entry.parent_y + el.rect[1]) * unit_h,
             el.rect[2] * unit_w,
             el.rect[3] * unit_h
         };
@@ -123,7 +125,8 @@ bool UIEditorInteraction::HandleMouseDown(
     int& in_out_primary_index,
     float ref_w,
     float ref_h) {
-    if (win_w <= 0 || win_h <= 0 || elements.empty()) {
+    const auto flat = FlattenElements(elements);
+    if (win_w <= 0 || win_h <= 0 || flat.empty()) {
         drag_mode_ = DragMode::None;
         drag_anchor_index_ = -1;
         return false;
@@ -138,10 +141,11 @@ bool UIEditorInteraction::HandleMouseDown(
         ? ref_h
         : static_cast<float>(win_h);
 
-    auto get_ext_px = [&](const ElementConfig& el) {
+    auto get_ext_px = [&](const FlattenedElementEntry& entry) {
+        const auto& el = *entry.element;
         const std::array<float, 4> content_px{
-            el.rect[0] * unit_w,
-            el.rect[1] * unit_h,
+            (entry.parent_x + el.rect[0]) * unit_w,
+            (entry.parent_y + el.rect[1]) * unit_h,
             el.rect[2] * unit_w,
             el.rect[3] * unit_h
         };
@@ -149,13 +153,13 @@ bool UIEditorInteraction::HandleMouseDown(
             content_px, el.padding, el.margin, unit_w, unit_h);
     };
 
-    const int elem_count = static_cast<int>(elements.size());
+    const int elem_count = static_cast<int>(flat.size());
 
     // 1. Resize handle is active when a single element is selected.
     if (in_out_selected_indices.size() == 1) {
         const int idx = in_out_selected_indices.front();
         if (idx >= 0 && idx < elem_count) {
-            const auto sel_ext_px = get_ext_px(elements[idx]);
+            const auto sel_ext_px = get_ext_px(flat[idx]);
             if (IsPointInResizeHandle(mx, my, sel_ext_px)) {
                 drag_mode_ = DragMode::Resize;
                 drag_anchor_index_ = idx;
@@ -170,14 +174,14 @@ bool UIEditorInteraction::HandleMouseDown(
         if (idx < 0 || idx >= elem_count) {
             return false;
         }
-        const auto ext_px = get_ext_px(elements[idx]);
+        const auto ext_px = get_ext_px(flat[idx]);
         if (!IsPointInRect(mx, my, ext_px)) {
             return false;
         }
         drag_mode_ = DragMode::Move;
         drag_anchor_index_ = idx;
-        drag_offset_x_ = mx - elements[idx].rect[0] * unit_w;
-        drag_offset_y_ = my - elements[idx].rect[1] * unit_h;
+        drag_offset_x_ = mx - (flat[idx].parent_x + flat[idx].element->rect[0]) * unit_w;
+        drag_offset_y_ = my - (flat[idx].parent_y + flat[idx].element->rect[1]) * unit_h;
         return true;
     };
 
@@ -201,12 +205,12 @@ bool UIEditorInteraction::HandleMouseDown(
     // 3. Otherwise, clicking on an unselected element selects only that element.
     int hit = FindHitElementIndex(
         mx, my, elements, win_w, win_h, ref_w, ref_h);
-    if (hit >= 0) {
+    if (hit >= 0 && hit < elem_count) {
         in_out_selected_indices = {hit};
         in_out_primary_index = hit;
-        const auto& hit_el = elements[hit];
-        const float el_x = hit_el.rect[0] * unit_w;
-        const float el_y = hit_el.rect[1] * unit_h;
+        const auto& hit_entry = flat[hit];
+        const float el_x = (hit_entry.parent_x + hit_entry.element->rect[0]) * unit_w;
+        const float el_y = (hit_entry.parent_y + hit_entry.element->rect[1]) * unit_h;
 
         drag_mode_ = DragMode::Move;
         drag_anchor_index_ = hit;
@@ -258,7 +262,8 @@ bool UIEditorInteraction::HandleMouseMove(
     if (drag_mode_ == DragMode::None || win_w <= 0 || win_h <= 0) {
         return false;
     }
-    const int elem_count = static_cast<int>(elements.size());
+    auto flat = FlattenElements(elements);
+    const int elem_count = static_cast<int>(flat.size());
     int anchor_idx = drag_anchor_index_;
     if (anchor_idx < 0 || anchor_idx >= elem_count) {
         anchor_idx = primary_index;
@@ -279,21 +284,37 @@ bool UIEditorInteraction::HandleMouseMove(
         : static_cast<float>(win_h);
 
     if (drag_mode_ == DragMode::Move) {
-        const auto& anchor = elements[anchor_idx];
+        const auto& anchor_entry = flat[anchor_idx];
         const float new_px_x = mx - drag_offset_x_;
         const float new_px_y = my - drag_offset_y_;
 
-        const float new_rel_x = new_px_x / unit_w;
-        const float new_rel_y = new_px_y / unit_h;
+        const float new_abs_rel_x = new_px_x / unit_w;
+        const float new_abs_rel_y = new_px_y / unit_h;
 
-        const float dx = new_rel_x - anchor.rect[0];
-        const float dy = new_rel_y - anchor.rect[1];
+        const float dx = new_abs_rel_x -
+            (anchor_entry.parent_x + anchor_entry.element->rect[0]);
+        const float dy = new_abs_rel_y -
+            (anchor_entry.parent_y + anchor_entry.element->rect[1]);
+
+        auto has_selected_ancestor = [&](int idx) -> bool {
+            int p = flat[idx].parent_flat_index;
+            while (p >= 0) {
+                if (std::find(
+                        selected_indices.begin(),
+                        selected_indices.end(),
+                        p) != selected_indices.end()) {
+                    return true;
+                }
+                p = flat[p].parent_flat_index;
+            }
+            return false;
+        };
 
         bool moved_any = false;
         for (int idx : selected_indices) {
-            if (idx >= 0 && idx < elem_count) {
-                elements[idx].rect[0] += dx;
-                elements[idx].rect[1] += dy;
+            if (idx >= 0 && idx < elem_count && !has_selected_ancestor(idx)) {
+                flat[idx].element->rect[0] += dx;
+                flat[idx].element->rect[1] += dy;
                 moved_any = true;
             }
         }
@@ -301,9 +322,10 @@ bool UIEditorInteraction::HandleMouseMove(
     }
 
     if (drag_mode_ == DragMode::Resize) {
-        auto& el = elements[anchor_idx];
-        float el_px_x = el.rect[0] * unit_w;
-        float el_px_y = el.rect[1] * unit_h;
+        const auto& entry = flat[anchor_idx];
+        auto& el = *entry.element;
+        float el_px_x = (entry.parent_x + el.rect[0]) * unit_w;
+        float el_px_y = (entry.parent_y + el.rect[1]) * unit_h;
 
         const float extra_w =
             (el.padding.right + el.margin.right) * unit_w;

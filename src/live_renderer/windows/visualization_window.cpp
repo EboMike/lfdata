@@ -719,14 +719,19 @@ RenderBatch VisualizationWindow::GenerateBatch(
 
     // If elements are highlighted (e.g. selected in UI Editor), append
     // orange rectangle outline around bounds (unfilled).
+    const auto flat_elements = FlattenElements(active_elements);
     const bool show_resize_handle = (highlight_element_indices.size() == 1);
     for (int highlight_element_index : highlight_element_indices) {
         if (highlight_element_index < 0 ||
-            highlight_element_index >= static_cast<int>(active_elements.size())) {
+            highlight_element_index >= static_cast<int>(flat_elements.size())) {
             continue;
         }
-        const auto& el = active_elements[highlight_element_index];
-        const auto content_px = RelativeToPixelRect(el.rect);
+        const auto& entry = flat_elements[highlight_element_index];
+        const auto& el = *entry.element;
+        std::array<float, 4> abs_rect = el.rect;
+        abs_rect[0] += entry.parent_x;
+        abs_rect[1] += entry.parent_y;
+        const auto content_px = RelativeToPixelRect(abs_rect);
         const auto px = ComputeExtentsPixelRect(el, content_px);
 
         // 2px wide orange border outline around bounds
@@ -1096,6 +1101,24 @@ void VisualizationWindow::GenerateElementCommands(
         ApplyFitSettings(cmd, resolved_el);
         cmd.is_feed = true;
         batch.commands.push_back(cmd);
+    } else if (resolved_el.type == "group") {
+        std::vector<const ElementConfig*> ordered_children;
+        ordered_children.reserve(resolved_el.elements.size());
+        for (const auto& child : resolved_el.elements) {
+            ordered_children.push_back(&child);
+        }
+        std::stable_sort(
+            ordered_children.begin(),
+            ordered_children.end(),
+            [](const ElementConfig* a, const ElementConfig* b) {
+                return a->z_position < b->z_position;
+            });
+        for (const auto* child : ordered_children) {
+            ElementConfig child_abs = *child;
+            child_abs.rect[0] += resolved_el.rect[0];
+            child_abs.rect[1] += resolved_el.rect[1];
+            GenerateElementCommands(child_abs, state, current_time_ms, batch);
+        }
     } else if (resolved_el.type == "team_scorecard") {
         if (resolved_team_id > 0) {
             GenerateTeamScorecardCommands(
