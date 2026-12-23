@@ -257,7 +257,9 @@ settings for the active game:
   assigning the first two focus player slots.
 * **Windows**: Lists every configured window. Any window with more than one
   eligible scene provides a dropdown to switch which scene renders in that
-  window live.
+  window live. Underneath each window's scene selection, every `feed` element
+  in the active scene is shown with a dropdown to choose which feed source is
+  displayed in it.
 * **Audio** — **Sound Mix**: Dropdown listing saved sound mixes. Selecting a
   mix linearly fades every feed's audio volume to that mix's levels over 1
   second.

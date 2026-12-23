@@ -50,6 +50,7 @@ public:
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
         std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
         std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
+        std::function<void(const UIConfig& ui_config)> on_ui_config_changed;
         std::function<void(const std::vector<AutomationConfig>& automations)> on_automations_changed;
         std::function<void(const SoundMixConfig& mix)> on_sound_mix_selected;
         std::function<void()> on_color_profiles_changed;
@@ -230,6 +231,30 @@ public:
      * @brief Selects an eligible scene to render in the given window.
      */
     bool SelectWindowScene(size_t window_index, int scene_id);
+
+    /**
+     * @brief Summary of a feed element in a window's active scene.
+     */
+    struct SceneFeedElementInfo {
+        int flat_index = -1;
+        std::string label;
+        std::string feed_name;
+    };
+
+    /**
+     * @brief Returns all feed elements in the given window's active scene.
+     */
+    std::vector<SceneFeedElementInfo> GetWindowSceneFeedElements(
+        size_t window_index) const;
+
+    /**
+     * @brief Updates the feed source displayed by a feed element in the
+     *        given window's active scene.
+     */
+    bool SelectWindowFeedElementSource(
+        size_t window_index,
+        int element_flat_index,
+        const std::string& feed_name);
 
     void SetCallerDirectory(const std::string& dir) { caller_dir_ = dir; }
     const std::string& GetCallerDirectory() const { return caller_dir_; }

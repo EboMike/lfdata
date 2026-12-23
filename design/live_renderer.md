@@ -856,7 +856,10 @@ Underneath, it has buttons with the following options:
   **Windows** section lists every configured window; whenever a window has more
   than one eligible scene (`WindowConfig::eligible_scene_ids`), a scene dropdown
   allows live switching of that window's rendered scene via
-  `WindowManager::SwitchWindowScene()`. Below that, an **Audio** section provides a
+  `WindowManager::SwitchWindowScene()`. Underneath the scene selection for each
+  window, every `feed` element in that window's active scene is listed with a
+  dropdown to select which configured feed source (`ElementConfig::feed_name`)
+  is displayed in it. Below that, an **Audio** section provides a
   **Sound Mix** dropdown (selecting a saved `SoundMixConfig` fades every feed's
   volume linearly over 1 second via `AudioMixer::FadeStreamVolume()`) and an
   **Output Device** dropdown

@@ -223,7 +223,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.175");
+        MainControlWindow::GetApplicationVersion(), "0.1.176");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1547,4 +1547,90 @@ TEST(MainControlWindowTest, ColorCorrectionProfilesAndCubePersistence) {
     win.CloseColorCorrectionDialog();
     EXPECT_FALSE(win.IsColorCorrectionDialogOpen());
     std::filesystem::remove_all(test_dir);
+}
+
+TEST(MainControlWindowTest, StreamControlListsAndAssignsWindowSceneFeedElements) {
+    GlobalConfig global_cfg;
+    FeedConfig cam1;
+    cam1.name = "Arena Cam 1";
+    cam1.url = "rtsp://127.0.0.1:8554/cam1";
+    FeedConfig cam2;
+    cam2.name = "Arena Cam 2";
+    cam2.url = "rtsp://127.0.0.1:8554/cam2";
+    global_cfg.feeds = {cam1, cam2};
+
+    UIConfig ui_cfg;
+    SceneConfig scene1;
+    scene1.id = 1;
+    scene1.name = "Main Scene";
+
+    ElementConfig top_feed;
+    top_feed.type = "feed";
+    top_feed.name = "Primary Feed";
+    top_feed.feed_name = "Arena Cam 1";
+    scene1.elements.push_back(top_feed);
+
+    ElementConfig group;
+    group.type = "group";
+    ElementConfig nested_feed;
+    nested_feed.type = "feed";
+    nested_feed.feed_container_name = "PiP Container";
+    group.elements.push_back(nested_feed);
+    scene1.elements.push_back(group);
+
+    ElementConfig text_el;
+    text_el.type = "user_text";
+    text_el.text = "Not a feed";
+    scene1.elements.push_back(text_el);
+
+    SceneConfig scene2;
+    scene2.id = 2;
+    scene2.name = "Alt Scene";
+    ElementConfig alt_feed;
+    alt_feed.type = "feed";
+    scene2.elements.push_back(alt_feed);
+
+    ui_cfg.scenes = {scene1, scene2};
+
+    WindowConfig wcfg;
+    wcfg.id = 1;
+    wcfg.title = "Main Window";
+    wcfg.scene_id = 1;
+    wcfg.eligible_scene_ids = {1, 2};
+    ui_cfg.windows.push_back(wcfg);
+
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow win("test_ctrl_cfg.yaml", global_cfg, ui_cfg, store, client);
+
+    int ui_changed_count = 0;
+    win.SetCallbacks({
+        .on_ui_config_changed = [&](const UIConfig&) { ++ui_changed_count; }
+    });
+
+    const auto feeds_s1 = win.GetWindowSceneFeedElements(0);
+    ASSERT_EQ(feeds_s1.size(), 2u);
+    EXPECT_EQ(feeds_s1[0].flat_index, 0);
+    EXPECT_EQ(feeds_s1[0].label, "Primary Feed");
+    EXPECT_EQ(feeds_s1[0].feed_name, "Arena Cam 1");
+    EXPECT_EQ(feeds_s1[1].flat_index, 2);
+    EXPECT_EQ(feeds_s1[1].label, "PiP Container");
+    EXPECT_EQ(feeds_s1[1].feed_name, "");
+
+    ASSERT_TRUE(win.SelectWindowFeedElementSource(0, 2, "Arena Cam 2"));
+    EXPECT_EQ(ui_changed_count, 1);
+    EXPECT_EQ(ui_cfg.scenes[0].elements[1].elements[0].feed_name, "Arena Cam 2");
+
+    // Selecting non-feed index fails cleanly
+    EXPECT_FALSE(win.SelectWindowFeedElementSource(0, 1, "Arena Cam 1"));
+
+    // Switching to scene 2 updates the listed feed elements
+    ASSERT_TRUE(win.SelectWindowScene(0, 2));
+    const auto feeds_s2 = win.GetWindowSceneFeedElements(0);
+    ASSERT_EQ(feeds_s2.size(), 1u);
+    EXPECT_EQ(feeds_s2[0].label, "Feed #1");
+    ASSERT_TRUE(win.SelectWindowFeedElementSource(0, 0, "Arena Cam 1"));
+    EXPECT_EQ(ui_changed_count, 2);
+    EXPECT_EQ(ui_cfg.scenes[1].elements[0].feed_name, "Arena Cam 1");
 }

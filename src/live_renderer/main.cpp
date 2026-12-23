@@ -395,6 +395,11 @@ int main(int argc, char* argv[]) {
         .on_window_scene_selected = [&](size_t window_index, int scene_id) {
             window_manager.SwitchWindowScene(window_index, scene_id);
         },
+        .on_ui_config_changed = [&](const live_renderer::UIConfig& updated_ui) {
+            window_manager.SyncWithConfig(updated_ui);
+            live_renderer::ConfigSerializer::SaveUIConfig(
+                global_cfg.ui_config_file, updated_ui);
+        },
         .on_automations_changed = [&](const std::vector<live_renderer::AutomationConfig>&) {
             live_renderer::ConfigSerializer::SaveUIConfig(
                 global_cfg.ui_config_file, ui_cfg);

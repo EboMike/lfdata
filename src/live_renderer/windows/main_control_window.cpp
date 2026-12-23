@@ -1628,6 +1628,70 @@ bool MainControlWindow::SelectWindowScene(size_t window_index, int scene_id) {
     return true;
 }
 
+std::vector<MainControlWindow::SceneFeedElementInfo>
+MainControlWindow::GetWindowSceneFeedElements(size_t window_index) const {
+    std::vector<SceneFeedElementInfo> result;
+    if (window_index >= ui_config_.windows.size()) {
+        return result;
+    }
+    const SceneConfig* scene =
+        ui_config_.FindScene(ui_config_.windows[window_index].scene_id);
+    if (!scene) {
+        return result;
+    }
+    const auto flat = FlattenElements(scene->elements);
+    int feed_ordinal = 0;
+    for (int i = 0; i < static_cast<int>(flat.size()); ++i) {
+        const ElementConfig* el = flat[i].element;
+        if (!el || el->type != "feed") {
+            continue;
+        }
+        ++feed_ordinal;
+        SceneFeedElementInfo info;
+        info.flat_index = i;
+        if (!el->name.empty()) {
+            info.label = el->name;
+        } else if (!el->feed_container_name.empty()) {
+            info.label = el->feed_container_name;
+        } else {
+            info.label = "Feed #" + std::to_string(feed_ordinal);
+        }
+        info.feed_name = el->feed_name;
+        result.push_back(std::move(info));
+    }
+    return result;
+}
+
+bool MainControlWindow::SelectWindowFeedElementSource(
+    size_t window_index,
+    int element_flat_index,
+    const std::string& feed_name) {
+    if (window_index >= ui_config_.windows.size()) {
+        return false;
+    }
+    SceneConfig* scene =
+        ui_config_.FindScene(ui_config_.windows[window_index].scene_id);
+    if (!scene) {
+        return false;
+    }
+    auto flat = FlattenElements(scene->elements);
+    if (element_flat_index < 0 ||
+        element_flat_index >= static_cast<int>(flat.size())) {
+        return false;
+    }
+    ElementConfig* el = flat[element_flat_index].element;
+    if (!el || el->type != "feed") {
+        return false;
+    }
+    if (el->feed_name != feed_name) {
+        el->feed_name = feed_name;
+        if (callbacks_.on_ui_config_changed) {
+            callbacks_.on_ui_config_changed(ui_config_);
+        }
+    }
+    return true;
+}
+
 void MainControlWindow::RenderWindowSceneSelectors() {
     ImGui::TextUnformatted("Windows");
     ImGui::Spacing();
@@ -1675,6 +1739,44 @@ void MainControlWindow::RenderWindowSceneSelectors() {
                 : ("#" + std::to_string(sole->id) + ": " + sole->name);
             ImGui::SameLine();
             ImGui::TextDisabled("- %s", sole_label.c_str());
+        }
+
+        const auto feed_elements = GetWindowSceneFeedElements(i);
+        if (!feed_elements.empty()) {
+            ImGui::Indent(16.0f);
+            for (const auto& fe : feed_elements) {
+                ImGui::PushID(fe.flat_index);
+                ImGui::Text("%s:", fe.label.c_str());
+                ImGui::SameLine();
+                const std::string preview =
+                    fe.feed_name.empty() ? "(None)" : fe.feed_name;
+                ImGui::SetNextItemWidth(200.0f);
+                if (ImGui::BeginCombo("##FeedSource", preview.c_str())) {
+                    const bool none_selected = fe.feed_name.empty();
+                    if (ImGui::Selectable("(None)", none_selected)) {
+                        SelectWindowFeedElementSource(i, fe.flat_index, "");
+                    }
+                    if (none_selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    for (const auto& feed : global_config_.feeds) {
+                        if (feed.name.empty()) {
+                            continue;
+                        }
+                        const bool is_selected = (fe.feed_name == feed.name);
+                        if (ImGui::Selectable(feed.name.c_str(), is_selected)) {
+                            SelectWindowFeedElementSource(
+                                i, fe.flat_index, feed.name);
+                        }
+                        if (is_selected) {
+                            ImGui::SetItemDefaultFocus();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::PopID();
+            }
+            ImGui::Unindent(16.0f);
         }
         ImGui::PopID();
     }
