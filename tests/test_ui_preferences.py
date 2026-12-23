@@ -69,3 +69,21 @@ def test_ui_preferences_load_missing_or_invalid(tmp_path: Path) -> None:
     fallback_prefs = UIPreferences.load(corrupt_file)
     assert fallback_prefs == UIPreferences()
 
+
+def test_ui_preferences_video_fields(tmp_path: Path) -> None:
+    pref_file = tmp_path / 'prefs_video.json'
+    prefs = UIPreferences(
+        most_recent_video='gopro.mp4',
+        video_offset_ms=20240,
+    )
+    assert prefs.to_dict() == {
+        'most_recent_video': 'gopro.mp4',
+        'video_offset_ms': 20240,
+    }
+    prefs.save(pref_file)
+    loaded = UIPreferences.load(pref_file)
+    assert loaded.most_recent_video == 'gopro.mp4'
+    assert loaded.video_offset_ms == 20240
+
+    bad = UIPreferences.from_dict({'video_offset_ms': 'invalid'})
+    assert bad.video_offset_ms == 0

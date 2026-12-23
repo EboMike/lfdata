@@ -34,6 +34,9 @@ The screen is divided into three parts:
     visible. It is created in-memory or by invoking the `lfdata` executable.
 *   Bottom right: Global settings:
     *   A button to load a TDF file. This will pick a file open dialog to pick a TDF file.
+    *   Buttons to load or clear an optional background MP4 file, plus a
+        `Video Offset` (`MM:SS.mmm`, defaulting to `00:00.000`) so frame 0 of
+        the HUD aligns with that timestamp in the video.
     *   Video FPS
     *   Video width and height
     *   A list of all available UI elements. Clicking on one will select it and highlight it in

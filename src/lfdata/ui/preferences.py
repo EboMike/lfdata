@@ -28,11 +28,15 @@ class UIPreferences:
         most_recent_tdf: Optional path string to the last opened TDF file.
         most_recent_config: Optional path string to the last opened config.
         window_geometry: Optional Tkinter geometry string (e.g. '1200x800').
+        most_recent_video: Optional path string to the last opened MP4 file.
+        video_offset_ms: Saved millisecond offset for the background video.
     """
 
     most_recent_tdf: str | None = None
     most_recent_config: str | None = None
     window_geometry: str | None = None
+    most_recent_video: str | None = None
+    video_offset_ms: int = 0
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> UIPreferences:
@@ -50,11 +54,19 @@ class UIPreferences:
         tdf_val = data.get('most_recent_tdf')
         cfg_val = data.get('most_recent_config')
         geom_val = data.get('window_geometry')
+        video_val = data.get('most_recent_video')
+        raw_offset = data.get('video_offset_ms', 0)
+        try:
+            offset_ms = max(0, int(raw_offset)) if raw_offset is not None else 0
+        except (TypeError, ValueError):
+            offset_ms = 0
 
         return cls(
             most_recent_tdf=str(tdf_val) if tdf_val else None,
             most_recent_config=str(cfg_val) if cfg_val else None,
             window_geometry=str(geom_val) if geom_val else None,
+            most_recent_video=str(video_val) if video_val else None,
+            video_offset_ms=offset_ms,
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -73,6 +85,10 @@ class UIPreferences:
             result['most_recent_config'] = self.most_recent_config
         if self.window_geometry is not None:
             result['window_geometry'] = self.window_geometry
+        if self.most_recent_video is not None:
+            result['most_recent_video'] = self.most_recent_video
+        if self.video_offset_ms > 0:
+            result['video_offset_ms'] = self.video_offset_ms
         return result
 
     @classmethod
@@ -115,4 +131,3 @@ class UIPreferences:
                 json.dump(self.to_dict(), f, indent=2)
         except Exception:
             pass
-

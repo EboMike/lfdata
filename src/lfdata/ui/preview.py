@@ -16,7 +16,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 from typing import Callable
-from PIL import Image, ImageTk
+from PIL import Image, ImageOps, ImageTk
 
 from lfdata.model.constants.time import MS_PER_SECOND, SECONDS_PER_MINUTE
 from lfdata.ui.config_manager import UIConfigManager
@@ -27,6 +27,7 @@ from lfdata.ui.constants import (
     UI_PREVIEW_RENDER_BG_RGBA,
     UI_PREVIEW_TEXT_HEX,
     compute_fitted_rect,
+    resolve_config_resolution,
 )
 from lfdata.ui.preview_renderer import PreviewRenderer
 from lfdata.video.constants import (
@@ -77,6 +78,7 @@ class ImagePreview(ttk.LabelFrame):
         self._debounce_timer_id: str | None = None
         self._render_generation: int = 0
         self.last_rendered_image: Image.Image | None = None
+        self.last_rendered_bg_image: Image.Image | None = None
 
         self._create_widgets()
 
@@ -182,6 +184,18 @@ class ImagePreview(ttk.LabelFrame):
         self._update_time_label(0)
         self.update_preview()
 
+    def on_video_loaded(self) -> None:
+        """Updates slider bounds when needed and refreshes preview."""
+        has_tdf = bool(self.config_manager.game or self.config_manager.tdf_path)
+        if not has_tdf and self.config_manager.video_reader is not None:
+            self.slider.config(
+                to=float(self.config_manager.video_reader.duration_ms)
+            )
+            self.slider_var.set(0.0)
+            self.current_time_ms = 0
+            self._update_time_label(0)
+        self.update_preview()
+
     def _on_player_changed(self, event: tk.Event) -> None:
         """Triggers updates when focused player is changed.
 
@@ -259,7 +273,11 @@ class ImagePreview(ttk.LabelFrame):
 
         self._cancel_debounce_timer()
 
-        if not self.config_manager.tdf_path and not self.config_manager.game:
+        if (
+            not self.config_manager.tdf_path
+            and not self.config_manager.game
+            and not self.config_manager.video_path
+        ):
             self.lbl_image.config(
                 text='Please load a TDF file to enable preview.'
             )
@@ -334,25 +352,37 @@ class ImagePreview(ttk.LabelFrame):
             from lfdata.model.objects.game import LFGame
 
             lf_game = game if isinstance(game, LFGame) else None
-            img = self.renderer.render_frame(
-                game=lf_game,
-                tdf_path=tdf_path,
-                time_ms=time_ms,
-                config=config,
-                player_name=player_name,
-                base_cmd=base_cmd,
-                is_cancelled=lambda: gen_id != self._render_generation,
-            )
+            if lf_game is None and tdf_path is None:
+                res_w, res_h = resolve_config_resolution(config=config)
+                img: Image.Image | None = Image.new(
+                    'RGBA', (res_w, res_h), (0, 0, 0, 0)
+                )
+            else:
+                img = self.renderer.render_frame(
+                    game=lf_game,
+                    tdf_path=tdf_path,
+                    time_ms=time_ms,
+                    config=config,
+                    player_name=player_name,
+                    base_cmd=base_cmd,
+                    is_cancelled=lambda: gen_id != self._render_generation,
+                )
             if img is None or gen_id != self._render_generation:
+                return
+
+            bg_img = self.config_manager.get_video_frame_at(time_ms=time_ms)
+            if gen_id != self._render_generation:
                 return
 
             if self.async_render:
                 self.after(
                     0,
-                    lambda: self._on_render_success(img=img, gen_id=gen_id),
+                    lambda: self._on_render_success(
+                        img=img, gen_id=gen_id, bg_img=bg_img
+                    ),
                 )
             else:
-                self._on_render_success(img=img, gen_id=gen_id)
+                self._on_render_success(img=img, gen_id=gen_id, bg_img=bg_img)
         except Exception as e:
             if gen_id != self._render_generation:
                 return
@@ -367,17 +397,24 @@ class ImagePreview(ttk.LabelFrame):
             else:
                 self._on_render_error(err_msg=err_msg, gen_id=gen_id)
 
-    def _on_render_success(self, img: Image.Image, gen_id: int) -> None:
+    def _on_render_success(
+        self,
+        img: Image.Image,
+        gen_id: int,
+        bg_img: Image.Image | None = None,
+    ) -> None:
         """Displays the newly rendered frame if the generation is still current.
 
         Args:
             img: The rendered PIL image.
             gen_id: The render generation sequence ID.
+            bg_img: Optional background video frame image.
         """
         if gen_id != self._render_generation:
             return
         self.last_rendered_image = img
-        self._show_image(img)
+        self.last_rendered_bg_image = bg_img
+        self._show_image(img, bg_img=bg_img)
 
     def _on_render_error(self, err_msg: str, gen_id: int) -> None:
         """Displays an error message if the generation is still current.
@@ -395,8 +432,9 @@ class ImagePreview(ttk.LabelFrame):
         resized_img: Image.Image,
         canvas_w: int,
         canvas_h: int,
+        bg_img: Image.Image | None = None,
     ) -> Image.Image:
-        """Composites the scaled HUD onto black inside a dark gray backdrop.
+        """Composites the scaled HUD over background video or black backdrop.
 
         Ensures at least UI_MIN_MARGIN_PX pixels of dark gray border surround
         the renderable output area in every direction.
@@ -405,6 +443,7 @@ class ImagePreview(ttk.LabelFrame):
             resized_img: Scaled preview frame image.
             canvas_w: Width of the preview container in pixels.
             canvas_h: Height of the preview container in pixels.
+            bg_img: Optional background video frame image to place behind HUD.
 
         Returns:
             Composited RGB PIL image sized for the preview container.
@@ -415,9 +454,18 @@ class ImagePreview(ttk.LabelFrame):
         backdrop_w = max(canvas_w, resized_img.width + 2 * UI_MIN_MARGIN_PX)
         backdrop_h = max(canvas_h, resized_img.height + 2 * UI_MIN_MARGIN_PX)
         backdrop = Image.new('RGB', (backdrop_w, backdrop_h), UI_OUTSIDE_BG_RGB)
-        render_bg = Image.new(
-            'RGBA', resized_img.size, UI_PREVIEW_RENDER_BG_RGBA
-        )
+        if isinstance(bg_img, Image.Image):
+            fitted_bg = ImageOps.fit(
+                bg_img.convert('RGB'),
+                resized_img.size,
+                method=Image.Resampling.BILINEAR,
+                centering=(0.5, 0.5),
+            )
+            render_bg = fitted_bg.convert('RGBA')
+        else:
+            render_bg = Image.new(
+                'RGBA', resized_img.size, UI_PREVIEW_RENDER_BG_RGBA
+            )
         composited = Image.alpha_composite(
             render_bg, resized_img.convert('RGBA')
         ).convert('RGB')
@@ -426,11 +474,16 @@ class ImagePreview(ttk.LabelFrame):
         backdrop.paste(composited, (offset_x, offset_y))
         return backdrop
 
-    def _show_image(self, raw_img: Image.Image) -> None:
+    def _show_image(
+        self,
+        raw_img: Image.Image,
+        bg_img: Image.Image | None = None,
+    ) -> None:
         """Resizes and displays the PIL image on the label.
 
         Args:
             raw_img: The PIL image object.
+            bg_img: Optional background video frame image.
         """
         canvas_w = DEFAULT_PREVIEW_WIDTH
         canvas_h = DEFAULT_PREVIEW_HEIGHT
@@ -459,6 +512,7 @@ class ImagePreview(ttk.LabelFrame):
             resized_img=resized,
             canvas_w=canvas_w,
             canvas_h=canvas_h,
+            bg_img=bg_img,
         )
         photo = ImageTk.PhotoImage(framed)
 
@@ -472,4 +526,7 @@ class ImagePreview(ttk.LabelFrame):
             event: The configuration event.
         """
         if self.last_rendered_image:
-            self._show_image(self.last_rendered_image)
+            self._show_image(
+                self.last_rendered_image,
+                bg_img=self.last_rendered_bg_image,
+            )

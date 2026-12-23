@@ -16,7 +16,9 @@ import copy
 import os
 import sys
 import yaml
+from PIL import Image
 
+from lfdata.color_correction.video_reader import VideoReader
 from lfdata.importer import TdfImporter
 from lfdata.model.objects.game import LFGame
 from lfdata.video.helpers import (
@@ -37,6 +39,9 @@ class UIConfigManager:
         players: List of player codename strings present in the game.
         config_path: Optional path string of loaded YAML config file.
         current_time_ms: Current timeline timestamp in milliseconds.
+        video_path: Optional path string pointing to loaded MP4 file.
+        video_offset_ms: Millisecond offset into the background video for t=0.
+        video_reader: Optional VideoReader instance for background frames.
     """
 
     def __init__(self) -> None:
@@ -47,6 +52,9 @@ class UIConfigManager:
         self.players: list[str] = []
         self.config_path: str | None = None
         self.current_time_ms: int = 0
+        self.video_path: str | None = None
+        self.video_offset_ms: int = 0
+        self.video_reader: VideoReader | None = None
 
     def load_config(self, path: str) -> None:
         """Loads and parses a YAML configuration file.
@@ -99,6 +107,57 @@ class UIConfigManager:
             )
         except Exception as e:
             raise RuntimeError(f'Failed to load TDF: {e}') from e
+
+    def load_video(self, path: str) -> int:
+        """Loads an MP4/video file for background preview rendering.
+
+        Args:
+            path: File system path to the video file.
+
+        Returns:
+            Total video duration in milliseconds.
+
+        Raises:
+            FileNotFoundError: If the video file does not exist.
+            ValueError: If the video file cannot be opened or decoded.
+        """
+        new_reader = VideoReader()
+        duration_ms = new_reader.load(video_path=path)
+        if self.video_reader is not None:
+            self.video_reader.close()
+        self.video_reader = new_reader
+        self.video_path = path
+        return duration_ms
+
+    def clear_video(self) -> None:
+        """Closes and unloads the active background video reader, if any."""
+        if self.video_reader is not None:
+            self.video_reader.close()
+            self.video_reader = None
+        self.video_path = None
+
+    def get_video_frame_at(self, time_ms: int) -> Image.Image | None:
+        """Fetches the background video frame for a given HUD timeline time.
+
+        Adds video_offset_ms to time_ms so frame 0 of the HUD aligns with
+        video_offset_ms in the video. Returns black frames when the resulting
+        timestamp falls outside [0, duration_ms].
+
+        Args:
+            time_ms: Current HUD timeline timestamp in milliseconds.
+
+        Returns:
+            RGB PIL Image for the video frame, or None if no video is loaded.
+        """
+        if self.video_reader is None:
+            return None
+
+        target_ms = time_ms + max(0, self.video_offset_ms)
+        if target_ms < 0 or target_ms > self.video_reader.duration_ms:
+            width = max(1, self.video_reader.width)
+            height = max(1, self.video_reader.height)
+            return Image.new('RGB', (width, height), (0, 0, 0))
+        return self.video_reader.get_frame_at(timestamp_ms=target_ms)
 
     def get_element(
         self, element_name: str

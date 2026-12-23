@@ -335,6 +335,7 @@ def test_app_initialization() -> None:
     assert app.width_var.get() == '1920'
     assert app.height_var.get() == '1080'
     assert app.pregame_delay_ms_var.get() == '0'
+    assert app.video_offset_var.get() == '00:00.000'
 
     # Check that Listbox contains some elements
     assert app.lst_elements._items
@@ -386,6 +387,33 @@ def test_app_resolution_change_refreshes_canvas_and_preview() -> None:
 
     app.canvas.refresh_elements.assert_called_once()
     app.preview.update_preview.assert_called_once_with(debounce_ms=150)
+
+
+def test_app_video_offset_and_clear_video(tmp_path: Path) -> None:
+    """Tests setting MM:SS.mmm video offset, loading, and clearing video."""
+    pref_file = tmp_path / 'pref_video.json'
+    app = LFDataUIApp(preferences_path=pref_file)
+    app.preview = MagicMock()
+    app.config_manager.video_reader = MagicMock()
+
+    app.video_offset_var.set('1:23.45')
+    app._on_video_offset_changed()
+    assert app.config_manager.video_offset_ms == 83450
+    assert app.video_offset_var.get() == '01:23.450'
+    app.preview.update_preview.assert_called_with(debounce_ms=100)
+
+    # Invalid input reverts to last valid offset
+    app.video_offset_var.set('not-a-time')
+    app._on_video_offset_changed()
+    assert app.config_manager.video_offset_ms == 83450
+    assert app.video_offset_var.get() == '01:23.450'
+
+    # Clearing video unloads reader and clears saved video preference
+    app.config_manager.video_path = 'clip.mp4'
+    app._clear_video()
+    assert app.config_manager.video_path is None
+    assert app.config_manager.video_reader is None
+    app.preview.update_preview.assert_called()
 
 
 @patch('tkinter.filedialog.askopenfilename')

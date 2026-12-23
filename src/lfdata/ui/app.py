@@ -20,6 +20,11 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from lfdata.ui.canvas import LayoutCanvas
 from lfdata.ui.config_manager import UIConfigManager
+from lfdata.ui.constants import (
+    DEFAULT_VIDEO_OFFSET_STR,
+    format_time_offset_ms,
+    parse_time_offset_ms,
+)
 from lfdata.ui.preferences import UIPreferences
 from lfdata.ui.preview import ImagePreview
 from lfdata.ui.properties import PropertiesPanel
@@ -221,13 +226,49 @@ class LFDataUIApp(tk.Tk):
         )
         self.btn_load_tdf.grid(row=0, column=1, sticky='ew', padx=5, pady=5)
 
+        # Load Background Video (MP4) Buttons
+        ttk.Label(parent, text='Background MP4:').grid(
+            row=1, column=0, sticky='w', padx=5, pady=5
+        )
+        video_btn_frame = ttk.Frame(parent)
+        video_btn_frame.grid(row=1, column=1, sticky='ew', padx=5, pady=5)
+        video_btn_frame.columnconfigure(0, weight=1)
+        self.btn_load_video = ttk.Button(
+            video_btn_frame,
+            text='Load MP4 File...',
+            command=self._load_video,
+        )
+        self.btn_load_video.grid(row=0, column=0, sticky='ew')
+        self.btn_clear_video = ttk.Button(
+            video_btn_frame,
+            text='Clear',
+            command=self._clear_video,
+        )
+        self.btn_clear_video.grid(row=0, column=1, padx=(5, 0))
+
+        # Background Video Offset (MM:SS.mmm)
+        ttk.Label(parent, text='Video Offset:').grid(
+            row=2, column=0, sticky='w', padx=5, pady=5
+        )
+        self.video_offset_var = tk.StringVar(value=DEFAULT_VIDEO_OFFSET_STR)
+        self.ent_video_offset = ttk.Entry(
+            parent, textvariable=self.video_offset_var
+        )
+        self.ent_video_offset.grid(row=2, column=1, sticky='ew', padx=5, pady=5)
+        self.ent_video_offset.bind(
+            '<FocusOut>', lambda e: self._on_video_offset_changed()
+        )
+        self.ent_video_offset.bind(
+            '<Return>', lambda e: self._on_video_offset_changed()
+        )
+
         # FPS Input
         ttk.Label(parent, text='Video FPS:').grid(
-            row=1, column=0, sticky='w', padx=5, pady=5
+            row=3, column=0, sticky='w', padx=5, pady=5
         )
         self.fps_var = tk.StringVar()
         self.ent_fps = ttk.Entry(parent, textvariable=self.fps_var)
-        self.ent_fps.grid(row=1, column=1, sticky='ew', padx=5, pady=5)
+        self.ent_fps.grid(row=3, column=1, sticky='ew', padx=5, pady=5)
         self.ent_fps.bind(
             '<FocusOut>', lambda e: self._on_global_setting_changed()
         )
@@ -237,11 +278,11 @@ class LFDataUIApp(tk.Tk):
 
         # Video Size Inputs
         ttk.Label(parent, text='Video Width:').grid(
-            row=2, column=0, sticky='w', padx=5, pady=5
+            row=4, column=0, sticky='w', padx=5, pady=5
         )
         self.width_var = tk.StringVar()
         self.ent_width = ttk.Entry(parent, textvariable=self.width_var)
-        self.ent_width.grid(row=2, column=1, sticky='ew', padx=5, pady=5)
+        self.ent_width.grid(row=4, column=1, sticky='ew', padx=5, pady=5)
         self.ent_width.bind(
             '<FocusOut>', lambda e: self._on_global_setting_changed()
         )
@@ -250,11 +291,11 @@ class LFDataUIApp(tk.Tk):
         )
 
         ttk.Label(parent, text='Video Height:').grid(
-            row=3, column=0, sticky='w', padx=5, pady=5
+            row=5, column=0, sticky='w', padx=5, pady=5
         )
         self.height_var = tk.StringVar()
         self.ent_height = ttk.Entry(parent, textvariable=self.height_var)
-        self.ent_height.grid(row=3, column=1, sticky='ew', padx=5, pady=5)
+        self.ent_height.grid(row=5, column=1, sticky='ew', padx=5, pady=5)
         self.ent_height.bind(
             '<FocusOut>', lambda e: self._on_global_setting_changed()
         )
@@ -264,14 +305,14 @@ class LFDataUIApp(tk.Tk):
 
         # Pregame Delay Input
         ttk.Label(parent, text='Pregame Delay (ms):').grid(
-            row=4, column=0, sticky='w', padx=5, pady=5
+            row=6, column=0, sticky='w', padx=5, pady=5
         )
         self.pregame_delay_ms_var = tk.StringVar()
         self.ent_pregame_delay = ttk.Entry(
             parent, textvariable=self.pregame_delay_ms_var
         )
         self.ent_pregame_delay.grid(
-            row=4, column=1, sticky='ew', padx=5, pady=5
+            row=6, column=1, sticky='ew', padx=5, pady=5
         )
         self.ent_pregame_delay.bind(
             '<FocusOut>', lambda e: self._on_global_setting_changed()
@@ -282,11 +323,11 @@ class LFDataUIApp(tk.Tk):
 
         # Elements Treeview
         ttk.Label(parent, text='UI Elements:').grid(
-            row=5, column=0, sticky='nw', padx=5, pady=5
+            row=7, column=0, sticky='nw', padx=5, pady=5
         )
         list_frame = ttk.Frame(parent)
-        list_frame.grid(row=5, column=1, sticky='nsew', padx=5, pady=5)
-        parent.rowconfigure(5, weight=1)
+        list_frame.grid(row=7, column=1, sticky='nsew', padx=5, pady=5)
+        parent.rowconfigure(7, weight=1)
 
         self.lst_elements = ttk.Treeview(
             list_frame,
@@ -307,7 +348,7 @@ class LFDataUIApp(tk.Tk):
             parent, text='Generate Video...', command=self._generate_video
         )
         self.btn_gen_video.grid(
-            row=6, column=0, columnspan=2, sticky='ew', padx=5, pady=10
+            row=8, column=0, columnspan=2, sticky='ew', padx=5, pady=10
         )
 
     def _sync_global_widgets(self) -> None:
@@ -448,6 +489,68 @@ class LFDataUIApp(tk.Tk):
             messagebox.showerror('Error Loading TDF', str(e))
             self.lbl_status.config(text='Failed to load TDF.')
 
+    def _load_video_path(self, path: str) -> None:
+        """Loads a background MP4 video file and refreshes the preview.
+
+        Args:
+            path: Path to the background video file.
+        """
+        self.config_manager.load_video(path)
+        self.preview.on_video_loaded()
+        self.lbl_status.config(text=f'Video Loaded: {os.path.basename(path)}')
+        self._save_preferences(video_path=path)
+
+    def _load_video(self) -> None:
+        """Prompts user to select an MP4 video file for background preview."""
+        path = filedialog.askopenfilename(
+            title='Open Background Video File',
+            filetypes=[
+                ('MP4 Files', '*.mp4'),
+                ('Video Files', '*.mp4 *.mov *.mkv *.avi'),
+                ('All Files', '*.*'),
+            ],
+        )
+        if not path:
+            return
+
+        try:
+            self._load_video_path(path)
+        except Exception as e:
+            messagebox.showerror('Error Loading Video', str(e))
+            self.lbl_status.config(text='Failed to load video.')
+
+    def _clear_video(self) -> None:
+        """Unloads the background MP4 video and refreshes the preview."""
+        self.config_manager.clear_video()
+        self.preview.last_rendered_bg_image = None
+        self.preview.update_preview()
+        self.lbl_status.config(text='Background video cleared.')
+        self._save_preferences(video_path='')
+
+    def _on_video_offset_changed(self) -> None:
+        """Validates and applies the MM:SS.mmm background video offset."""
+        raw = self.video_offset_var.get()
+        try:
+            offset_ms = parse_time_offset_ms(raw_offset=raw)
+        except ValueError:
+            self.video_offset_var.set(
+                format_time_offset_ms(
+                    offset_ms=self.config_manager.video_offset_ms
+                )
+            )
+            self.lbl_status.config(
+                text='Invalid video offset (expected MM:SS.mmm).'
+            )
+            return
+
+        formatted = format_time_offset_ms(offset_ms=offset_ms)
+        self.video_offset_var.set(formatted)
+        if self.config_manager.video_offset_ms != offset_ms:
+            self.config_manager.video_offset_ms = offset_ms
+            self._save_preferences(video_offset_ms=offset_ms)
+            if self.config_manager.video_reader is not None:
+                self.preview.update_preview(debounce_ms=100)
+
     def _load_config_path(self, path: str) -> None:
         """Loads a configuration path and updates the UI.
 
@@ -548,12 +651,16 @@ class LFDataUIApp(tk.Tk):
         self,
         tdf_path: str | None = None,
         config_path: str | None = None,
+        video_path: str | None = None,
+        video_offset_ms: int | None = None,
     ) -> None:
         """Saves user preferences to the preferences file.
 
         Args:
             tdf_path: Optional path to the TDF file to remember.
             config_path: Optional path to the configuration file to remember.
+            video_path: Optional path to the background video file ('' clears).
+            video_offset_ms: Optional background video offset in milliseconds.
         """
         pref_path = self._get_preferences_path()
         prefs = UIPreferences.load(pref_path)
@@ -562,6 +669,10 @@ class LFDataUIApp(tk.Tk):
             prefs.most_recent_tdf = tdf_path
         if config_path is not None:
             prefs.most_recent_config = config_path
+        if video_path is not None:
+            prefs.most_recent_video = video_path or None
+        if video_offset_ms is not None:
+            prefs.video_offset_ms = max(0, video_offset_ms)
 
         try:
             geom = self.geometry()
@@ -586,6 +697,11 @@ class LFDataUIApp(tk.Tk):
             except Exception:
                 pass
 
+        self.config_manager.video_offset_ms = max(0, prefs.video_offset_ms)
+        self.video_offset_var.set(
+            format_time_offset_ms(offset_ms=self.config_manager.video_offset_ms)
+        )
+
         config_path = prefs.most_recent_config
         if config_path and os.path.exists(config_path):
             try:
@@ -597,6 +713,13 @@ class LFDataUIApp(tk.Tk):
         if tdf_path and os.path.exists(tdf_path):
             try:
                 self._load_tdf_path(tdf_path)
+            except Exception:
+                pass
+
+        video_path = prefs.most_recent_video
+        if video_path and os.path.exists(video_path):
+            try:
+                self._load_video_path(video_path)
             except Exception:
                 pass
 
@@ -618,6 +741,7 @@ class LFDataUIApp(tk.Tk):
             self._save_preferences()
         except Exception:
             pass
+        self.config_manager.clear_video()
         self.destroy()
 
     def _set_dirty(self, value: bool) -> None:

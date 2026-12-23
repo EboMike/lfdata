@@ -409,3 +409,96 @@ def test_preview_show_image_dark_gray_backdrop_and_8px_margin(
     ]:
         assert framed_land.getpixel((px, py)) == UI_OUTSIDE_BG_RGB
     assert framed_land.getpixel((320, 180)) == (0, 0, 0)
+
+
+@patch('PIL.ImageTk.PhotoImage')
+def test_preview_renders_mp4_behind_hud_with_crop_and_offset(
+    mock_photo: MagicMock,
+    manager: UIConfigManager,
+) -> None:
+    from PIL import Image, ImageDraw
+    from lfdata.model.objects.game import LFGame
+
+    captured_images: list[Image.Image] = []
+
+    def capture_photo(img: Image.Image) -> str:
+        captured_images.append(img)
+        return 'photo_ok'
+
+    mock_photo.side_effect = capture_photo
+
+    # 1920x1080 MP4: left half red, right half blue; center stripe green
+    mp4_frame = Image.new('RGB', (1920, 1080), (255, 0, 0))
+    draw = ImageDraw.Draw(mp4_frame)
+    draw.rectangle([960, 0, 1919, 1079], fill=(0, 0, 255))
+    draw.rectangle([940, 0, 980, 1079], fill=(0, 255, 0))
+
+    mock_reader = MagicMock()
+    mock_reader.duration_ms = 60000
+    mock_reader.width = 1920
+    mock_reader.height = 1080
+    mock_reader.get_frame_at.return_value = mp4_frame
+
+    manager.game = LFGame(game_id='vid_bg_game', duration=600000)
+    manager.config['resolution'] = [1080, 1920]
+    manager.video_path = 'gopro.mp4'
+    manager.video_reader = mock_reader
+    manager.video_offset_ms = 20240
+
+    parent = MagicMock()
+    preview = ImagePreview(parent, manager)
+    preview.img_frame.winfo_width = lambda: 640
+    preview.img_frame.winfo_height = lambda: 360
+
+    hud_img = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+    # Semi-transparent white top bar inside HUD
+    hud_draw = ImageDraw.Draw(hud_img)
+    hud_draw.rectangle([0, 0, 1079, 100], fill=(255, 255, 255, 255))
+
+    preview.renderer = MagicMock()
+    preview.renderer.render_frame.return_value = hud_img
+    preview.current_time_ms = 5000
+
+    preview.update_preview(sync=True)
+
+    mock_reader.get_frame_at.assert_called_once_with(timestamp_ms=25240)
+    assert len(captured_images) == 1
+    out = captured_images[0]
+    # Center pixel inside portrait frame shows green center of GoPro
+    center_rgb = out.getpixel((320, 180))
+    assert center_rgb[1] > 200
+    # Top edge of portrait renderable area shows white HUD bar over MP4
+    top_rgb = out.getpixel((320, 12))
+    assert top_rgb == (255, 255, 255)
+
+
+@patch('PIL.ImageTk.PhotoImage')
+def test_preview_mp4_only_without_tdf(
+    mock_photo: MagicMock,
+) -> None:
+    from PIL import Image
+
+    captured_images: list[Image.Image] = []
+    mock_photo.side_effect = lambda img: (
+        captured_images.append(img) or 'photo_ok'
+    )
+
+    cm = UIConfigManager()
+    mp4_frame = Image.new('RGB', (1920, 1080), (200, 100, 50))
+    mock_reader = MagicMock()
+    mock_reader.duration_ms = 45000
+    mock_reader.width = 1920
+    mock_reader.height = 1080
+    mock_reader.get_frame_at.return_value = mp4_frame
+
+    cm.video_path = 'clip.mp4'
+    cm.video_reader = mock_reader
+
+    preview = ImagePreview(MagicMock(), cm)
+    preview.img_frame.winfo_width = lambda: 640
+    preview.img_frame.winfo_height = lambda: 360
+    preview.on_video_loaded()
+
+    assert len(captured_images) == 1
+    mock_reader.get_frame_at.assert_called_once_with(timestamp_ms=0)
+    assert captured_images[0].getpixel((320, 180)) == (200, 100, 50)

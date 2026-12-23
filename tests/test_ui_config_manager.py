@@ -157,3 +157,44 @@ def test_animation_state_and_keyframes(manager: UIConfigManager) -> None:
     assert manager.is_prop_animated('time', 'x') is False
     # Converted back to constant
     assert el.get('x') == 0.98
+
+
+def test_config_manager_load_clear_and_get_video_frame() -> None:
+    from unittest.mock import MagicMock, patch
+    from PIL import Image
+    from lfdata.ui.config_manager import UIConfigManager
+
+    cm = UIConfigManager()
+    assert cm.get_video_frame_at(time_ms=0) is None
+
+    mock_reader = MagicMock()
+    mock_reader.load.return_value = 60000
+    mock_reader.duration_ms = 60000
+    mock_reader.width = 1920
+    mock_reader.height = 1080
+    expected_img = Image.new('RGB', (1920, 1080), (10, 20, 30))
+    mock_reader.get_frame_at.return_value = expected_img
+
+    with patch(
+        'lfdata.ui.config_manager.VideoReader', return_value=mock_reader
+    ):
+        dur = cm.load_video('clip.mp4')
+
+    assert dur == 60000
+    assert cm.video_path == 'clip.mp4'
+
+    cm.video_offset_ms = 12345
+    frame = cm.get_video_frame_at(time_ms=5000)
+    mock_reader.get_frame_at.assert_called_once_with(timestamp_ms=17345)
+    assert frame is expected_img
+
+    # Out-of-bounds timestamp returns black frame
+    past_frame = cm.get_video_frame_at(time_ms=60000)
+    assert past_frame is not None
+    assert past_frame.size == (1920, 1080)
+    assert past_frame.getpixel((0, 0)) == (0, 0, 0)
+
+    cm.clear_video()
+    mock_reader.close.assert_called_once()
+    assert cm.video_reader is None
+    assert cm.video_path is None

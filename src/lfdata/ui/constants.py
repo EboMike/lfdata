@@ -19,6 +19,7 @@ Usage example:
 from lfdata.video.constants import DEFAULT_FRAME_HEIGHT, DEFAULT_FRAME_WIDTH
 
 __all__ = [
+    'DEFAULT_VIDEO_OFFSET_STR',
     'UI_MIN_MARGIN_PX',
     'UI_OUTSIDE_BG_HEX',
     'UI_OUTSIDE_BG_RGB',
@@ -27,8 +28,12 @@ __all__ = [
     'UI_RENDER_AREA_BG_HEX',
     'UI_RENDER_AREA_BORDER_HEX',
     'compute_fitted_rect',
+    'format_time_offset_ms',
+    'parse_time_offset_ms',
     'resolve_config_resolution',
 ]
+
+DEFAULT_VIDEO_OFFSET_STR: str = '00:00.000'
 
 UI_OUTSIDE_BG_HEX: str = '#383838'
 UI_OUTSIDE_BG_RGB: tuple[int, int, int] = (56, 56, 56)
@@ -100,3 +105,75 @@ def resolve_config_resolution(config: dict[str, object]) -> tuple[int, int]:
         except (TypeError, ValueError):
             pass
     return DEFAULT_FRAME_WIDTH, DEFAULT_FRAME_HEIGHT
+
+
+def parse_time_offset_ms(raw_offset: str) -> int:
+    """Parse a MM:SS.mmm (or HH:MM:SS.mmm) time offset string into milliseconds.
+
+    Args:
+        raw_offset: Time offset string such as '00:00.000' or '01:23.450'.
+
+    Returns:
+        Non-negative offset in milliseconds.
+
+    Raises:
+        ValueError: If the format or field ranges are invalid.
+    """
+    cleaned = raw_offset.strip()
+    if not cleaned or cleaned.startswith('-'):
+        raise ValueError(
+            f'Invalid time offset {raw_offset!r}. Expected MM:SS.mmm.'
+        )
+
+    parts = cleaned.split(':')
+    if len(parts) == 2:
+        hours = 0
+        minutes_str, seconds_str = parts
+    elif len(parts) == 3:
+        hours_str, minutes_str, seconds_str = parts
+        hours = int(hours_str)
+    else:
+        raise ValueError(
+            f'Invalid time offset {raw_offset!r}. Expected MM:SS.mmm.'
+        )
+
+    minutes = int(minutes_str)
+    if hours < 0 or minutes < 0 or (len(parts) == 3 and minutes >= 60):
+        raise ValueError(
+            f'Invalid minutes/hours in time offset {raw_offset!r}.'
+        )
+
+    sec_parts = seconds_str.split('.')
+    if len(sec_parts) == 1:
+        seconds = int(sec_parts[0])
+        ms = 0
+    elif len(sec_parts) == 2:
+        frac = sec_parts[1]
+        if not frac.isdigit() or len(frac) > 3:
+            raise ValueError(
+                f'Invalid milliseconds in time offset {raw_offset!r}.'
+            )
+        seconds = int(sec_parts[0])
+        ms = int(frac.ljust(3, '0'))
+    else:
+        raise ValueError(f'Invalid seconds in time offset {raw_offset!r}.')
+
+    if seconds < 0 or seconds >= 60:
+        raise ValueError(f'Seconds must be between 0 and 59 in {raw_offset!r}.')
+
+    return (hours * 3600 + minutes * 60 + seconds) * 1000 + ms
+
+
+def format_time_offset_ms(offset_ms: int) -> str:
+    """Format a millisecond offset into a MM:SS.mmm string.
+
+    Args:
+        offset_ms: Offset in milliseconds (clamped to >= 0).
+
+    Returns:
+        Formatted string in MM:SS.mmm notation.
+    """
+    clamped = max(0, int(offset_ms))
+    total_seconds, ms = divmod(clamped, 1000)
+    minutes, seconds = divmod(total_seconds, 60)
+    return f'{minutes:02d}:{seconds:02d}.{ms:03d}'

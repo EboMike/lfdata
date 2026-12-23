@@ -268,6 +268,11 @@ If none apply, the fallback is: `{blocks}/{blocked_by_others} blocks`.
   are safely discarded and the Tkinter GUI remains responsive at all times.
 * When no parsed `LFGame` instance is loaded in memory (e.g. CLI fallback),
   rendering falls back to executing the `lfdata` executable in a subprocess.
+* `UIConfigManager` and `ImagePreview` also support loading an optional
+  background MP4 video (`VideoReader`) with an `MM:SS.mmm` offset (default
+  `00:00.000`), compositing the HUD over the video frame at
+  `time_ms + video_offset_ms` fitted to the output aspect ratio via
+  center-cropping.
 
 ## HUD Merge and Chapter Export Trimming
 

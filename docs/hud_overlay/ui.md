@@ -100,6 +100,12 @@ Configures project-wide settings and starts rendering:
 
 * **Load TDF File...**: Opens a file dialog to load a `.tdf` replay file for
   previewing and rendering.
+* **Background MP4 (`Load MP4 File...` / `Clear`)**: Optionally loads an MP4
+  video file to render behind the HUD in **Rendered Preview** (cropped and
+  centered to match the configured output aspect ratio).
+* **Video Offset**: Offset in `MM:SS.mmm` (default `00:00.000`) added to the
+  preview timeline so frame `0` of the HUD aligns with that position in the
+  background video.
 * **Video FPS**: Output frame rate (default: `60`).
 * **Video Width / Video Height**: Output resolution in pixels (default: `1920`
   x `1080`).
