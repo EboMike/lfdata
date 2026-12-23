@@ -198,6 +198,7 @@ private:
     int selected_template_id_ = -1; // -1 means viewing/editing scenes
     int selected_element_index_ = -1; // -1 means no element selected
     std::vector<int> selected_element_indices_; // sorted unique indices
+    int last_focused_element_list_index_ = -1;
 
     ElementPropertyInspector property_inspector_;
     std::vector<FeedConfig> available_feeds_;

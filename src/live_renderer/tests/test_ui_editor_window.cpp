@@ -2,6 +2,7 @@
 #include <filesystem>
 #include "live_renderer/config/config_serializer.hpp"
 #include <imgui.h>
+#include <imgui_internal.h>
 #include "live_renderer/windows/ui_editor_window.hpp"
 
 using namespace live_renderer;
@@ -1016,4 +1017,89 @@ TEST(UIEditorWindowTest, GroupElementsSupportNestedAddMoveDeleteAndRender) {
 
     // Cannot move group into itself or its own descendant
     EXPECT_FALSE(editor.MoveElementToGroup(0, 0));
+}
+
+TEST(UIEditorWindowTest, ArrowKeyNavigationInElementsListUpdatesSelection) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.DisplaySize = ImVec2(1000.0f, 1600.0f);
+
+    unsigned char* pixels;
+    int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Main";
+    ElementConfig el0;
+    el0.type = "user_text";
+    el0.text = "First";
+    ElementConfig el1;
+    el1.type = "game_timer";
+    scene.elements = {el0, el1};
+    ui.scenes.push_back(scene);
+
+    WindowConfig win;
+    win.id = 1;
+    win.title = "Main";
+    win.scene_id = 1;
+    ui.windows.push_back(win);
+
+    UIEditorWindow editor(ui, "");
+
+    // Frame 1: Render initial UI
+    io.DeltaTime = 1.0f / 60.0f;
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+
+    // Find the last child window of "UI Editor Control" (the elements list box)
+    ImGuiWindow* list_win = nullptr;
+    for (ImGuiWindow* w : GImGui->Windows) {
+        if (w && w->Name &&
+            std::string(w->Name).find("UI Editor Control/") == 0) {
+            list_win = w;
+        }
+    }
+    ASSERT_NE(list_win, nullptr);
+
+    // Frame 2: Click item 0 inside the elements list box to focus & select it.
+    const ImVec2 item0_pos(list_win->Pos.x + 20.0f, list_win->Pos.y + 10.0f);
+    io.AddMousePosEvent(item0_pos.x, item0_pos.y);
+    io.AddMouseButtonEvent(0, true);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    io.AddMouseButtonEvent(0, false);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    ASSERT_EQ(editor.GetSelectedElementIndex(), 0);
+
+    // Frame 3-4: Press DownArrow to move focus to item 1
+    io.AddKeyEvent(ImGuiKey_DownArrow, true);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    io.AddKeyEvent(ImGuiKey_DownArrow, false);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 1);
+
+    // Frame 5-6: Press UpArrow to move focus back to item 0
+    io.AddKeyEvent(ImGuiKey_UpArrow, true);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    io.AddKeyEvent(ImGuiKey_UpArrow, false);
+    ImGui::NewFrame();
+    editor.RenderImGui();
+    ImGui::Render();
+    EXPECT_EQ(editor.GetSelectedElementIndex(), 0);
+
+    ImGui::DestroyContext(ctx);
 }

@@ -138,8 +138,8 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   ratio both in UI Editor Mode and in normal mode.
 * **Elements List & Property Inspector**: Lists all elements in the active
   window or template (with children of a `group` element shown underneath the
-  group, indented by 2 more spaces). Clicking an element selects it, highlights it in the
-  preview, and opens controls to **Move Up**, **Move Down**, **Delete
+  group, indented by 2 more spaces). Clicking or navigating to an element with
+  the arrow keys selects it, highlights it in the preview, and opens controls to **Move Up**, **Move Down**, **Delete
   Element**, assign its **Parent Group** (when groups exist), and edit properties. Hold `Ctrl` while clicking elements in the
   list to select multiple elements at once: all selected elements are
   highlighted in the preview, dragging any selected element moves all of them

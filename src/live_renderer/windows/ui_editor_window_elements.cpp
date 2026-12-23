@@ -409,6 +409,7 @@ void UIEditorWindow::RenderElementsListBox() {
     }
 
     if (ImGui::BeginListBox("##elements_list", ImVec2(-FLT_MIN, 110.0f))) {
+        int focused_this_frame = -1;
         for (int i = 0; i < static_cast<int>(flat.size()); ++i) {
             const auto& entry = flat[i];
             const auto& el = *entry.element;
@@ -437,8 +438,18 @@ void UIEditorWindow::RenderElementsListBox() {
                     SetSelectedElementIndex(i);
                 }
             }
+            if (ImGui::IsItemFocused()) {
+                focused_this_frame = i;
+                if (i != last_focused_element_list_index_ &&
+                    !ImGui::GetIO().KeyCtrl) {
+                    SetSelectedElementIndex(i);
+                }
+            }
         }
+        last_focused_element_list_index_ = focused_this_frame;
         ImGui::EndListBox();
+    } else {
+        last_focused_element_list_index_ = -1;
     }
 }
 
