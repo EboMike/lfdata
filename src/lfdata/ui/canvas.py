@@ -19,6 +19,14 @@ import tkinter as tk
 from typing import Callable
 
 from lfdata.ui.config_manager import UIConfigManager
+from lfdata.ui.constants import (
+    UI_MIN_MARGIN_PX,
+    UI_OUTSIDE_BG_HEX,
+    UI_RENDER_AREA_BG_HEX,
+    UI_RENDER_AREA_BORDER_HEX,
+    compute_fitted_rect,
+    resolve_config_resolution,
+)
 from lfdata.video.helpers import AnimatableValue
 
 
@@ -53,7 +61,7 @@ class LayoutCanvas(tk.Canvas):
             parent,
             width=640,
             height=360,
-            bg='#1e1e1e',
+            bg=UI_OUTSIDE_BG_HEX,
             highlightthickness=1,
             highlightbackground='#333333',
         )
@@ -62,8 +70,13 @@ class LayoutCanvas(tk.Canvas):
         self.on_update = on_update_callback
         self.selected_element: str | None = None
 
-        self.width = 640
-        self.height = 360
+        self.canvas_width: int = 640
+        self.canvas_height: int = 360
+        self.frame_x: float = 0.0
+        self.frame_y: float = 0.0
+        self.width: float = 640.0
+        self.height: float = 360.0
+        self._has_configured: bool = False
 
         # Drag/resize state
         self._drag_mode: str | None = None  # 'move' or 'resize'
@@ -74,11 +87,40 @@ class LayoutCanvas(tk.Canvas):
         self._element_start_w = 0.0
         self._element_start_h = 0.0
 
+        self.bind('<Configure>', self._on_configure)
         self.bind('<Button-1>', self._on_click)
         self.bind('<B1-Motion>', self._on_drag)
         self.bind('<ButtonRelease-1>', self._on_release)
 
         self.refresh_elements()
+
+    def _on_configure(self, event: tk.Event) -> None:
+        """Handles widget resize events to refit the renderable frame.
+
+        Args:
+            event: The Tkinter configure event.
+        """
+        self.canvas_width = max(1, int(event.width))
+        self.canvas_height = max(1, int(event.height))
+        self._has_configured = True
+        self.refresh_elements()
+
+    def _update_render_frame(self) -> None:
+        """Recomputes renderable area bounds from configured resolution."""
+        if not self._has_configured:
+            return
+        res_w, res_h = resolve_config_resolution(
+            config=self.config_manager.config
+        )
+        self.frame_x, self.frame_y, self.width, self.height = (
+            compute_fitted_rect(
+                container_width=self.canvas_width,
+                container_height=self.canvas_height,
+                content_width=res_w,
+                content_height=res_h,
+                margin_px=UI_MIN_MARGIN_PX,
+            )
+        )
 
     def select_element(self, name: str | None) -> None:
         """Selects a UI element and refreshes the canvas.
@@ -92,13 +134,39 @@ class LayoutCanvas(tk.Canvas):
     def refresh_elements(self) -> None:
         """Redraws all enabled UI elements and selection borders."""
         self.delete('all')
+        self._update_render_frame()
 
-        # Draw grid lines for alignment helper
+        self.create_rectangle(
+            self.frame_x,
+            self.frame_y,
+            self.frame_x + self.width,
+            self.frame_y + self.height,
+            fill=UI_RENDER_AREA_BG_HEX,
+            outline=UI_RENDER_AREA_BORDER_HEX,
+            width=1,
+            tags=('render_area',),
+        )
+
+        # Draw grid lines for alignment helper inside renderable area
         for i in range(1, 10):
-            x = (self.width / 10) * i
-            y = (self.height / 10) * i
-            self.create_line(x, 0, x, self.height, fill='#2a2a2a', dash=(2, 4))
-            self.create_line(0, y, self.width, y, fill='#2a2a2a', dash=(2, 4))
+            x = self.frame_x + (self.width / 10) * i
+            y = self.frame_y + (self.height / 10) * i
+            self.create_line(
+                x,
+                self.frame_y,
+                x,
+                self.frame_y + self.height,
+                fill='#2a2a2a',
+                dash=(2, 4),
+            )
+            self.create_line(
+                self.frame_x,
+                y,
+                self.frame_x + self.width,
+                y,
+                fill='#2a2a2a',
+                dash=(2, 4),
+            )
 
         elements = self.config_manager.config.get('elements', {})
         for name, el in elements.items():
@@ -186,8 +254,8 @@ class LayoutCanvas(tk.Canvas):
         w_canvas = ext[0] * self.width
         h_canvas = ext[1] * self.height
 
-        x_anchor = x_rel * self.width
-        y_anchor = y_rel * self.height
+        x_anchor = self.frame_x + x_rel * self.width
+        y_anchor = self.frame_y + y_rel * self.height
 
         if align == 'center':
             x1 = x_anchor - w_canvas / 2

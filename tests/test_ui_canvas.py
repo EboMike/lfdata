@@ -14,6 +14,15 @@ class DummyCanvas:
     def bind(self, *args: Any, **kwargs: Any) -> None:
         pass
 
+    def pack(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def grid(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def place(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
     def delete(self, *args: Any, **kwargs: Any) -> None:
         pass
 
@@ -253,3 +262,29 @@ def test_canvas_with_animated_properties(
     x1, y1, x2, y2 = canvas._get_element_bounds('time', el)
     assert x1 == pytest.approx(448.0)
     assert x2 == pytest.approx(576.0)
+
+
+def test_canvas_configure_portrait_resolution_aspect_and_margin(
+    mock_root: MagicMock, manager: UIConfigManager
+) -> None:
+    """Tests that canvas fits configured aspect ratio with >= 8px margin."""
+    manager.update_global_setting('resolution', [1080, 1920])
+    canvas = LayoutCanvas(mock_root, manager, lambda name: None)
+
+    configure_event = MagicMock()
+    configure_event.width = 640
+    configure_event.height = 360
+    canvas._on_configure(configure_event)
+
+    assert canvas.frame_x >= 8.0
+    assert canvas.frame_y >= 8.0
+    assert 640.0 - (canvas.frame_x + canvas.width) >= 8.0
+    assert 360.0 - (canvas.frame_y + canvas.height) >= 8.0
+    assert canvas.width / canvas.height == pytest.approx(1080.0 / 1920.0)
+
+    el = manager.get_element('time')
+    assert el is not None
+    x1, y1, x2, y2 = canvas._get_element_bounds('time', el)
+    expected_cx = canvas.frame_x + 0.5 * canvas.width
+    assert (x1 + x2) / 2.0 == pytest.approx(expected_cx)
+    assert y1 == pytest.approx(canvas.frame_y + 0.5 * canvas.height)

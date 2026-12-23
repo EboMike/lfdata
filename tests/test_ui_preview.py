@@ -347,3 +347,65 @@ def test_preview_slider_max_from_video_end_ms(
     assert getattr(preview.slider, 'to', None) == 615000.0
 
 
+@patch('PIL.ImageTk.PhotoImage')
+def test_preview_show_image_dark_gray_backdrop_and_8px_margin(
+    mock_photo: MagicMock,
+    manager: UIConfigManager,
+) -> None:
+    from PIL import Image
+    from lfdata.ui.constants import UI_OUTSIDE_BG_RGB
+
+    captured_images: list[Image.Image] = []
+
+    def capture_photo(img: Image.Image) -> str:
+        captured_images.append(img)
+        return 'photo_ok'
+
+    mock_photo.side_effect = capture_photo
+
+    parent = MagicMock()
+    preview = ImagePreview(parent, manager)
+    preview.img_frame.winfo_width = lambda: 640
+    preview.img_frame.winfo_height = lambda: 360
+
+    # Portrait transparent HUD (1080x1920) inside 640x360 container
+    portrait_img = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+    preview._show_image(portrait_img)
+
+    assert len(captured_images) == 1
+    framed = captured_images[0]
+    assert framed.size == (640, 360)
+
+    # All four 8px outer borders must be dark gray
+    for px, py in [
+        (0, 0),
+        (7, 180),
+        (632, 180),
+        (320, 0),
+        (320, 7),
+        (320, 352),
+        (320, 359),
+    ]:
+        assert framed.getpixel((px, py)) == UI_OUTSIDE_BG_RGB
+
+    # Center of renderable area must be black (distinct from dark gray)
+    assert framed.getpixel((320, 180)) == (0, 0, 0)
+
+    # Landscape HUD (1920x1080) inside 640x360 container also keeps >= 8px
+    landscape_img = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+    preview._show_image(landscape_img)
+
+    framed_land = captured_images[1]
+    assert framed_land.size == (640, 360)
+    for px, py in [
+        (0, 180),
+        (7, 180),
+        (632, 180),
+        (639, 180),
+        (320, 0),
+        (320, 7),
+        (320, 352),
+        (320, 359),
+    ]:
+        assert framed_land.getpixel((px, py)) == UI_OUTSIDE_BG_RGB
+    assert framed_land.getpixel((320, 180)) == (0, 0, 0)

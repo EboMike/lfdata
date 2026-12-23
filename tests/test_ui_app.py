@@ -374,6 +374,20 @@ def test_app_global_settings_change() -> None:
     assert cfg.get('pregame_delay_ms') == 2000
 
 
+def test_app_resolution_change_refreshes_canvas_and_preview() -> None:
+    """Tests changing resolution refreshes canvas and debounced preview."""
+    app = LFDataUIApp()
+    app.canvas.refresh_elements = MagicMock()
+    app.preview.update_preview = MagicMock()
+
+    app.width_var.set('1080')
+    app.height_var.set('1920')
+    app._on_global_setting_changed()
+
+    app.canvas.refresh_elements.assert_called_once()
+    app.preview.update_preview.assert_called_once_with(debounce_ms=150)
+
+
 @patch('tkinter.filedialog.askopenfilename')
 def test_app_open_config(mock_dialog: MagicMock) -> None:
     """Tests opening a config file updates the settings widgets."""

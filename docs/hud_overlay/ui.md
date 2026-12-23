@@ -33,6 +33,8 @@ The window is organized into four panels:
 
 Displays a visual canvas representing the output video frame:
 
+* Fits the renderable frame to the configured output resolution's aspect ratio,
+  with the area outside the renderable frame filled in dark gray.
 * Each enabled HUD element appears as a labeled bounding box.
 * Click an element to select it and load its settings in **UI Element
   Properties**.
@@ -44,6 +46,9 @@ Displays a visual canvas representing the output video frame:
 
 Shows an actual rendered HUD frame for the loaded TDF replay:
 
+* Displays the renderable output area centered inside a dark gray surround
+  (with at least 8 pixels of dark gray border on every side) so the output
+  aspect ratio is clearly visible.
 * **Player Focus**: Dropdown to choose which player's perspective and stats are
   rendered (or `None`).
 * **Time Slider**: Scrubs through the game timeline in milliseconds. The label

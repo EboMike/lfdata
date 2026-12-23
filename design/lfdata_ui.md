@@ -7,10 +7,12 @@ and to invoke the lfdata tool. lfdata_ui is platform independent.
 
 The screen is divided into three parts:
 
-*   Top left: Screen layout arrangement. This is a canvas where the user can drag and drop
-    the UI elements. UI elements are shown as rectangles with their name in the center.
-    The user can drag and drop them to move them, or drag and drop the bottom right corner
-    to resize them.
+*   Top left: Screen layout arrangement. This is a canvas where the user can
+    drag and drop the UI elements. UI elements are shown as rectangles with
+    their name in the center. The renderable frame matches the configured
+    output resolution's aspect ratio, and the surrounding area outside the
+    renderable area is filled in dark gray. The user can drag and drop elements
+    to move them, or drag and drop the bottom right corner to resize them.
 *   Top right: UI element properties. These are edit fields that allow changing the values
     of the selected UI element. These include:
     *   Anchor point coordinates
@@ -24,10 +26,12 @@ The screen is divided into three parts:
     *   Fade in time in ms
     *   Fade out time in ms
     *   Formatted text
-*   Bottom left: The rendered image. This view has a slider to navigate through the game time,
-    and a dropdown selector to pick the name for the player on the video (or none).
-    Underneath that is the actual rendered image. It is created by invoking the `lfdata`
-    executable.
+*   Bottom left: The rendered image. This view has a slider to navigate
+    through the game time, and a dropdown selector to pick the name for the
+    player on the video (or none). Underneath that is the actual rendered
+    image centered inside a dark gray backdrop (with at least 8 pixels of
+    dark gray area in every direction) so the output aspect ratio is clearly
+    visible. It is created in-memory or by invoking the `lfdata` executable.
 *   Bottom right: Global settings:
     *   A button to load a TDF file. This will pick a file open dialog to pick a TDF file.
     *   Video FPS

@@ -20,6 +20,14 @@ from PIL import Image, ImageTk
 
 from lfdata.model.constants.time import MS_PER_SECOND, SECONDS_PER_MINUTE
 from lfdata.ui.config_manager import UIConfigManager
+from lfdata.ui.constants import (
+    UI_MIN_MARGIN_PX,
+    UI_OUTSIDE_BG_HEX,
+    UI_OUTSIDE_BG_RGB,
+    UI_PREVIEW_RENDER_BG_RGBA,
+    UI_PREVIEW_TEXT_HEX,
+    compute_fitted_rect,
+)
 from lfdata.ui.preview_renderer import PreviewRenderer
 from lfdata.video.constants import (
     DEFAULT_EXTRA_FOOTAGE_MS,
@@ -108,6 +116,8 @@ class ImagePreview(ttk.LabelFrame):
         self.slider.pack(fill='x', padx=10, pady=5)
         self.slider.bind('<ButtonRelease-1>', lambda e: self.update_preview())
 
+        self._configure_preview_styles()
+
         self.img_frame = ttk.Frame(
             self,
             width=DEFAULT_PREVIEW_WIDTH,
@@ -123,8 +133,24 @@ class ImagePreview(ttk.LabelFrame):
             self.img_frame,
             text='Please load a TDF file to enable preview.',
             anchor='center',
+            style='Preview.TLabel',
         )
         self.lbl_image.pack(fill='both', expand=True)
+
+    def _configure_preview_styles(self) -> None:
+        """Configures dark gray backdrop styles for the preview panel."""
+        if getattr(tk, '_default_root', None) is None:
+            return
+        try:
+            style = ttk.Style()
+            style.configure('Preview.TFrame', background=UI_OUTSIDE_BG_HEX)
+            style.configure(
+                'Preview.TLabel',
+                background=UI_OUTSIDE_BG_HEX,
+                foreground=UI_PREVIEW_TEXT_HEX,
+            )
+        except tk.TclError:
+            pass
 
     def on_tdf_loaded(self) -> None:
         """Updates slider range and player dropdown options when TDF loads."""
@@ -364,6 +390,42 @@ class ImagePreview(ttk.LabelFrame):
             return
         self.lbl_image.config(text=f'Failed to render: {err_msg}')
 
+    def _compose_preview_image(
+        self,
+        resized_img: Image.Image,
+        canvas_w: int,
+        canvas_h: int,
+    ) -> Image.Image:
+        """Composites the scaled HUD onto black inside a dark gray backdrop.
+
+        Ensures at least UI_MIN_MARGIN_PX pixels of dark gray border surround
+        the renderable output area in every direction.
+
+        Args:
+            resized_img: Scaled preview frame image.
+            canvas_w: Width of the preview container in pixels.
+            canvas_h: Height of the preview container in pixels.
+
+        Returns:
+            Composited RGB PIL image sized for the preview container.
+        """
+        if not isinstance(resized_img, Image.Image):
+            return resized_img
+
+        backdrop_w = max(canvas_w, resized_img.width + 2 * UI_MIN_MARGIN_PX)
+        backdrop_h = max(canvas_h, resized_img.height + 2 * UI_MIN_MARGIN_PX)
+        backdrop = Image.new('RGB', (backdrop_w, backdrop_h), UI_OUTSIDE_BG_RGB)
+        render_bg = Image.new(
+            'RGBA', resized_img.size, UI_PREVIEW_RENDER_BG_RGBA
+        )
+        composited = Image.alpha_composite(
+            render_bg, resized_img.convert('RGBA')
+        ).convert('RGB')
+        offset_x = (backdrop_w - resized_img.width) // 2
+        offset_y = (backdrop_h - resized_img.height) // 2
+        backdrop.paste(composited, (offset_x, offset_y))
+        return backdrop
+
     def _show_image(self, raw_img: Image.Image) -> None:
         """Resizes and displays the PIL image on the label.
 
@@ -382,13 +444,23 @@ class ImagePreview(ttk.LabelFrame):
                 canvas_h = h
 
         img_w, img_h = raw_img.size
-
-        ratio = min(canvas_w / img_w, canvas_h / img_h)
-        new_w = max(1, int(img_w * ratio))
-        new_h = max(1, int(img_h * ratio))
+        _, _, fitted_w, fitted_h = compute_fitted_rect(
+            container_width=canvas_w,
+            container_height=canvas_h,
+            content_width=img_w,
+            content_height=img_h,
+            margin_px=UI_MIN_MARGIN_PX,
+        )
+        new_w = max(1, int(fitted_w))
+        new_h = max(1, int(fitted_h))
 
         resized = raw_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-        photo = ImageTk.PhotoImage(resized)
+        framed = self._compose_preview_image(
+            resized_img=resized,
+            canvas_w=canvas_w,
+            canvas_h=canvas_h,
+        )
+        photo = ImageTk.PhotoImage(framed)
 
         self.lbl_image.config(image=photo, text='')
         self.lbl_image.image = photo

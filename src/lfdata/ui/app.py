@@ -11,7 +11,6 @@ Usage example:
     app.mainloop()
 """
 
-import json
 import os
 import subprocess
 import sys
@@ -386,11 +385,17 @@ class LFDataUIApp(tk.Tk):
         except ValueError:
             pass
 
+        res_changed = False
         try:
             w = int(self.width_var.get())
             h = int(self.height_var.get())
-            if self.config_manager.config.get('resolution') != [w, h]:
+            if (
+                w > 0
+                and h > 0
+                and self.config_manager.config.get('resolution') != [w, h]
+            ):
                 self.config_manager.update_global_setting('resolution', [w, h])
+                res_changed = True
                 dirty = True
         except ValueError:
             pass
@@ -405,6 +410,10 @@ class LFDataUIApp(tk.Tk):
                 dirty = True
         except ValueError:
             pass
+
+        if res_changed:
+            self.canvas.refresh_elements()
+            self.preview.update_preview(debounce_ms=150)
 
         if dirty:
             self._set_dirty(True)
