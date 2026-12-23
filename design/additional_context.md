@@ -280,4 +280,23 @@ If none apply, the fallback is: `{blocks}/{blocked_by_others} blocks`.
   (`--render_end_ms`) to shift and filter chapter timestamps to the exported
   video range.
 
+## HUD Video Merger Aspect-Ratio Scaling and Cropping
+
+* `HudMergeOptions` (`hudmerge` / `HudMerger`) supports an optional
+  `output_resolution` (`--resolution WIDTHxHEIGHT`).
+* When `output_resolution` is omitted and the GoPro and HUD streams share the
+  same aspect ratio (within `0.01`), `HudMerger` preserves the GoPro resolution
+  and scales the HUD and alpha mask to match.
+* When `output_resolution` is omitted and GoPro and HUD aspect ratios differ
+  (e.g., `1920x1080` GoPro with `1080x1920` portrait HUD), `HudMerger` targets
+  the HUD resolution.
+* Whenever the GoPro resolution differs from the target output resolution, the
+  GoPro stream is scaled using Lanczos with
+  `force_original_aspect_ratio=increase:force_divisible_by=2`, center-cropped
+  to `(target_w, target_h)` via `crop=W:H:(iw-W)/2:(ih-H)/2`, and normalized
+  with `setsar=1`. If the HUD differs in aspect ratio from an explicit
+  `output_resolution`, it is scaled with `force_original_aspect_ratio=decrease`
+  and centered with black padding so UI elements are neither stretched nor
+  clipped.
+
 

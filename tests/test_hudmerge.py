@@ -1,11 +1,14 @@
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from lfdata.video.hud_merger import HudMergeOptions, VideoMetadata
 from lfdata.video.hudmerge import (
     build_argument_parser,
     main,
     parse_options,
+    parse_resolution,
     run_merge,
 )
 
@@ -332,4 +335,30 @@ def test_parse_options_with_hud_start_and_duration():
     options = parse_options(args=args)
     assert options.hud_start_ms == 3000
     assert options.duration_ms == 5000
+    assert options.output_resolution is None
 
+
+def test_parse_resolution_valid():
+    assert parse_resolution(raw_resolution='1080x1920') == (1080, 1920)
+    assert parse_resolution(raw_resolution=' 1920X1080 ') == (1920, 1080)
+
+
+def test_parse_resolution_invalid():
+    for invalid in ('1080', '1080xabc', '0x1080', '-1080x1920', '1081x1920'):
+        with pytest.raises(ValueError):
+            parse_resolution(raw_resolution=invalid)
+
+
+def test_parse_options_with_resolution():
+    parser = build_argument_parser()
+    args = parser.parse_args(
+        [
+            'gopro.mp4',
+            'hud.mp4',
+            'alpha.mp4',
+            '--resolution',
+            '1080x1920',
+        ]
+    )
+    options = parse_options(args=args)
+    assert options.output_resolution == (1080, 1920)

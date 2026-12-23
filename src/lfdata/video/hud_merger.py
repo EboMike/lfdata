@@ -59,6 +59,10 @@ _HIGH_BIT_DEPTH_MARKERS: tuple[str, ...] = (
 
 _FASTSTART_EXTENSIONS: tuple[str, ...] = ('.mp4', '.mov', '.m4v')
 
+_ASPECT_RATIO_TOLERANCE: float = 0.01
+
+VideoResolution = tuple[int, int]
+
 
 @dataclass
 class VideoMetadata:
@@ -109,6 +113,7 @@ class HudMergeOptions:
         ffmpeg_parameters: Additional parameters to pass to FFmpeg.
         gopro_2_path: Optional path to a second base GoPro video file.
         codec: Optional explicit video encoder codec name.
+        output_resolution: Optional explicit (width, height) output resolution.
         gopro_paths: List of all base GoPro video paths to concatenate.
     """
 
@@ -127,6 +132,7 @@ class HudMergeOptions:
     ffmpeg_parameters: str | list[str] | None = None
     gopro_2_path: Path | None = None
     codec: str | None = None
+    output_resolution: VideoResolution | None = None
 
     @property
     def gopro_paths(self) -> list[Path]:
@@ -385,6 +391,96 @@ class HudMerger:
         filters.append(f'{inputs}concat=n={num_videos}:v=1:a=0[gopro_raw_v]')
         return filters, '[gopro_raw_v]', '[0:a]', metas[0].has_audio
 
+    def _has_same_aspect_ratio(
+        self,
+        first: VideoResolution,
+        second: VideoResolution,
+    ) -> bool:
+        """Return True if two resolutions share the same aspect ratio.
+
+        Args:
+            first: First (width, height) resolution pair.
+            second: Second (width, height) resolution pair.
+
+        Returns:
+            True when aspect ratios match within tolerance or dimensions are
+            non-positive.
+        """
+        if first[0] <= 0 or first[1] <= 0 or second[0] <= 0 or second[1] <= 0:
+            return True
+        first_ar = first[0] / first[1]
+        second_ar = second[0] / second[1]
+        return abs(first_ar - second_ar) <= _ASPECT_RATIO_TOLERANCE
+
+    def _resolve_output_resolution(
+        self,
+        primary_meta: VideoMetadata,
+        hud_meta: VideoMetadata,
+        output_resolution: VideoResolution | None = None,
+    ) -> VideoResolution:
+        """Determine the target output resolution for the merged video.
+
+        Uses output_resolution when explicitly specified. Otherwise uses the
+        GoPro resolution if both videos share the same aspect ratio (preserving
+        higher-res base footage), or the HUD resolution when aspect ratios
+        differ so the base video is cropped to fit the HUD layout.
+
+        Args:
+            primary_meta: Metadata of the primary base GoPro video.
+            hud_meta: Metadata of the HUD color video.
+            output_resolution: Optional explicit (width, height) target.
+
+        Returns:
+            Target (width, height) tuple for the merged output video.
+
+        Raises:
+            ValueError: If output_resolution has non-positive dimensions.
+        """
+        if output_resolution is not None:
+            if output_resolution[0] <= 0 or output_resolution[1] <= 0:
+                raise ValueError(
+                    'Output resolution dimensions must be positive.'
+                )
+            return output_resolution
+
+        gopro_res = (primary_meta.width, primary_meta.height)
+        hud_res = (hud_meta.width, hud_meta.height)
+        if self._has_same_aspect_ratio(first=gopro_res, second=hud_res):
+            return gopro_res
+        return hud_res
+
+    def _build_gopro_resize_filters(
+        self,
+        primary_meta: VideoMetadata,
+        target_resolution: VideoResolution,
+    ) -> list[str]:
+        """Build aspect-preserving scale and center-crop filters for GoPro.
+
+        Scales the base video so both dimensions are at least as large as
+        target_resolution while preserving aspect ratio, then center-crops to
+        the exact target dimensions.
+
+        Args:
+            primary_meta: Metadata of the primary base GoPro video.
+            target_resolution: Target output (width, height) tuple.
+
+        Returns:
+            List of FFmpeg filter strings, or empty list if no resize needed.
+        """
+        target_w, target_h = target_resolution
+        if target_w <= 0 or target_h <= 0:
+            return []
+        if primary_meta.width == target_w and primary_meta.height == target_h:
+            return []
+
+        return [
+            f'scale={target_w}:{target_h}:'
+            'force_original_aspect_ratio=increase:'
+            'force_divisible_by=2:flags=lanczos',
+            f'crop={target_w}:{target_h}:(iw-{target_w})/2:(ih-{target_h})/2',
+            'setsar=1',
+        ]
+
     def _build_gopro_filters(
         self,
         start_ms: int,
@@ -394,12 +490,14 @@ class HudMerger:
         final_duration_ms: int,
         lut_path: Path | None = None,
         video_filters: list[str] | None = None,
+        resize_filters: list[str] | None = None,
     ) -> list[str]:
         """Build filter operations to apply to the base GoPro video stream.
 
         Applies trimming first, followed by any user video filters (such as
-        denoising), optional 3D LUT color grading, fade-out, and black padding.
-        Applying user video filters here keeps the HUD overlay crisp.
+        denoising), optional 3D LUT color grading, aspect-preserving resize
+        and crop, fade-out, and black padding. Applying user video filters here
+        keeps the HUD overlay crisp.
 
         Args:
             start_ms: Start offset in milliseconds.
@@ -409,6 +507,7 @@ class HudMerger:
             final_duration_ms: Total duration of final output in ms.
             lut_path: Optional path to a 3D LUT (.cube) file.
             video_filters: Optional video filters to apply to the GoPro stream.
+            resize_filters: Optional scale/crop filters for target resolution.
 
         Returns:
             List of filter strings to apply to the video stream.
@@ -434,6 +533,9 @@ class HudMerger:
             escaped_lut = self._escape_filter_path(path=lut_path)
             filters.append(f"lut3d=file='{escaped_lut}'")
 
+        if resize_filters:
+            filters.extend(resize_filters)
+
         filters.append(f'fade=t=out:st={fade_st_s:.3f}:d={fade_dur_s:.3f}')
 
         if effective_duration_ms < final_duration_ms:
@@ -442,6 +544,39 @@ class HudMerger:
                 f'tpad=stop_mode=add:color=black:stop_duration={pad_dur_s:.3f}'
             )
         return filters
+
+    def _build_hud_scale_expr(
+        self,
+        hud_meta: VideoMetadata,
+        target_resolution: VideoResolution,
+    ) -> str:
+        """Build the FFmpeg scale expression for a HUD stream.
+
+        Uses direct Lanczos scaling when aspect ratios match, or fit-and-pad
+        with black background when aspect ratios differ so HUD elements are
+        never stretched or clipped.
+
+        Args:
+            hud_meta: Metadata of the HUD video stream.
+            target_resolution: Target output (width, height) tuple.
+
+        Returns:
+            FFmpeg filter chain string for scaling the HUD stream.
+        """
+        target_w, target_h = target_resolution
+        if self._has_same_aspect_ratio(
+            first=(hud_meta.width, hud_meta.height),
+            second=target_resolution,
+        ):
+            return f'scale={target_w}:{target_h}:flags=lanczos'
+
+        return (
+            f'scale={target_w}:{target_h}:'
+            'force_original_aspect_ratio=decrease:'
+            'force_divisible_by=2:flags=lanczos,'
+            f'pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2:black,'
+            'setsar=1'
+        )
 
     def _build_hud_overlay_filters(
         self,
@@ -452,6 +587,7 @@ class HudMerger:
         final_duration_ms: int,
         is_10bit: bool = False,
         hud_start_ms: int = 0,
+        target_resolution: VideoResolution | None = None,
     ) -> list[str]:
         """Build scaling and alphamerge overlay filters for HUD streams.
 
@@ -464,15 +600,17 @@ class HudMerger:
             is_10bit: Whether the base video is 10-bit (preserves 10-bit
                 precision through the overlay filter).
             hud_start_ms: Optional start offset in ms for the HUD streams.
+            target_resolution: Optional target (width, height) resolution.
 
         Returns:
             List of filter strings for HUD overlay and final video trimming.
         """
         filters: list[str] = []
-        diff_res = (
-            hud_meta.width != primary_meta.width
-            or hud_meta.height != primary_meta.height
+        target_w, target_h = target_resolution or (
+            primary_meta.width,
+            primary_meta.height,
         )
+        diff_res = hud_meta.width != target_w or hud_meta.height != target_h
         hud_trim = ''
         if hud_start_ms > 0:
             hud_start_s = hud_start_ms / MS_PER_SECOND
@@ -480,14 +618,12 @@ class HudMerger:
 
         if diff_res:
             hud_prefix = f'{hud_trim},' if hud_trim else ''
-            filters.append(
-                f'[{hud_idx}:v]{hud_prefix}scale={primary_meta.width}:'
-                f'{primary_meta.height}:flags=lanczos[hud_sc]'
+            scale_expr = self._build_hud_scale_expr(
+                hud_meta=hud_meta,
+                target_resolution=(target_w, target_h),
             )
-            filters.append(
-                f'[{alpha_idx}:v]{hud_prefix}scale={primary_meta.width}:'
-                f'{primary_meta.height}:flags=lanczos[alpha_sc]'
-            )
+            filters.append(f'[{hud_idx}:v]{hud_prefix}{scale_expr}[hud_sc]')
+            filters.append(f'[{alpha_idx}:v]{hud_prefix}{scale_expr}[alpha_sc]')
             filters.append('[hud_sc][alpha_sc]alphamerge[ovr]')
         elif hud_trim:
             filters.append(f'[{hud_idx}:v]{hud_trim}[hud_tr]')
@@ -550,6 +686,7 @@ class HudMerger:
         start_ms: int = 0,
         video_filters: list[str] | None = None,
         hud_start_ms: int = 0,
+        output_resolution: VideoResolution | None = None,
     ) -> str:
         """Build the FFmpeg filter_complex graph string.
 
@@ -563,6 +700,7 @@ class HudMerger:
             start_ms: Start offset in milliseconds for the GoPro video.
             video_filters: Optional video filters to apply to the GoPro stream.
             hud_start_ms: Start offset in milliseconds for the HUD streams.
+            output_resolution: Optional explicit (width, height) resolution.
 
         Returns:
             FFmpeg filter complex string.
@@ -571,6 +709,15 @@ class HudMerger:
         total_gopro_ms = sum(m.duration_ms for m in metas)
         effective_gopro_ms = max(0, total_gopro_ms - start_ms)
         is_10bit = any(m.is_10bit for m in metas)
+        target_resolution = self._resolve_output_resolution(
+            primary_meta=metas[0],
+            hud_meta=hud_meta,
+            output_resolution=output_resolution,
+        )
+        resize_filters = self._build_gopro_resize_filters(
+            primary_meta=metas[0],
+            target_resolution=target_resolution,
+        )
 
         filters: list[str] = []
         concat_lines, base_v, base_a, has_audio = self._build_concat_filter(
@@ -586,6 +733,7 @@ class HudMerger:
             final_duration_ms=final_duration_ms,
             lut_path=lut_path,
             video_filters=video_filters,
+            resize_filters=resize_filters,
         )
         filters.append(f'{base_v}{",".join(gopro_ops)}[gopro_v]')
 
@@ -599,6 +747,7 @@ class HudMerger:
             final_duration_ms=final_duration_ms,
             is_10bit=is_10bit,
             hud_start_ms=hud_start_ms,
+            target_resolution=target_resolution,
         )
         filters.extend(hud_ops)
 
@@ -757,6 +906,7 @@ class HudMerger:
             start_ms=options.start_ms,
             video_filters=video_filters,
             hud_start_ms=options.hud_start_ms,
+            output_resolution=options.output_resolution,
         )
         filter_complex = self._append_output_filters(
             filter_complex=filter_complex,

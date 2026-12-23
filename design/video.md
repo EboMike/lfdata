@@ -57,7 +57,13 @@ into a video.
 The `hudmerge` tool combines a base GoPro video with the color HUD and alpha HUD
 videos:
 
-- Scales HUD overlays to match GoPro video resolution if different.
+- Scales HUD overlays to match GoPro video resolution when both share the same
+  aspect ratio.
+- When GoPro and HUD aspect ratios differ (or when `--resolution` is
+  specified), uses the target output resolution (defaulting to the HUD
+  resolution on aspect mismatch), scales the GoPro video while preserving
+  aspect ratio to fill the target frame, and center-crops any horizontal or
+  vertical overflow.
 - Automatically synchronizes durations to `min(gopro_len, hud_len)`.
 - Fades out video and audio in the final 5 seconds.
 - Accepts custom `--ffmpeg_parameters` to forward additional arguments or

@@ -1242,3 +1242,143 @@ def test_build_filter_complex_with_hud_start_and_duration():
         '[2:v]trim=start=3.000,setpts=PTS-STARTPTS,'
         'scale=1920:1080:flags=lanczos[alpha_sc]' in fc_scaled
     )
+
+
+def test_has_same_aspect_ratio():
+    merger = HudMerger()
+    assert merger._has_same_aspect_ratio(
+        first=(1920, 1080), second=(3840, 2160)
+    )
+    assert not merger._has_same_aspect_ratio(
+        first=(1920, 1080), second=(1080, 1920)
+    )
+    assert merger._has_same_aspect_ratio(first=(0, 1080), second=(1080, 1920))
+
+
+def test_resolve_output_resolution_invalid_raises():
+    merger = HudMerger()
+    gopro = VideoMetadata(
+        width=1920, height=1080, duration_ms=10000, has_audio=False
+    )
+    hud = VideoMetadata(
+        width=1080, height=1920, duration_ms=10000, has_audio=False
+    )
+    with pytest.raises(ValueError, match='positive'):
+        merger._resolve_output_resolution(
+            primary_meta=gopro,
+            hud_meta=hud,
+            output_resolution=(0, 1920),
+        )
+
+
+def test_build_filter_complex_portrait_hud_crops_landscape_gopro():
+    merger = HudMerger()
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=60000,
+        has_audio=True,
+    )
+    hud = VideoMetadata(
+        width=1080,
+        height=1920,
+        duration_ms=60000,
+        has_audio=False,
+    )
+
+    filter_str = merger.build_filter_complex(
+        gopro_meta=gopro,
+        hud_meta=hud,
+        final_duration_ms=60000,
+        fade_duration_ms=5000,
+        fade_start_ms=55000,
+    )
+
+    expected_scale = (
+        'scale=1080:1920:force_original_aspect_ratio=increase:'
+        'force_divisible_by=2:flags=lanczos'
+    )
+    expected_crop = 'crop=1080:1920:(iw-1080)/2:(ih-1920)/2,setsar=1'
+    assert expected_scale in filter_str
+    assert expected_crop in filter_str
+    assert '[1:v][2:v]alphamerge[ovr]' in filter_str
+    assert '[hud_sc]' not in filter_str
+
+
+def test_build_filter_complex_portrait_crop_order_with_lut_and_tpad():
+    merger = HudMerger()
+    gopro = VideoMetadata(
+        width=3840,
+        height=2160,
+        duration_ms=40000,
+        has_audio=True,
+    )
+    hud = VideoMetadata(
+        width=1080,
+        height=1920,
+        duration_ms=60000,
+        has_audio=False,
+    )
+
+    filter_str = merger.build_filter_complex(
+        gopro_meta=gopro,
+        hud_meta=hud,
+        final_duration_ms=60000,
+        fade_duration_ms=5000,
+        fade_start_ms=35000,
+        lut_path=Path('grade.cube'),
+    )
+
+    assert filter_str.index('lut3d=') < filter_str.index('scale=1080:1920:')
+    assert filter_str.index('setsar=1') < filter_str.index('fade=t=out:')
+    assert filter_str.index('fade=t=out:') < filter_str.index('tpad=')
+
+
+def test_build_ffmpeg_command_with_explicit_output_resolution():
+    merger = HudMerger()
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=40000,
+        has_audio=False,
+    )
+    hud_same_ar = VideoMetadata(
+        width=720,
+        height=1280,
+        duration_ms=40000,
+        has_audio=False,
+    )
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        output_resolution=(1080, 1920),
+    )
+
+    cmd = merger.build_ffmpeg_command(
+        options=options,
+        gopro_meta=gopro,
+        hud_meta=hud_same_ar,
+    )
+    fc = cmd[cmd.index('-filter_complex') + 1]
+    assert 'crop=1080:1920:(iw-1080)/2:(ih-1920)/2,setsar=1' in fc
+    assert '[1:v]scale=1080:1920:flags=lanczos[hud_sc]' in fc
+    assert '[2:v]scale=1080:1920:flags=lanczos[alpha_sc]' in fc
+
+    hud_diff_ar = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=40000,
+        has_audio=False,
+    )
+    fc_diff = merger.build_filter_complex(
+        gopro_meta=gopro,
+        hud_meta=hud_diff_ar,
+        final_duration_ms=40000,
+        fade_duration_ms=5000,
+        fade_start_ms=35000,
+        output_resolution=(1080, 1920),
+    )
+    assert 'force_original_aspect_ratio=decrease' in fc_diff
+    assert 'pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black' in fc_diff

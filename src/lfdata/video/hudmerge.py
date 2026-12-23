@@ -22,7 +22,7 @@ from lfdata.video.constants import (
     DEFAULT_HUD_MERGE_FADE_DURATION_MS,
     DEFAULT_HUD_MERGE_PRESET,
 )
-from lfdata.video.hud_merger import HudMerger, HudMergeOptions
+from lfdata.video.hud_merger import HudMerger, HudMergeOptions, VideoResolution
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -144,11 +144,57 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help='Additional parameters to pass to FFmpeg.',
     )
     parser.add_argument(
+        '--resolution',
+        type=str,
+        default=None,
+        help=(
+            'Optional output resolution as WIDTHxHEIGHT (e.g. 1080x1920). '
+            'Defaults to the GoPro resolution when aspect ratios match, or '
+            'the HUD resolution when they differ.'
+        ),
+    )
+    parser.add_argument(
         '--dry-run',
         action='store_true',
         help='Print the FFmpeg command without executing it.',
     )
     return parser
+
+
+def parse_resolution(raw_resolution: str) -> VideoResolution:
+    """Parse a WIDTHxHEIGHT resolution string into a (width, height) tuple.
+
+    Args:
+        raw_resolution: Resolution string such as '1080x1920'.
+
+    Returns:
+        Tuple of positive even (width, height) integers.
+
+    Raises:
+        ValueError: If format is invalid or dimensions are not positive even
+            integers.
+    """
+    parts = raw_resolution.strip().lower().split('x')
+    if len(parts) != 2:
+        raise ValueError(
+            f'Invalid resolution format {raw_resolution!r}. '
+            'Expected WIDTHxHEIGHT (e.g. 1080x1920).'
+        )
+
+    try:
+        width = int(parts[0])
+        height = int(parts[1])
+    except ValueError as e:
+        raise ValueError(
+            f'Invalid resolution dimensions in {raw_resolution!r}.'
+        ) from e
+
+    if width <= 0 or height <= 0 or width % 2 != 0 or height % 2 != 0:
+        raise ValueError(
+            f'Resolution dimensions must be positive even integers, '
+            f'got {width}x{height}.'
+        )
+    return (width, height)
 
 
 def parse_options(args: argparse.Namespace) -> HudMergeOptions:
@@ -165,6 +211,11 @@ def parse_options(args: argparse.Namespace) -> HudMergeOptions:
     hud_path = Path(args.hud)
     hud_alpha_path = Path(args.hud_alpha)
     lut_path = Path(args.lut) if args.lut else None
+    output_resolution = (
+        parse_resolution(raw_resolution=args.resolution)
+        if args.resolution
+        else None
+    )
 
     if args.output:
         output_path = Path(args.output)
@@ -188,6 +239,7 @@ def parse_options(args: argparse.Namespace) -> HudMergeOptions:
         codec=args.codec,
         ffmpeg_parameters=args.ffmpeg_parameters,
         gopro_2_path=gopro_2_path,
+        output_resolution=output_resolution,
     )
 
 

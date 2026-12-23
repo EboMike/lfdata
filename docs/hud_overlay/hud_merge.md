@@ -18,8 +18,13 @@ hudmerge gopro.mp4 hud.mp4 hud-alpha.mp4 -o final.mp4
 
 ## Features
 
-* **Automatic Resolution Scaling**: Scales the HUD overlay and alpha mask
-  using Lanczos resampling to match the base video resolution when they differ.
+* **Aspect-Ratio-Aware Scaling and Cropping**: When the GoPro base footage
+  and HUD overlay share the same aspect ratio, scales the HUD overlay and
+  alpha mask using Lanczos resampling to match the base video resolution.
+  When their aspect ratios differ (for example, `1920x1080` GoPro footage with
+  a `1080x1920` portrait HUD) or when `--resolution` is specified, maintains
+  the GoPro aspect ratio by scaling it to fill the target frame and
+  center-cropping any overflow.
 * **10-bit Preservation**: Automatically detects 10-bit base footage,
   composites the HUD overlay in 10-bit (`yuv420p10`), and selects a 10-bit
   HEVC encoder (`hevc_nvenc` / `libx265`) unless overridden with `--codec`.
@@ -67,6 +72,9 @@ hudmerge gopro.mp4 hud.mp4 hud-alpha.mp4 -o final.mp4
   GoPro footage.
 * `--ffmpeg_parameters`, `--ffmpeg-parameters <str>`: Additional raw FFmpeg
   arguments appended before the output path.
+* `--resolution <WxH>`: Optional output resolution as `WIDTHxHEIGHT` (for
+  example, `1080x1920`). Defaults to the GoPro resolution when aspect ratios
+  match, or the HUD resolution when they differ.
 * `--dry-run`: Prints the generated FFmpeg command without executing it.
 
 ## Examples
