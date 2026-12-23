@@ -2503,10 +2503,26 @@ std::optional<PlayerSnapshot> VisualizationWindow::ResolvePlayerForPlayerHud(
     const ElementConfig& element,
     const GameStateSnapshot& state) const {
     int focus_idx = element.focus_player_index;
-    if (focus_idx < 0 && !element.feed_name.empty()) {
+    std::string resolved_feed_name = element.feed_name;
+    if (focus_idx < 0 && resolved_feed_name.empty() &&
+        !element.feed_element_name.empty()) {
+        const ElementConfig* feed_el = SceneConfig::FindElementByNameInList(
+            GetActiveElements(), element.feed_element_name, "feed");
+        if (!feed_el && transition_.has_value()) {
+            feed_el = SceneConfig::FindElementByNameInList(
+                transition_->from_scene.elements,
+                element.feed_element_name,
+                "feed");
+        }
+        if (feed_el) {
+            resolved_feed_name = feed_el->feed_name;
+        }
+    }
+
+    if (focus_idx < 0 && !resolved_feed_name.empty()) {
         if (stream_manager_) {
             const auto attached =
-                stream_manager_->GetAttachedPlayer(element.feed_name);
+                stream_manager_->GetAttachedPlayer(resolved_feed_name);
             if (attached.has_value()) {
                 const auto pit = state.players.find(attached->id);
                 if (pit != state.players.end() && !pit->second.is_dummy) {
@@ -2516,11 +2532,11 @@ std::optional<PlayerSnapshot> VisualizationWindow::ResolvePlayerForPlayerHud(
                     return attached;
                 }
             }
-            focus_idx = stream_manager_->GetFocusPlayerIndex(element.feed_name);
+            focus_idx = stream_manager_->GetFocusPlayerIndex(resolved_feed_name);
         }
         if (focus_idx < 0) {
             for (const auto& feed : feeds_) {
-                if (feed.name == element.feed_name) {
+                if (feed.name == resolved_feed_name) {
                     focus_idx = feed.focus_player_index;
                     break;
                 }

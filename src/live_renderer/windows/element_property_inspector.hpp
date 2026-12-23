@@ -51,7 +51,8 @@ public:
         const Callbacks& callbacks = {},
         const std::vector<FeedConfig>& feeds = {},
         int active_window_index = -1,
-        int selected_count = 1);
+        int selected_count = 1,
+        int active_scene_id = -1);
 
     /**
      * @brief Renders the property inspector for one or more selected elements
@@ -62,6 +63,7 @@ public:
      * @param callbacks Actions for element deletion and reordering.
      * @param feeds Available live video feeds.
      * @param active_window_index Active window index or -1 in template mode.
+     * @param active_scene_id Active scene ID or -1 to fall back to window scene.
      */
     void RenderMulti(
         const std::vector<ElementConfig*>& elements,
@@ -69,7 +71,8 @@ public:
         const UIConfig& ui_config,
         const Callbacks& callbacks = {},
         const std::vector<FeedConfig>& feeds = {},
-        int active_window_index = -1);
+        int active_window_index = -1,
+        int active_scene_id = -1);
 
     /**
      * @brief Propagates every field that differs between @p before and @p after
@@ -135,7 +138,8 @@ public:
      */
     static std::string GetPlayerHudSourceLabel(
         const ElementConfig& element,
-        const std::vector<FeedConfig>& feeds);
+        const std::vector<FeedConfig>& feeds,
+        const SceneConfig* scene = nullptr);
 
     /**
      * @brief Assigns a Stream Control focus player index to a player_hud element.
@@ -152,7 +156,14 @@ public:
         const std::string& feed_name);
 
     /**
-     * @brief Clears both feed and focus player source on a player_hud element.
+     * @brief Assigns a scene feed element (by Element Name) to a player_hud element.
+     */
+    static void SelectPlayerHudFeedElement(
+        ElementConfig& element,
+        const std::string& feed_element_name);
+
+    /**
+     * @brief Clears all player source bindings on a player_hud element.
      */
     static void ClearPlayerHudSource(ElementConfig& element);
 
@@ -219,13 +230,16 @@ private:
     void RenderMapControls(
         ElementConfig& element,
         const UIConfig& ui_config,
-        int active_window_index);
+        int active_window_index,
+        int active_scene_id);
     void RenderScorecardControls(
         ElementConfig& element, const UIConfig& ui_config);
     void RenderPlayerHudControls(
         ElementConfig& element,
         const UIConfig& ui_config,
-        const std::vector<FeedConfig>& feeds);
+        const std::vector<FeedConfig>& feeds,
+        int active_window_index,
+        int active_scene_id);
     void RenderBackgroundControls(ElementConfig& element);
     void RenderBackgroundSection(
         const char* title,

@@ -532,7 +532,8 @@ void UIEditorWindow::RenderSelectedElementInspector() {
             [this]() { MoveSelectedElementDown(); }
         },
         available_feeds_,
-        IsEditingTemplate() ? -1 : active_window_index_);
+        IsEditingTemplate() ? -1 : active_window_index_,
+        IsEditingTemplate() ? -1 : active_scene_id_);
 }
 
 }  // namespace live_renderer

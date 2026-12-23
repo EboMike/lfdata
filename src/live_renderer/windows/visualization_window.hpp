@@ -143,7 +143,7 @@ public:
 
     /**
      * @brief Resolves the player attached to a player_hud element via focus
-     *        player index or assigned feed.
+     *        player index, assigned feed, or linked scene feed element.
      */
     std::optional<PlayerSnapshot> ResolvePlayerForPlayerHud(
         const ElementConfig& element,

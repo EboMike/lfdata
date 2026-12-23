@@ -150,8 +150,8 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   along X** / **Distribute along Y** buttons to space non-overlapping elements
   evenly between their outermost edges. Configurable properties include
   an optional **Element Name** (used, for example, to reference a `user_image`
-  from a `map` element), geometry (`X`, `Y`, `Width`, `Height`, `Z Position`,
-  `Padding`, `Margin`),
+  from a `map` element or a `feed` element from a `player_hud` element),
+  geometry (`X`, `Y`, `Width`, `Height`, `Z Position`, `Padding`, `Margin`),
   border settings (`Color`, `Thickness`, `Hardness`, `Roundness` drawn between
   margin and padding), **Counter Display** (`Render Mode` dropdown with
   `Number`, `Circle`, or `Ticks` for bounded numeric elements: `player_lives`,
@@ -193,11 +193,12 @@ field or while a dialog modal is open. Saving and exiting resets undo history.
   `Map Image Element` dropdown selecting a named `user_image` in the window),
   `player_hud_downtime_bar` (`Render Mode` [`Bar Image` or `Simple Line`],
   `Opacity`, and `Aliasing` for `Bar Image`, available in `player_hud` and
-  `scorecard_row` templates), `player_hud` (**Player HUD Template** selecting a `player_hud`
-  template and **Player Source** selecting `(None)`, a Stream Control focus
-  player such as `Focus Player 1` / `Focus Player 2`, or a live feed whose
-  attached focus player provides the player context), and player down effects
-  (**Shake on Down** for
+  `scorecard_row` templates), `player_hud` (**Player HUD Template** selecting
+  a `player_hud` template and **Player Source** selecting `(None)`, a Stream
+  Control focus player such as `Focus Player 1` / `Focus Player 2`, a live feed
+  whose attached focus player provides the player context, or a named `feed`
+  element in the scene whose currently assigned feed provides the focus
+  player), and player down effects (**Shake on Down** for
   all elements with a player context—including `team_scorecard` /
   `game_scorecard` rows, `team_roster` cards, elements inside `scorecard_row`,
   `player_profile`, and `player_hud` templates, and standalone player

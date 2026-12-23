@@ -497,23 +497,68 @@ TEST_F(
         ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
         "Feed: Removed Feed (missing)");
 
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Main";
+    ElementConfig feed_el;
+    feed_el.type = "feed";
+    feed_el.name = "MainCam";
+    feed_el.feed_name = "GoPro 1";
+    ElementConfig grouped_feed;
+    grouped_feed.type = "feed";
+    grouped_feed.name = "SideCam";
+    ElementConfig group_el;
+    group_el.type = "group";
+    group_el.elements.push_back(grouped_feed);
+    ElementConfig unnamed_feed;
+    unnamed_feed.type = "feed";
+    scene.elements = {feed_el, group_el, unnamed_feed};
+    ui_config.scenes.push_back(scene);
+
+    ElementPropertyInspector::SelectPlayerHudFeedElement(el, "MainCam");
+    EXPECT_EQ(el.focus_player_index, -1);
+    EXPECT_TRUE(el.feed_name.empty());
+    EXPECT_EQ(el.feed_element_name, "MainCam");
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds, &scene),
+        "Feed Element: MainCam");
+
+    ElementPropertyInspector::SelectPlayerHudFeedElement(el, "SideCam");
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds, &scene),
+        "Feed Element: SideCam");
+
+    ElementPropertyInspector::SelectPlayerHudFeedElement(el, "MissingCam");
+    EXPECT_EQ(
+        ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds, &scene),
+        "Feed Element: MissingCam (missing)");
+
+    // Switching back to focus player or direct feed clears feed_element_name
+    ElementPropertyInspector::SelectPlayerHudFocusPlayer(el, 0);
+    EXPECT_TRUE(el.feed_element_name.empty());
+    ElementPropertyInspector::SelectPlayerHudFeedElement(el, "MainCam");
+    ElementPropertyInspector::SelectPlayerHudFeed(el, "GoPro 2");
+    EXPECT_TRUE(el.feed_element_name.empty());
+
     ElementPropertyInspector::ClearPlayerHudSource(el);
     EXPECT_EQ(el.focus_player_index, -1);
     EXPECT_TRUE(el.feed_name.empty());
+    EXPECT_TRUE(el.feed_element_name.empty());
     EXPECT_EQ(
         ElementPropertyInspector::GetPlayerHudSourceLabel(el, feeds),
         "(None)");
 
-    ElementPropertyInspector::SelectPlayerHudFocusPlayer(el, 1);
+    ElementPropertyInspector::SelectPlayerHudFeedElement(el, "MainCam");
     ImGui::NewFrame();
     if (ImGui::Begin("InspectorHost")) {
-        inspector.Render(el, ui_config, {}, feeds);
+        inspector.Render(el, ui_config, {}, feeds, -1, 1, 1);
     }
     ImGui::End();
     ImGui::Render();
 
     EXPECT_EQ(el.player_hud_template_id, 4);
-    EXPECT_EQ(el.focus_player_index, 1);
+    EXPECT_EQ(el.focus_player_index, -1);
+    EXPECT_EQ(el.feed_element_name, "MainCam");
 }
 
 TEST_F(ElementPropertyInspectorTest, ApplyChangedElementFieldsPropagatesOnlyModifiedFields) {
@@ -537,6 +582,7 @@ TEST_F(ElementPropertyInspectorTest, ApplyChangedElementFieldsPropagatesOnlyModi
     el0.rect[1] = 0.25f;
     el0.font_size = 32.0f;
     el0.border.thickness = 0.010f;
+    el0.feed_element_name = "MainCam";
 
     std::vector<ElementConfig*> targets = {&el0, &el1};
     ElementPropertyInspector::ApplyChangedElementFields(before, el0, targets);
@@ -545,6 +591,7 @@ TEST_F(ElementPropertyInspectorTest, ApplyChangedElementFieldsPropagatesOnlyModi
     EXPECT_FLOAT_EQ(el1.rect[1], 0.25f);
     EXPECT_FLOAT_EQ(el1.font_size, 32.0f);
     EXPECT_FLOAT_EQ(el1.border.thickness, 0.010f);
+    EXPECT_EQ(el1.feed_element_name, "MainCam");
 
     // Unmodified fields on el1 are preserved
     EXPECT_FLOAT_EQ(el1.rect[0], 0.50f);

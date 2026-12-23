@@ -3678,6 +3678,81 @@ TEST(
     ASSERT_EQ(batch_feeds_only.commands.size(), 3u);
     EXPECT_EQ(
         batch_feeds_only.commands[1].texture_asset, kDefaultDowntimeEmptyAsset);
+
+    // 6. Linked scene feed element resolves focus player from whichever feed
+    //    source is currently assigned to that feed element (including nested groups)
+    SceneConfig scene_linked;
+    scene_linked.id = 93;
+    WindowConfig wcfg_linked;
+    wcfg_linked.id = 93;
+    wcfg_linked.rect = {0, 0, 1280, 720};
+    wcfg_linked.scene_id = 93;
+
+    ElementConfig feed_container;
+    feed_container.type = "feed";
+    feed_container.name = "MainCam";
+    feed_container.feed_name = "GoPro 1";  // Focus Player 1 -> Player 11 (down)
+    feed_container.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+
+    ElementConfig hud_linked;
+    hud_linked.type = "player_hud";
+    hud_linked.player_hud_template_id = 40;
+    hud_linked.feed_element_name = "MainCam";
+    hud_linked.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_linked.background.enabled = true;
+    hud_linked.background.color = "#112233";
+
+    scene_linked.elements.push_back(feed_container);
+    scene_linked.elements.push_back(hud_linked);
+    ui.scenes.push_back(scene_linked);
+
+    VisualizationWindow win_linked(wcfg_linked, ui);
+    win_linked.SetFeeds(global_cfg.feeds);
+    win_linked.SetFeedStreamManager(&stream_mgr);
+    const auto batch_linked_gp1 = win_linked.GenerateBatch(snap, t_30pct);
+    // Feed quad + bg + empty + full = 4 commands
+    ASSERT_EQ(batch_linked_gp1.commands.size(), 4u);
+    EXPECT_EQ(
+        batch_linked_gp1.commands[2].texture_asset, kDefaultDowntimeEmptyAsset);
+
+    // Switch the feed element dynamically to GoPro 2 (Focus Player 2 -> Player 21, UP)
+    ui.scenes.back().elements[0].feed_name = "GoPro 2";
+    const auto batch_linked_gp2 = win_linked.GenerateBatch(snap, t_30pct);
+    // Feed quad + bg (no downtime bar since Player 21 is UP)
+    ASSERT_EQ(batch_linked_gp2.commands.size(), 2u);
+    EXPECT_EQ(batch_linked_gp2.commands[1].type, RenderCommand::Type::SolidQuad);
+
+    // Switch the feed element to Arena Cam (no focus player) -> no HUD rendered
+    ui.scenes.back().elements[0].feed_name = "Arena Cam";
+    const auto batch_linked_none = win_linked.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_linked_none.commands.size(), 1u);  // Only feed quad
+
+    // Empty feed_name on feed element -> no HUD rendered
+    ui.scenes.back().elements[0].feed_name.clear();
+    const auto batch_linked_empty = win_linked.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_linked_empty.commands.size(), 1u);
+
+    // Feed element nested inside a group also resolves properly
+    ElementConfig group_el;
+    group_el.type = "group";
+    group_el.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    ElementConfig nested_feed;
+    nested_feed.type = "feed";
+    nested_feed.name = "NestedCam";
+    nested_feed.feed_name = "GoPro 1";
+    nested_feed.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    group_el.elements.push_back(nested_feed);
+    ui.scenes.back().elements[0] = group_el;
+    ui.scenes.back().elements[1].feed_element_name = "NestedCam";
+    const auto batch_nested = win_linked.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_nested.commands.size(), 4u);
+    EXPECT_EQ(
+        batch_nested.commands[2].texture_asset, kDefaultDowntimeEmptyAsset);
+
+    // Missing feed_element_name -> no HUD rendered
+    ui.scenes.back().elements[1].feed_element_name = "DoesNotExist";
+    const auto batch_missing = win_linked.GenerateBatch(snap, t_30pct);
+    ASSERT_EQ(batch_missing.commands.size(), 1u);
 }
 
 TEST(VisualizationWindowTest, PlayerHudBorderFlashesAndBallCarrier) {

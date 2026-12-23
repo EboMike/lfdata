@@ -158,7 +158,8 @@ void ElementPropertyInspector::Render(
     const Callbacks& callbacks,
     const std::vector<FeedConfig>& feeds,
     int active_window_index,
-    int selected_count) {
+    int selected_count,
+    int active_scene_id) {
     RenderHeaderAndActions(element, callbacks, selected_count);
     ImGui::Spacing();
     RenderGeometryControls(element);
@@ -180,11 +181,12 @@ void ElementPropertyInspector::Render(
     ImGui::Spacing();
     RenderFeedControls(element, feeds);
     ImGui::Spacing();
-    RenderMapControls(element, ui_config, active_window_index);
+    RenderMapControls(element, ui_config, active_window_index, active_scene_id);
     ImGui::Spacing();
     RenderScorecardControls(element, ui_config);
     ImGui::Spacing();
-    RenderPlayerHudControls(element, ui_config, feeds);
+    RenderPlayerHudControls(
+        element, ui_config, feeds, active_window_index, active_scene_id);
     ImGui::Spacing();
     RenderBackgroundControls(element);
     ImGui::Spacing();
@@ -201,7 +203,8 @@ void ElementPropertyInspector::RenderMulti(
     const UIConfig& ui_config,
     const Callbacks& callbacks,
     const std::vector<FeedConfig>& feeds,
-    int active_window_index) {
+    int active_window_index,
+    int active_scene_id) {
     if (elements.empty()) {
         return;
     }
@@ -210,7 +213,14 @@ void ElementPropertyInspector::RenderMulti(
         return;
     }
     if (elements.size() == 1) {
-        Render(*active_primary, ui_config, callbacks, feeds, active_window_index, 1);
+        Render(
+            *active_primary,
+            ui_config,
+            callbacks,
+            feeds,
+            active_window_index,
+            1,
+            active_scene_id);
         return;
     }
 
@@ -221,7 +231,8 @@ void ElementPropertyInspector::RenderMulti(
         callbacks,
         feeds,
         active_window_index,
-        static_cast<int>(elements.size()));
+        static_cast<int>(elements.size()),
+        active_scene_id);
     ApplyChangedElementFields(before, *active_primary, elements);
     ImGui::Spacing();
     RenderGroupTranslationControls(elements);
@@ -367,6 +378,7 @@ void ElementPropertyInspector::ApplyChangedElementFields(
     APPLY_IF_CHANGED(image_file);
     APPLY_IF_CHANGED(movie_file);
     APPLY_IF_CHANGED(feed_name);
+    APPLY_IF_CHANGED(feed_element_name);
     APPLY_IF_CHANGED(feed_container_name);
     APPLY_IF_CHANGED(fit);
     APPLY_IF_CHANGED(zoom);
@@ -1446,10 +1458,32 @@ void ElementPropertyInspector::RenderFeedControls(
     }
 }
 
+namespace {
+
+const SceneConfig* ResolveInspectorScene(
+    const UIConfig& ui_config,
+    int active_window_index,
+    int active_scene_id) {
+    if (active_scene_id >= 0) {
+        if (const SceneConfig* scene = ui_config.FindScene(active_scene_id)) {
+            return scene;
+        }
+    }
+    if (active_window_index >= 0 &&
+        active_window_index < static_cast<int>(ui_config.windows.size())) {
+        return ui_config.FindScene(
+            ui_config.windows[active_window_index].scene_id);
+    }
+    return nullptr;
+}
+
+}  // namespace
+
 void ElementPropertyInspector::RenderMapControls(
     ElementConfig& element,
     const UIConfig& ui_config,
-    int active_window_index) {
+    int active_window_index,
+    int active_scene_id) {
     if (element.type != "map") {
         return;
     }
@@ -1514,12 +1548,9 @@ void ElementPropertyInspector::RenderMapControls(
             }
         };
 
-        if (active_window_index >= 0 &&
-            active_window_index < static_cast<int>(ui_config.windows.size())) {
-            if (const SceneConfig* scene = ui_config.FindScene(
-                    ui_config.windows[active_window_index].scene_id)) {
-                collect_images(*scene);
-            }
+        if (const SceneConfig* scene = ResolveInspectorScene(
+                ui_config, active_window_index, active_scene_id)) {
+            collect_images(*scene);
         } else {
             for (const auto& scene : ui_config.scenes) {
                 collect_images(scene);
@@ -1800,7 +1831,8 @@ void ElementPropertyInspector::RenderScorecardControls(
 
 std::string ElementPropertyInspector::GetPlayerHudSourceLabel(
     const ElementConfig& element,
-    const std::vector<FeedConfig>& feeds) {
+    const std::vector<FeedConfig>& feeds,
+    const SceneConfig* scene) {
     if (element.focus_player_index >= 0) {
         const std::string slot_label =
             MainControlWindow::GetFocusPlayerSlotLabel(
@@ -1820,6 +1852,19 @@ std::string ElementPropertyInspector::GetPlayerHudSourceLabel(
             ? ("Feed: " + element.feed_name)
             : ("Feed: " + element.feed_name + " (missing)");
     }
+    if (!element.feed_element_name.empty()) {
+        if (scene != nullptr) {
+            const bool found =
+                SceneConfig::FindElementByNameInList(
+                    scene->elements, element.feed_element_name, "feed") !=
+                nullptr;
+            if (!found) {
+                return "Feed Element: " + element.feed_element_name +
+                    " (missing)";
+            }
+        }
+        return "Feed Element: " + element.feed_element_name;
+    }
     return "(None)";
 }
 
@@ -1829,6 +1874,7 @@ void ElementPropertyInspector::SelectPlayerHudFocusPlayer(
     element.focus_player_index =
         (focus_player_index >= 0) ? focus_player_index : -1;
     element.feed_name.clear();
+    element.feed_element_name.clear();
 }
 
 void ElementPropertyInspector::SelectPlayerHudFeed(
@@ -1836,17 +1882,29 @@ void ElementPropertyInspector::SelectPlayerHudFeed(
     const std::string& feed_name) {
     element.feed_name = feed_name;
     element.focus_player_index = -1;
+    element.feed_element_name.clear();
+}
+
+void ElementPropertyInspector::SelectPlayerHudFeedElement(
+    ElementConfig& element,
+    const std::string& feed_element_name) {
+    element.feed_element_name = feed_element_name;
+    element.focus_player_index = -1;
+    element.feed_name.clear();
 }
 
 void ElementPropertyInspector::ClearPlayerHudSource(ElementConfig& element) {
     element.feed_name.clear();
+    element.feed_element_name.clear();
     element.focus_player_index = -1;
 }
 
 void ElementPropertyInspector::RenderPlayerHudControls(
     ElementConfig& element,
     const UIConfig& ui_config,
-    const std::vector<FeedConfig>& feeds) {
+    const std::vector<FeedConfig>& feeds,
+    int active_window_index,
+    int active_scene_id) {
     if (element.type != "player_hud") {
         return;
     }
@@ -1880,10 +1938,65 @@ void ElementPropertyInspector::RenderPlayerHudControls(
             element.player_hud_template_id = hud_tmpls[cur_hud_idx].first;
         }
 
-        const std::string preview = GetPlayerHudSourceLabel(element, feeds);
+        const SceneConfig* active_scene = ResolveInspectorScene(
+            ui_config, active_window_index, active_scene_id);
+        std::vector<std::pair<std::string, std::string>> feed_element_options;
+        auto collect_feed_elements =
+            [&feed_element_options](const SceneConfig& scene) {
+                const auto flat = FlattenElements(scene.elements);
+                int feed_ordinal = 0;
+                for (const auto& entry : flat) {
+                    const ElementConfig* cand = entry.element;
+                    if (!cand || cand->type != "feed") {
+                        continue;
+                    }
+                    ++feed_ordinal;
+                    if (!cand->name.empty()) {
+                        std::string label = "Feed Element: " + cand->name;
+                        if (!cand->feed_name.empty()) {
+                            label += " [" + cand->feed_name + "]";
+                        }
+                        feed_element_options.emplace_back(cand->name, label);
+                    } else {
+                        std::string label = "(unnamed feed #" +
+                            std::to_string(feed_ordinal) +
+                            " - set Element Name)";
+                        feed_element_options.emplace_back("", label);
+                    }
+                }
+            };
+
+        if (active_scene != nullptr) {
+            collect_feed_elements(*active_scene);
+        } else {
+            for (const auto& scene : ui_config.scenes) {
+                collect_feed_elements(scene);
+            }
+        }
+
+        const SceneConfig* label_scene = active_scene;
+        if (!label_scene && !element.feed_element_name.empty() &&
+            !ui_config.scenes.empty()) {
+            for (const auto& scene : ui_config.scenes) {
+                if (SceneConfig::FindElementByNameInList(
+                        scene.elements, element.feed_element_name, "feed") !=
+                    nullptr) {
+                    label_scene = &scene;
+                    break;
+                }
+            }
+            if (!label_scene) {
+                label_scene = &ui_config.scenes.front();
+            }
+        }
+
+        const std::string preview =
+            GetPlayerHudSourceLabel(element, feeds, label_scene);
         if (ImGui::BeginCombo("Player Source##hud_source", preview.c_str())) {
             const bool none_selected =
-                (element.focus_player_index < 0 && element.feed_name.empty());
+                (element.focus_player_index < 0 &&
+                 element.feed_name.empty() &&
+                 element.feed_element_name.empty());
             if (ImGui::Selectable("(None)", none_selected)) {
                 ClearPlayerHudSource(element);
             }
@@ -1917,6 +2030,34 @@ void ElementPropertyInspector::RenderPlayerHudControls(
                     ImGui::PushID(10000 + static_cast<int>(i));
                     if (ImGui::Selectable(label.c_str(), is_selected)) {
                         SelectPlayerHudFeed(element, feeds[i].name);
+                    }
+                    if (is_selected) {
+                        ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::PopID();
+                }
+            }
+
+            if (!feed_element_options.empty()) {
+                ImGui::Separator();
+                for (size_t i = 0; i < feed_element_options.size(); ++i) {
+                    const auto& opt = feed_element_options[i];
+                    if (opt.first.empty()) {
+                        ImGui::BeginDisabled();
+                        ImGui::Selectable(
+                            (opt.second + "##unnamed_feed_el_" +
+                             std::to_string(i)).c_str(),
+                            false);
+                        ImGui::EndDisabled();
+                        continue;
+                    }
+                    const bool is_selected =
+                        (element.focus_player_index < 0 &&
+                         element.feed_name.empty() &&
+                         element.feed_element_name == opt.first);
+                    ImGui::PushID(20000 + static_cast<int>(i));
+                    if (ImGui::Selectable(opt.second.c_str(), is_selected)) {
+                        SelectPlayerHudFeedElement(element, opt.first);
                     }
                     if (is_selected) {
                         ImGui::SetItemDefaultFocus();

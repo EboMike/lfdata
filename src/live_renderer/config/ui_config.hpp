@@ -114,6 +114,7 @@ struct ElementConfig {
   std::string image_file;       // Path to image asset
   std::string movie_file;       // Path to movie asset
   std::string feed_name;        // Feed name from GlobalConfig::feeds
+  std::string feed_element_name; // For player_hud: referenced scene feed name
   std::string feed_container_name;      // Feed container name
   std::string fit = "stretch";          // "stretch", "scale", "crop"
   float zoom = 1.0f;                    // Zoom factor (>= 1.0) for "crop"
@@ -207,26 +208,33 @@ struct SceneConfig {
 
   /**
    * @brief Finds the first element in this scene with the given non-empty name,
-   *        searching recursively into group elements.
+   *        optionally filtered by element type, searching recursively into
+   *        group elements.
    */
   const ElementConfig *
-  FindElementByName(const std::string &element_name) const {
+  FindElementByName(const std::string &element_name,
+                    const std::string &required_type = "") const {
     if (element_name.empty()) {
       return nullptr;
     }
-    return FindElementByNameInList(elements, element_name);
+    return FindElementByNameInList(elements, element_name, required_type);
   }
 
   static const ElementConfig *
   FindElementByNameInList(const std::vector<ElementConfig> &list,
-                          const std::string &element_name) {
+                          const std::string &element_name,
+                          const std::string &required_type = "") {
+    if (element_name.empty()) {
+      return nullptr;
+    }
     for (const auto &el : list) {
-      if (el.name == element_name) {
+      if ((required_type.empty() || el.type == required_type) &&
+          el.name == element_name) {
         return &el;
       }
       if (!el.elements.empty()) {
-        if (const ElementConfig *found =
-                FindElementByNameInList(el.elements, element_name)) {
+        if (const ElementConfig *found = FindElementByNameInList(
+                el.elements, element_name, required_type)) {
           return found;
         }
       }

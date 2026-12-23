@@ -317,9 +317,11 @@ context of a resolved player:
 
 - **Player HUD Template**: ID of a `player_hud` template.
 - **Player Source**: Either a Stream Control focus player slot
-  (`focus_player_index`, e.g. Focus Player 1 or Focus Player 2) or a configured
-  live feed (`feed_name`), which resolves the attached player via the feed's
-  `focus_player_index` and Stream Control. If no player resolves, nothing is
+  (`focus_player_index`, e.g. Focus Player 1 or Focus Player 2), a configured
+  live feed (`feed_name`), or a named `feed` element in the scene
+  (`feed_element_name`), which resolves the attached player via the feed's
+  `focus_player_index` and Stream Control (following whichever feed source is
+  currently displayed by that feed element). If no player resolves, nothing is
   rendered.
 
 ### Event scroller
