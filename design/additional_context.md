@@ -269,4 +269,15 @@ If none apply, the fallback is: `{blocks}/{blocked_by_others} blocks`.
 * When no parsed `LFGame` instance is loaded in memory (e.g. CLI fallback),
   rendering falls back to executing the `lfdata` executable in a subprocess.
 
+## HUD Merge and Chapter Export Trimming
+
+* `HudMergeOptions` (`hudmerge` / `HudMerger`) supports `hud_start_ms`
+  (`--hud_start_ms`) and `duration_ms` (`--duration_ms`) in addition to
+  `start_ms` (`--start_ms`) so that a full-length HUD overlay can be trimmed and
+  capped during the FFmpeg merge pass without re-rendering HUD frames.
+* `LFChapterGenerator.format_youtube_chapters` (and `lfdata --chapters_out`)
+  accepts `render_start_ms` (`--render_start_ms`) and `render_end_ms`
+  (`--render_end_ms`) to shift and filter chapter timestamps to the exported
+  video range.
+
 

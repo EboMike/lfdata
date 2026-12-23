@@ -104,6 +104,8 @@ class HudMergeOptions:
         overwrite: Whether to overwrite existing output files.
         lut_path: Path to a 3D LUT (.cube) file to apply to the GoPro video.
         start_ms: Start offset in milliseconds for the base GoPro video.
+        hud_start_ms: Start offset in milliseconds for the HUD overlay videos.
+        duration_ms: Optional maximum duration in milliseconds for output.
         ffmpeg_parameters: Additional parameters to pass to FFmpeg.
         gopro_2_path: Optional path to a second base GoPro video file.
         codec: Optional explicit video encoder codec name.
@@ -120,6 +122,8 @@ class HudMergeOptions:
     overwrite: bool = True
     lut_path: Path | None = None
     start_ms: int = 0
+    hud_start_ms: int = 0
+    duration_ms: int | None = None
     ffmpeg_parameters: str | list[str] | None = None
     gopro_2_path: Path | None = None
     codec: str | None = None
@@ -299,25 +303,34 @@ class HudMerger:
         hud_duration_ms: int,
         requested_fade_duration_ms: int,
         start_ms: int = 0,
+        hud_start_ms: int = 0,
+        duration_ms: int | None = None,
     ) -> tuple[int, int, int]:
         """Calculate effective final duration, fade duration, and fade start.
 
-        The HUD video duration is authoritative for the final output duration.
-        If the GoPro video is shorter, fade parameters apply to the end of
-        the GoPro footage before padding with black frames.
+        The HUD video duration (minus hud_start_ms, optionally capped by
+        duration_ms) is authoritative for the final output duration. If the
+        GoPro video is shorter, fade parameters apply to the end of the GoPro
+        footage before padding with black frames.
 
         Args:
             gopro_duration_ms: Duration of GoPro video in ms.
             hud_duration_ms: Duration of HUD video in ms.
             requested_fade_duration_ms: Requested fade out duration in ms.
             start_ms: Start offset in milliseconds for the GoPro video.
+            hud_start_ms: Start offset in milliseconds for the HUD video.
+            duration_ms: Optional maximum duration in milliseconds.
 
         Returns:
             Tuple of (final_duration_ms, fade_duration_ms, fade_start_ms).
         """
-        final_duration_ms = hud_duration_ms
+        effective_hud_ms = max(0, hud_duration_ms - max(0, hud_start_ms))
+        if duration_ms is not None:
+            final_duration_ms = min(effective_hud_ms, max(0, duration_ms))
+        else:
+            final_duration_ms = effective_hud_ms
         effective_gopro_duration_ms = max(0, gopro_duration_ms - start_ms)
-        gopro_active_ms = min(effective_gopro_duration_ms, hud_duration_ms)
+        gopro_active_ms = min(effective_gopro_duration_ms, final_duration_ms)
         fade_duration_ms = min(requested_fade_duration_ms, gopro_active_ms)
         fade_start_ms = max(0, gopro_active_ms - fade_duration_ms)
         return final_duration_ms, fade_duration_ms, fade_start_ms
@@ -438,6 +451,7 @@ class HudMerger:
         alpha_idx: int,
         final_duration_ms: int,
         is_10bit: bool = False,
+        hud_start_ms: int = 0,
     ) -> list[str]:
         """Build scaling and alphamerge overlay filters for HUD streams.
 
@@ -449,6 +463,7 @@ class HudMerger:
             final_duration_ms: Final total video duration in milliseconds.
             is_10bit: Whether the base video is 10-bit (preserves 10-bit
                 precision through the overlay filter).
+            hud_start_ms: Optional start offset in ms for the HUD streams.
 
         Returns:
             List of filter strings for HUD overlay and final video trimming.
@@ -458,17 +473,26 @@ class HudMerger:
             hud_meta.width != primary_meta.width
             or hud_meta.height != primary_meta.height
         )
+        hud_trim = ''
+        if hud_start_ms > 0:
+            hud_start_s = hud_start_ms / MS_PER_SECOND
+            hud_trim = f'trim=start={hud_start_s:.3f},setpts=PTS-STARTPTS'
 
         if diff_res:
+            hud_prefix = f'{hud_trim},' if hud_trim else ''
             filters.append(
-                f'[{hud_idx}:v]scale={primary_meta.width}:'
+                f'[{hud_idx}:v]{hud_prefix}scale={primary_meta.width}:'
                 f'{primary_meta.height}:flags=lanczos[hud_sc]'
             )
             filters.append(
-                f'[{alpha_idx}:v]scale={primary_meta.width}:'
+                f'[{alpha_idx}:v]{hud_prefix}scale={primary_meta.width}:'
                 f'{primary_meta.height}:flags=lanczos[alpha_sc]'
             )
             filters.append('[hud_sc][alpha_sc]alphamerge[ovr]')
+        elif hud_trim:
+            filters.append(f'[{hud_idx}:v]{hud_trim}[hud_tr]')
+            filters.append(f'[{alpha_idx}:v]{hud_trim}[alpha_tr]')
+            filters.append('[hud_tr][alpha_tr]alphamerge[ovr]')
         else:
             filters.append(f'[{hud_idx}:v][{alpha_idx}:v]alphamerge[ovr]')
 
@@ -525,6 +549,7 @@ class HudMerger:
         lut_path: Path | None = None,
         start_ms: int = 0,
         video_filters: list[str] | None = None,
+        hud_start_ms: int = 0,
     ) -> str:
         """Build the FFmpeg filter_complex graph string.
 
@@ -537,6 +562,7 @@ class HudMerger:
             lut_path: Optional path to a 3D LUT (.cube) file for GoPro video.
             start_ms: Start offset in milliseconds for the GoPro video.
             video_filters: Optional video filters to apply to the GoPro stream.
+            hud_start_ms: Start offset in milliseconds for the HUD streams.
 
         Returns:
             FFmpeg filter complex string.
@@ -572,6 +598,7 @@ class HudMerger:
             alpha_idx=alpha_idx,
             final_duration_ms=final_duration_ms,
             is_10bit=is_10bit,
+            hud_start_ms=hud_start_ms,
         )
         filters.extend(hud_ops)
 
@@ -710,6 +737,8 @@ class HudMerger:
             hud_duration_ms=hud_meta.duration_ms,
             requested_fade_duration_ms=options.fade_duration_ms,
             start_ms=options.start_ms,
+            hud_start_ms=options.hud_start_ms,
+            duration_ms=options.duration_ms,
         )
 
         video_filters, audio_filters, extra_args = (
@@ -727,6 +756,7 @@ class HudMerger:
             lut_path=options.lut_path,
             start_ms=options.start_ms,
             video_filters=video_filters,
+            hud_start_ms=options.hud_start_ms,
         )
         filter_complex = self._append_output_filters(
             filter_complex=filter_complex,

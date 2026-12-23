@@ -962,3 +962,59 @@ def test_laserball_generate_and_format_youtube_chapters() -> None:
     formatted = gen.format_youtube_chapters(chapters, pregame_delay_ms=0)
     assert '00:00 Game Starts' in formatted
     assert '00:30 Player1 scores, putting Fire Team in the lead' in formatted
+
+
+def test_format_youtube_chapters_with_render_range() -> None:
+    game = _create_laserball_test_game()
+    game.events = [
+        GameEvent(
+            game_id='test_lb_chapter_game',
+            time=10000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P1',
+            action='scores a goal',
+            raw_message='',
+        ),
+        GameEvent(
+            game_id='test_lb_chapter_game',
+            time=40000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P1',
+            action='scores a goal',
+            raw_message='',
+        ),
+        GameEvent(
+            game_id='test_lb_chapter_game',
+            time=90000,
+            event_type=LASERBALL_EVENT_GOAL,
+            actor_entity_id='P1',
+            action='scores a goal',
+            raw_message='',
+        ),
+    ]
+    gen = LFChapterGenerator(game)
+    chapters = gen.generate()
+    # pregame_delay=5000 -> orig chapter times: 15s, 45s, 95s.
+    # render_start_ms=20000, render_end_ms=70000 -> keeps 45s shifted to 25s.
+    formatted = gen.format_youtube_chapters(
+        chapters,
+        pregame_delay_ms=5000,
+        render_start_ms=20000,
+        render_end_ms=70000,
+    )
+    lines = formatted.splitlines()
+    assert lines[0] == '00:00 Game Starts'
+    assert len(lines) == 2
+    assert lines[1].startswith('00:25 ')
+
+    # Large pregame delay (30s) trimmed by 3s leaves 27s pregame ->
+    # Getting Ready + Game Start at 00:27
+    formatted_long_pre = gen.format_youtube_chapters(
+        chapters,
+        pregame_delay_ms=30000,
+        render_start_ms=3000,
+        render_end_ms=None,
+    )
+    assert '00:00 Getting Ready' in formatted_long_pre
+    assert '00:27 Game Start' in formatted_long_pre
+    assert '00:37 ' in formatted_long_pre

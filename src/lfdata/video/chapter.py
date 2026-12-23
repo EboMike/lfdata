@@ -81,6 +81,8 @@ class LFChapterGenerator:
         self,
         chapters: list[LFChapter],
         pregame_delay_ms: int = DEFAULT_PREGAME_DELAY_MS,
+        render_start_ms: int = 0,
+        render_end_ms: int | None = None,
     ) -> str:
         """Formats the list of chapters as a YouTube chapter string.
 
@@ -88,52 +90,70 @@ class LFChapterGenerator:
             chapters: The list of chapter markers.
             pregame_delay_ms: Pregame delay in milliseconds to add to
               timestamps.
+            render_start_ms: Rendered video start trim offset in ms.
+            render_end_ms: Optional rendered video end trim offset in ms.
 
         Returns:
             str: The YouTube chapter string format.
         """
+        r_start = max(0, render_start_ms)
         sorted_ch = sorted(chapters, key=lambda c: c.time_ms)
         has_zero = False
         ch_entries = []
+        filtered_chapters: list[LFChapter] = []
 
         for ch in sorted_ch:
-            v_time_ms = ch.time_ms + pregame_delay_ms
+            orig_v_time_ms = ch.time_ms + pregame_delay_ms
+            if orig_v_time_ms < r_start:
+                continue
+            if render_end_ms is not None and orig_v_time_ms >= render_end_ms:
+                continue
+            v_time_ms = orig_v_time_ms - r_start
             if v_time_ms <= 0:
                 has_zero = True
             ch_entries.append((v_time_ms, ch.message))
+            filtered_chapters.append(ch)
 
+        effective_pregame_ms = pregame_delay_ms - r_start
         if not has_zero:
             first_name = (
                 'Getting Ready'
-                if pregame_delay_ms > CHAPTER_GETTING_READY_THRESHOLD_MS
+                if effective_pregame_ms > CHAPTER_GETTING_READY_THRESHOLD_MS
                 else 'Game Starts'
             )
             ch_entries.insert(0, (0, first_name))
 
-        if pregame_delay_ms > CHAPTER_GETTING_READY_THRESHOLD_MS:
+        if (
+            effective_pregame_ms > CHAPTER_GETTING_READY_THRESHOLD_MS
+            and (render_end_ms is None or pregame_delay_ms < render_end_ms)
+        ):
             has_game_start = any(msg == 'Game Start' for _, msg in ch_entries)
             if not has_game_start:
                 inserted = False
                 for idx, (t, _) in enumerate(ch_entries):
-                    if t >= pregame_delay_ms:
-                        ch_entries.insert(idx, (pregame_delay_ms, 'Game Start'))
+                    if t >= effective_pregame_ms:
+                        ch_entries.insert(
+                            idx, (effective_pregame_ms, 'Game Start')
+                        )
                         inserted = True
                         break
                 if not inserted:
-                    ch_entries.append((pregame_delay_ms, 'Game Start'))
+                    ch_entries.append((effective_pregame_ms, 'Game Start'))
 
         # Check final 20 chapters limit and truncate if necessary
         if len(ch_entries) > DEFAULT_MAX_CHAPTERS:
             # We want to remove the lowest importance ones.
             # Structural chapters (00:00 start / game start) are kept.
-            num_structural = len(ch_entries) - len(sorted_ch)
+            num_structural = len(ch_entries) - len(filtered_chapters)
             limit = max(1, DEFAULT_MAX_CHAPTERS - num_structural)
             limited_original = self._limit_chapters(
-                chapters, max_chapters=limit
+                filtered_chapters, max_chapters=limit
             )
             return self.format_youtube_chapters(
                 limited_original,
                 pregame_delay_ms=pregame_delay_ms,
+                render_start_ms=r_start,
+                render_end_ms=render_end_ms,
             )
 
         formatted_lines = []

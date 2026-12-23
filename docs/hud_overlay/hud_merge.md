@@ -52,6 +52,10 @@ hudmerge gopro.mp4 hud.mp4 hud-alpha.mp4 -o final.mp4
   `<gopro_stem>-merged<gopro_ext>`).
 * `--start_ms`, `--gopro_start_ms <ms>`: Start offset in milliseconds into the
   base GoPro video to align with the start of the HUD overlay (default: `0`).
+* `--hud_start_ms`, `--hud-start-ms <ms>`: Start offset in milliseconds into
+  the HUD overlay videos (default: `0`).
+* `--duration_ms`, `--duration-ms <ms>`: Maximum output video duration in
+  milliseconds.
 * `--fade_duration_ms <ms>`: Duration of the ending video/audio fade-out in
   milliseconds (default: `5000`).
 * `--crf <int>`: Constant Rate Factor quality setting for encoding (default:

@@ -315,3 +315,21 @@ def test_parse_options_with_codec():
     options = parse_options(args=args)
     assert options.codec == 'h264_amf'
 
+
+def test_parse_options_with_hud_start_and_duration():
+    parser = build_argument_parser()
+    args = parser.parse_args(
+        [
+            'gopro.mp4',
+            'hud.mp4',
+            'alpha.mp4',
+            '--hud_start_ms',
+            '3000',
+            '--duration_ms',
+            '5000',
+        ]
+    )
+    options = parse_options(args=args)
+    assert options.hud_start_ms == 3000
+    assert options.duration_ms == 5000
+

@@ -209,6 +209,24 @@ def main() -> None:
         help='Filename of the text file to write YouTube chapters to.',
     )
     parser.add_argument(
+        '--render_start_ms',
+        type=int,
+        default=0,
+        help=(
+            'Rendered video start offset in ms for adjusting exported '
+            'chapters (defaults to 0).'
+        ),
+    )
+    parser.add_argument(
+        '--render_end_ms',
+        type=int,
+        default=None,
+        help=(
+            'Optional rendered video end offset in ms for filtering '
+            'exported chapters.'
+        ),
+    )
+    parser.add_argument(
         '--verify_tdf_replay',
         action='store_true',
         help=(
@@ -268,6 +286,8 @@ def main() -> None:
         youtube_str = chapter_gen.format_youtube_chapters(
             chapters,
             pregame_delay_ms=pregame_delay_ms,
+            render_start_ms=args.render_start_ms,
+            render_end_ms=args.render_end_ms,
         )
 
         with open(args.chapters_out, 'w', encoding='utf-8') as f:

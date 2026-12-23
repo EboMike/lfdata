@@ -76,6 +76,10 @@ This creates `hud.mp4` (RGB overlay on a black background) and `hud-alpha.mp4`
   fails.
 * `--chapters_out <path>`: Write YouTube-formatted chapter timestamps to a text
   file.
+* `--render_start_ms <ms>`: Rendered video start trim offset in ms for
+  adjusting exported chapters (default `0`).
+* `--render_end_ms <ms>`: Optional rendered video end trim offset in ms for
+  filtering exported chapters.
 * `--no-cache`: Bypass disk caching of replay simulation snapshots.
 
 ## Output Video Formats

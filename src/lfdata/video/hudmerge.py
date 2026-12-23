@@ -120,6 +120,22 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help='Start offset in milliseconds for the base GoPro video.',
     )
     parser.add_argument(
+        '--hud_start_ms',
+        '--hud-start-ms',
+        dest='hud_start_ms',
+        type=int,
+        default=0,
+        help='Start offset in milliseconds for the HUD overlay videos.',
+    )
+    parser.add_argument(
+        '--duration_ms',
+        '--duration-ms',
+        dest='duration_ms',
+        type=int,
+        default=None,
+        help='Maximum output duration in milliseconds.',
+    )
+    parser.add_argument(
         '--ffmpeg_parameters',
         '--ffmpeg-parameters',
         dest='ffmpeg_parameters',
@@ -167,6 +183,8 @@ def parse_options(args: argparse.Namespace) -> HudMergeOptions:
         preset=args.preset,
         lut_path=lut_path,
         start_ms=args.start_ms,
+        hud_start_ms=args.hud_start_ms,
+        duration_ms=args.duration_ms,
         codec=args.codec,
         ffmpeg_parameters=args.ffmpeg_parameters,
         gopro_2_path=gopro_2_path,

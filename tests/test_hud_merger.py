@@ -1154,3 +1154,91 @@ def test_build_ffmpeg_command_respects_codec_override_in_ffmpeg_parameters():
     assert cmd.count('-pix_fmt') == 1
     assert cmd[cmd.index('-pix_fmt') + 1] == 'yuv420p10le'
     assert '-multipass' not in cmd
+
+
+def test_calculate_sync_parameters_with_hud_start_and_duration():
+    merger = HudMerger()
+    final_ms, fade_dur_ms, fade_st_ms = merger.calculate_sync_parameters(
+        gopro_duration_ms=100000,
+        hud_duration_ms=80000,
+        requested_fade_duration_ms=5000,
+        start_ms=18000,
+        hud_start_ms=3000,
+        duration_ms=5000,
+    )
+    assert final_ms == 5000
+    assert fade_dur_ms == 5000
+    assert fade_st_ms == 0
+
+    final_ms2, fade_dur_ms2, fade_st_ms2 = merger.calculate_sync_parameters(
+        gopro_duration_ms=100000,
+        hud_duration_ms=80000,
+        requested_fade_duration_ms=5000,
+        start_ms=18000,
+        hud_start_ms=3000,
+        duration_ms=None,
+    )
+    assert final_ms2 == 77000
+    assert fade_dur_ms2 == 5000
+    assert fade_st_ms2 == 72000
+
+
+def test_build_filter_complex_with_hud_start_and_duration():
+    merger = HudMerger()
+    gopro = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=100000,
+        has_audio=True,
+    )
+    hud = VideoMetadata(
+        width=1920,
+        height=1080,
+        duration_ms=80000,
+        has_audio=False,
+    )
+    options = HudMergeOptions(
+        gopro_path=Path('gopro.mp4'),
+        hud_path=Path('hud.mp4'),
+        hud_alpha_path=Path('alpha.mp4'),
+        output_path=Path('out.mp4'),
+        start_ms=18000,
+        hud_start_ms=3000,
+        duration_ms=5000,
+    )
+    cmd = merger.build_ffmpeg_command(
+        options=options,
+        gopro_meta=gopro,
+        hud_meta=hud,
+    )
+    fc = cmd[cmd.index('-filter_complex') + 1]
+    assert '[0:v]trim=start=18.000:duration=5.000,setpts=PTS-STARTPTS' in fc
+    assert '[1:v]trim=start=3.000,setpts=PTS-STARTPTS[hud_tr]' in fc
+    assert '[2:v]trim=start=3.000,setpts=PTS-STARTPTS[alpha_tr]' in fc
+    assert '[hud_tr][alpha_tr]alphamerge[ovr]' in fc
+    assert '[merged_v]trim=duration=5.000[outv]' in fc
+
+    # Also test diff_res with hud_start_ms
+    hud_scaled = VideoMetadata(
+        width=1280,
+        height=720,
+        duration_ms=80000,
+        has_audio=False,
+    )
+    fc_scaled = merger.build_filter_complex(
+        gopro_meta=gopro,
+        hud_meta=hud_scaled,
+        final_duration_ms=5000,
+        fade_duration_ms=5000,
+        fade_start_ms=0,
+        start_ms=18000,
+        hud_start_ms=3000,
+    )
+    assert (
+        '[1:v]trim=start=3.000,setpts=PTS-STARTPTS,'
+        'scale=1920:1080:flags=lanczos[hud_sc]' in fc_scaled
+    )
+    assert (
+        '[2:v]trim=start=3.000,setpts=PTS-STARTPTS,'
+        'scale=1920:1080:flags=lanczos[alpha_sc]' in fc_scaled
+    )
