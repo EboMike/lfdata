@@ -428,6 +428,7 @@ TEST(ConfigSerializerTest, RoundTripSelectedCompetitionSlugInPreferences) {
     LocalPreferences prefs;
     prefs.selected_competition_slug = "syracuse_trios_2026";
     prefs.audio_output_device = "Headphones (USB Audio)";
+    prefs.selected_sound_mix_name = "Booth Focus";
     ASSERT_TRUE(ConfigSerializer::SavePreferences(pref_path, prefs));
 
     LocalPreferences loaded;
@@ -435,13 +436,16 @@ TEST(ConfigSerializerTest, RoundTripSelectedCompetitionSlugInPreferences) {
     ASSERT_TRUE(ConfigSerializer::LoadPreferences(pref_path, loaded, &err));
     EXPECT_EQ(loaded.selected_competition_slug, "syracuse_trios_2026");
     EXPECT_EQ(loaded.audio_output_device, "Headphones (USB Audio)");
+    EXPECT_EQ(loaded.selected_sound_mix_name, "Booth Focus");
 
     prefs.selected_competition_slug.clear();
     prefs.audio_output_device.clear();
+    prefs.selected_sound_mix_name.clear();
     ASSERT_TRUE(ConfigSerializer::SavePreferences(pref_path, prefs));
     ASSERT_TRUE(ConfigSerializer::LoadPreferences(pref_path, loaded, &err));
     EXPECT_TRUE(loaded.selected_competition_slug.empty());
     EXPECT_TRUE(loaded.audio_output_device.empty());
+    EXPECT_TRUE(loaded.selected_sound_mix_name.empty());
 
     std::filesystem::remove(pref_path);
 }

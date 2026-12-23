@@ -57,6 +57,7 @@ struct LocalPreferences {
     std::vector<WindowPreference> windows;
     std::string selected_competition_slug;
     std::string audio_output_device;
+    std::string selected_sound_mix_name;
 
     /**
      * @brief Finds a window preference by its numerical ID.

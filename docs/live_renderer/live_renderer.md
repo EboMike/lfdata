@@ -262,7 +262,7 @@ settings for the active game:
   displayed in it.
 * **Audio** — **Sound Mix**: Dropdown listing saved sound mixes. Selecting a
   mix linearly fades every feed's audio volume to that mix's levels over 1
-  second.
+  second and remembers the selection for the next startup.
 * **Audio** — **Output Device**: Dropdown listing `System Default` and all
   available audio playback devices on the host. Selecting a device routes
   mixed feed audio to that device and saves the selection in local

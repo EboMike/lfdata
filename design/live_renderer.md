@@ -861,7 +861,9 @@ Underneath, it has buttons with the following options:
   dropdown to select which configured feed source (`ElementConfig::feed_name`)
   is displayed in it. Below that, an **Audio** section provides a
   **Sound Mix** dropdown (selecting a saved `SoundMixConfig` fades every feed's
-  volume linearly over 1 second via `AudioMixer::FadeStreamVolume()`) and an
+  volume linearly over 1 second via `AudioMixer::FadeStreamVolume()`, and is
+  persisted in `LocalPreferences::selected_sound_mix_name` to be restored on
+  startup) and an
   **Output Device** dropdown
   (`"System Default"` or any enumerated host audio playback device) backed by
   `IAudioOutput` / `SdlAudioOutput` and persisted in

@@ -1416,6 +1416,7 @@ bool ConfigSerializer::LoadPreferences(
         out_preferences.main_control_window.reset();
         out_preferences.selected_competition_slug.clear();
         out_preferences.audio_output_device.clear();
+        out_preferences.selected_sound_mix_name.clear();
 
         if (doc["main_control_window"]) {
             out_preferences.main_control_window = ParseWindowPreference(
@@ -1432,6 +1433,12 @@ bool ConfigSerializer::LoadPreferences(
             !doc["audio_output_device"].IsNull()) {
             out_preferences.audio_output_device =
                 doc["audio_output_device"].as<std::string>();
+        }
+
+        if (doc["selected_sound_mix_name"] &&
+            !doc["selected_sound_mix_name"].IsNull()) {
+            out_preferences.selected_sound_mix_name =
+                doc["selected_sound_mix_name"].as<std::string>();
         }
 
         if (doc["windows"] && doc["windows"].IsSequence()) {
@@ -1476,6 +1483,11 @@ bool ConfigSerializer::SavePreferences(
         if (!preferences.audio_output_device.empty()) {
             out << YAML::Key << "audio_output_device" << YAML::Value
                 << preferences.audio_output_device;
+        }
+
+        if (!preferences.selected_sound_mix_name.empty()) {
+            out << YAML::Key << "selected_sound_mix_name" << YAML::Value
+                << preferences.selected_sound_mix_name;
         }
 
         out << YAML::Key << "windows" << YAML::Value << YAML::BeginSeq;

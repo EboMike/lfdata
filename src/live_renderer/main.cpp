@@ -385,6 +385,11 @@ int main(int argc, char* argv[]) {
             pref_manager.SetPath(global_cfg.preferences_file);
             control_window.SetPreferredCompetitionSlug(
                 pref_manager.GetPreferences().selected_competition_slug);
+            const std::string& opened_sound_mix =
+                pref_manager.GetPreferences().selected_sound_mix_name;
+            if (!opened_sound_mix.empty()) {
+                control_window.SelectSoundMixByName(opened_sound_mix);
+            }
             window_manager.SyncWithConfig(ui_cfg);
         },
         .on_stream_settings_changed = [&](bool enabled, int64_t latency_ms) {
@@ -403,6 +408,10 @@ int main(int argc, char* argv[]) {
         .on_automations_changed = [&](const std::vector<live_renderer::AutomationConfig>&) {
             live_renderer::ConfigSerializer::SaveUIConfig(
                 global_cfg.ui_config_file, ui_cfg);
+        },
+        .on_sound_mix_selected = [&](const live_renderer::SoundMixConfig& mix) {
+            pref_manager.GetPreferences().selected_sound_mix_name = mix.name;
+            pref_manager.Save();
         },
         .on_color_profiles_changed = [&]() {
             const std::string cfg_dir =
@@ -426,6 +435,11 @@ int main(int argc, char* argv[]) {
     });
     control_window.SetPreferredCompetitionSlug(
         pref_manager.GetPreferences().selected_competition_slug);
+    const std::string& saved_sound_mix =
+        pref_manager.GetPreferences().selected_sound_mix_name;
+    if (!saved_sound_mix.empty()) {
+        control_window.SelectSoundMixByName(saved_sound_mix);
+    }
 
     feed_manager_window.SetCallbacks({
         .on_feeds_changed = [&](const std::vector<live_renderer::FeedConfig>&) {

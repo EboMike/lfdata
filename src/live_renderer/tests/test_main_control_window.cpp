@@ -223,7 +223,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.176");
+        MainControlWindow::GetApplicationVersion(), "0.1.177");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1633,4 +1633,41 @@ TEST(MainControlWindowTest, StreamControlListsAndAssignsWindowSceneFeedElements)
     ASSERT_TRUE(win.SelectWindowFeedElementSource(0, 0, "Arena Cam 1"));
     EXPECT_EQ(ui_changed_count, 2);
     EXPECT_EQ(ui_cfg.scenes[1].elements[0].feed_name, "Arena Cam 1");
+}
+
+TEST(MainControlWindowTest, RestoresAndAppliesSavedSoundMixByName) {
+    GlobalConfig global_cfg;
+    FeedConfig cam1;
+    cam1.name = "Cam 1";
+    cam1.volume = 1.0f;
+    global_cfg.feeds = {cam1};
+
+    SoundMixConfig mix;
+    mix.name = "Quiet Mix";
+    mix.feed_volumes["Cam 1"] = 0.25f;
+    global_cfg.sound_mixes = {mix};
+
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    AudioMixer mixer;
+    mixer.EnsureStream("Cam 1");
+
+    MainControlWindow win("test_ctrl_cfg.yaml", global_cfg, ui_cfg, store, client);
+    win.SetAudioMixer(&mixer);
+
+    std::string persisted_mix;
+    win.SetCallbacks({
+        .on_sound_mix_selected = [&](const SoundMixConfig& selected) {
+            persisted_mix = selected.name;
+        }
+    });
+
+    EXPECT_TRUE(win.SelectSoundMixByName("Quiet Mix"));
+    EXPECT_EQ(win.GetSelectedSoundMixName(), "Quiet Mix");
+    EXPECT_EQ(win.GetSoundMixDropdownText(), "Quiet Mix");
+    EXPECT_EQ(persisted_mix, "Quiet Mix");
+    EXPECT_FLOAT_EQ(global_cfg.feeds[0].volume, 0.25f);
+    EXPECT_FALSE(win.SelectSoundMixByName("Missing Mix"));
 }
