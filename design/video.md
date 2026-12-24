@@ -130,6 +130,9 @@ center, or right of the element.
     the top line because it is available again.
   - 8 seconds in: A new text is set, "text 4", duration 1 second. It shows up on
     the top line because it is available.
+  - For player events, if all lines are full when a new event arrives, the
+    oldest active event (earliest start time) is removed and its slot is used
+    for the new event.
 - **Downtime bar**: A horizontal bar indicating that the current player is down.
   This is a combination of the images `assets/downtime-full.png` and
   `assets/downtime-empty.png`. Immediately after the player is down, only

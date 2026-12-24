@@ -1227,6 +1227,52 @@ def test_multiline_text_slot_allocation() -> None:
     assert abs(pe2.y - 0.20925) < 1e-7
 
 
+def test_player_events_evict_oldest_when_full() -> None:
+    from lfdata.model import LFGame
+    from lfdata.video import VisualElementGenerator
+
+    game = LFGame(
+        game_id='test_evict_oldest',
+        timestamp=datetime.now(),
+        game_type='SM5',
+        duration=15000,
+    )
+    hud_gen = VisualElementGenerator(game=game, player_name=None)
+
+    # 3-line capacity: slots fill with events at 1000, 1500, 2000.
+    # When event 4 arrives at 2200, slot 0 (oldest, start=1000) is reused.
+    # When event 5 arrives at 2400, slot 1 (oldest, start=1500) is reused.
+    events = [
+        LFPlayerEventLogEntry(time=1000, desc='event 1'),
+        LFPlayerEventLogEntry(time=1500, desc='event 2'),
+        LFPlayerEventLogEntry(time=2000, desc='event 3'),
+        LFPlayerEventLogEntry(time=2200, desc='event 4'),
+        LFPlayerEventLogEntry(time=2400, desc='event 5'),
+    ]
+
+    slots_2300 = hud_gen._get_active_multiline_lines(
+        event_list=events,
+        time_ms=2300,
+        fade_time_ms=5000,
+        max_lines=3,
+        is_game_events=False,
+    )
+    assert slots_2300[0] is not None and slots_2300[0].text == 'event 4'
+    assert slots_2300[1] is not None and slots_2300[1].text == 'event 2'
+    assert slots_2300[2] is not None and slots_2300[2].text == 'event 3'
+
+    slots_2500 = hud_gen._get_active_multiline_lines(
+        event_list=events,
+        time_ms=2500,
+        fade_time_ms=5000,
+        max_lines=3,
+        is_game_events=False,
+    )
+    assert slots_2500[0] is not None and slots_2500[0].text == 'event 4'
+    assert slots_2500[1] is not None and slots_2500[1].text == 'event 5'
+    assert slots_2500[2] is not None and slots_2500[2].text == 'event 3'
+
+
 def test_indicator_interval_configuration() -> None:
     """Verifies parsing of indicator interval from config and default rules."""
     from datetime import datetime

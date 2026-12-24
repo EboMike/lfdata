@@ -3031,6 +3031,14 @@ class VisualElementGenerator:
                     slot_idx = i
                     break
 
+            if slot_idx == -1 and not is_game_events and max_lines > 0:
+                slot_idx = min(
+                    range(max_lines),
+                    key=lambda idx: (
+                        slots[idx].start if slots[idx] is not None else 0
+                    ),
+                )
+
             if slot_idx != -1:
                 text: str = ev.desc
                 target_color_override = None
