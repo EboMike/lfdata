@@ -6,8 +6,8 @@ elements:
     align: left
     enabled: true
     extents:
-    - 0.25
-    - 0.25
+    - 0.8385475919605612
+    - 0.25170648464163825
     fade_in_ms: 2000
     fade_out_ms: 0
     formatted_text: ''
@@ -16,8 +16,8 @@ elements:
     tilt: 10.0
     visible_end_ms: 0
     visible_start_ms: 2000
-    x: 0.75
-    y: 0.6
+    x: 0.09
+    y: 0.57
   ball_carrier:
     align: left
     enabled: true
@@ -85,7 +85,7 @@ elements:
     tilt: 0.0
     visible_end_ms: 0
     visible_start_ms: 0
-    x: 0.02
+    x: 0.03
     y: 0.94
   downtime:
     enabled: true
@@ -137,10 +137,10 @@ elements:
     color_penalty: '#ffff00'
     color_resupplied: '#ffffff'
     color_zapped_hp: '#ffff00'
-    duration_down_s: 1.0
+    duration_down_s: 2.0
     duration_hp_s: 0.5
     enabled: true
-    max_scale: 1.2
+    max_scale: 2.0
   normalized_game_type:
     align: right
     enabled: false
@@ -173,7 +173,7 @@ elements:
     icon: shields
     style:
       size: 18
-    x: 0.55
+    x: 0.4
     y: 0.92
   player_lives:
     align: left
@@ -184,8 +184,8 @@ elements:
     icon: lives
     style:
       size: 18
-    x: 0.25
-    y: 0.92
+    x: 0.02
+    y: 0.84
   player_missiles:
     align: left
     enabled: true
@@ -195,7 +195,7 @@ elements:
     icon: missiles
     style:
       size: 18
-    x: 0.45
+    x: 0.72
     y: 0.92
   player_name:
     align: center
@@ -233,8 +233,8 @@ elements:
     icon: shots
     style:
       size: 18
-    x: 0.35
-    y: 0.92
+    x: 0.4
+    y: 0.84
   player_special_points:
     align: left
     enabled: true
@@ -244,15 +244,15 @@ elements:
     icon: sp
     style:
       size: 18
-    x: 0.65
-    y: 0.92
+    x: 0.72
+    y: 0.84
   scoreboard:
     additional_stats: after_game
     additional_stats_fade_ms: 1000
     align: left
     draw_background: false
     draw_borders: false
-    enabled: true
+    enabled: false
     end_time_offset: beginning of game
     extents:
       keyframes:
@@ -344,7 +344,7 @@ elements:
         value: 0.12
   team_score_diff:
     align: center
-    enabled: true
+    enabled: false
     end_time_offset: end of game
     fade_in_ms: 0
     fade_out_ms: 1000
@@ -359,7 +359,7 @@ elements:
     y: 0.36
   team_score_momentum:
     align: left
-    enabled: true
+    enabled: false
     extents:
       keyframes:
       - interpolator: linear
@@ -442,21 +442,23 @@ elements:
   time:
     align: right
     enabled: true
+    end_time_offset: beginning of game
     fade_in_ms: 500
     fade_out_ms: 0
     formatted_text: ''
     mode: remaining
+    start_time_offset: beginning of video
     style:
       font: advanced_pixel_lcd-7
-      size: 40
+      size: 20
     tilt: 0.0
     visible_end_ms: 0
     visible_start_ms: 1000
     x: 0.98
-    y: 0.22
+    y: 0.13
   user_defined_text_1:
     align: center
-    enabled: true
+    enabled: false
     fade_in_ms: 0
     fade_out_ms: 1000
     formatted_text: Laserforce
@@ -495,7 +497,7 @@ elements:
     y: 0.8
   user_defined_text_2:
     align: center
-    enabled: true
+    enabled: false
     fade_in_ms: 0
     fade_out_ms: 1000
     formatted_text: Next-Level Laser Tag
@@ -510,7 +512,7 @@ elements:
     y: 0.48
   user_defined_text_3:
     align: center
-    enabled: true
+    enabled: false
     fade_in_ms: 0
     fade_out_ms: 1000
     formatted_text: Join the Community!
@@ -525,7 +527,7 @@ elements:
     y: 0.71
   user_defined_text_4:
     align: center
-    enabled: true
+    enabled: false
     fade_in_ms: 0
     fade_out_ms: 1000
     formatted_text: '[img:discord.png] LF Tournaments'
@@ -540,7 +542,7 @@ elements:
     y: 0.8
   user_defined_text_5:
     align: right
-    enabled: true
+    enabled: false
     fade_in_ms: 2000
     fade_out_ms: 0
     formatted_text: Join The Community
@@ -555,7 +557,7 @@ elements:
     y: 0.91
   user_defined_text_6:
     align: right
-    enabled: true
+    enabled: false
     fade_in_ms: 2000
     fade_out_ms: 0
     formatted_text: '[img:discord.png] LFTournaments'
@@ -581,11 +583,12 @@ elements:
     tilt: 0.0
     visible_end_ms: 0
     visible_start_ms: 0
-    x: 0.02
+    x: 0.03
     y: 0.91
   user_defined_text_8:
     align: right
-    enabled: true
+    enabled: false
+    end_time_offset: beginning of game
     fade_in_ms: 0
     fade_out_ms: 0
     formatted_text: HUD powered by @EboMike
@@ -597,10 +600,10 @@ elements:
     visible_end_ms: 0
     visible_start_ms: 0
     x: 0.98
-    y: 0.4
+    y: 0.11
   user_defined_text_9:
     align: right
-    enabled: true
+    enabled: false
     fade_in_ms: 400
     fade_out_ms: 400
     formatted_text: HUD powered by @EboMike
