@@ -52,8 +52,12 @@ Shows an actual rendered HUD frame for the loaded TDF replay:
   aspect ratio is clearly visible.
 * **Player Focus**: Dropdown to choose which player's perspective and stats are
   rendered (or `None`).
-* **Time Slider**: Scrubs through the game timeline in milliseconds. The label
-  displays the current time in milliseconds and `MM:SS`.
+* **Time Slider & Millisecond Input**: Scrubs through the game timeline in
+  milliseconds, or enter an exact timestamp in milliseconds in the **Time**
+  input field (`Enter` or focus-out). The label also displays the formatted
+  `MM:SS` time. Clicking the rendered preview image focuses it so **Left
+  Arrow** and **Right Arrow** step backward or forward by one frame (using the
+  configured **Video FPS**).
 * **Refresh Preview**: Forces an immediate re-render of the current preview
   frame. Previews also refresh automatically after layout or property edits.
 

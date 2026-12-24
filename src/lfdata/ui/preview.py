@@ -32,6 +32,7 @@ from lfdata.ui.constants import (
 from lfdata.ui.preview_renderer import PreviewRenderer
 from lfdata.video.constants import (
     DEFAULT_EXTRA_FOOTAGE_MS,
+    DEFAULT_FPS,
     DEFAULT_PREGAME_DELAY_MS,
 )
 
@@ -74,6 +75,7 @@ class ImagePreview(ttk.LabelFrame):
         super().__init__(parent, text=' Rendered Preview ')
         self.config_manager = config_manager
         self.current_time_ms = 0
+        self.max_time_ms = 100
         self.on_time_changed_callback = on_time_changed_callback
         self.on_player_changed_callback = on_player_changed_callback
         self.renderer = preview_renderer or PreviewRenderer()
@@ -107,8 +109,22 @@ class ImagePreview(ttk.LabelFrame):
         )
         self.btn_refresh.pack(side='right', padx=5)
 
-        self.lbl_time = ttk.Label(ctrl_frame, text='Time: 0 ms (00:00)')
-        self.lbl_time.pack(side='right', padx=10)
+        self.lbl_time = ttk.Label(ctrl_frame, text='ms (00:00)')
+        self.lbl_time.pack(side='right', padx=(2, 10))
+
+        self.time_ms_var = tk.StringVar(value='0')
+        self.ent_time_ms = ttk.Entry(
+            ctrl_frame, textvariable=self.time_ms_var, width=9
+        )
+        self.ent_time_ms.pack(side='right', padx=2)
+        self.ent_time_ms.bind(
+            '<Return>', lambda e: self._on_time_entry_commit()
+        )
+        self.ent_time_ms.bind(
+            '<FocusOut>', lambda e: self._on_time_entry_commit()
+        )
+
+        ttk.Label(ctrl_frame, text='Time:').pack(side='right', padx=(5, 2))
 
         self.slider_var = tk.DoubleVar(value=0.0)
         self.slider = ttk.Scale(
@@ -129,6 +145,7 @@ class ImagePreview(ttk.LabelFrame):
             width=DEFAULT_PREVIEW_WIDTH,
             height=DEFAULT_PREVIEW_HEIGHT,
             style='Preview.TFrame',
+            takefocus=True,
         )
         self.img_frame.pack(fill='both', expand=True, padx=5, pady=5)
         self.img_frame.pack_propagate(False)
@@ -140,8 +157,16 @@ class ImagePreview(ttk.LabelFrame):
             text='Please load a TDF file to enable preview.',
             anchor='center',
             style='Preview.TLabel',
+            takefocus=True,
         )
         self.lbl_image.pack(fill='both', expand=True)
+
+        self.img_frame.bind('<Button-1>', self._focus_preview_widget)
+        self.lbl_image.bind('<Button-1>', self._focus_preview_widget)
+        self.img_frame.bind('<Left>', lambda e: self.step_frame(delta=-1))
+        self.img_frame.bind('<Right>', lambda e: self.step_frame(delta=1))
+        self.lbl_image.bind('<Left>', lambda e: self.step_frame(delta=-1))
+        self.lbl_image.bind('<Right>', lambda e: self.step_frame(delta=1))
 
     def _configure_preview_styles(self) -> None:
         """Configures dark gray backdrop styles for the preview panel."""
@@ -182,7 +207,8 @@ class ImagePreview(ttk.LabelFrame):
             )
             max_ms = duration_ms + extra_ms + pregame_ms
 
-        self.slider.config(to=float(max_ms))
+        self.max_time_ms = max(0, int(max_ms))
+        self.slider.config(to=float(self.max_time_ms))
         self.slider_var.set(0.0)
         self.current_time_ms = 0
         self._update_time_label(0)
@@ -192,9 +218,10 @@ class ImagePreview(ttk.LabelFrame):
         """Updates slider bounds when needed and refreshes preview."""
         has_tdf = bool(self.config_manager.game or self.config_manager.tdf_path)
         if not has_tdf and self.config_manager.video_reader is not None:
-            self.slider.config(
-                to=float(self.config_manager.video_reader.duration_ms)
+            self.max_time_ms = max(
+                0, int(self.config_manager.video_reader.duration_ms)
             )
+            self.slider.config(to=float(self.max_time_ms))
             self.slider_var.set(0.0)
             self.current_time_ms = 0
             self._update_time_label(0)
@@ -209,6 +236,76 @@ class ImagePreview(ttk.LabelFrame):
         self.update_preview()
         if self.on_player_changed_callback:
             self.on_player_changed_callback(self.player_var.get())
+
+    def _focus_preview_widget(self, event: tk.Event) -> None:
+        """Moves keyboard focus to the render visualization widget.
+
+        Args:
+            event: The mouse click event.
+        """
+        self.lbl_image.focus_set()
+
+    def set_time_ms(
+        self,
+        time_ms: int,
+        immediate: bool = True,
+    ) -> None:
+        """Sets the current preview timestamp and updates all time widgets.
+
+        Args:
+            time_ms: Target timestamp in milliseconds (clamped to valid range).
+            immediate: If True, renders immediately; otherwise schedules a
+                debounced render.
+        """
+        clamped_ms = max(0, min(self.max_time_ms, int(time_ms)))
+        self.current_time_ms = clamped_ms
+        self.config_manager.current_time_ms = clamped_ms
+        self.slider_var.set(float(clamped_ms))
+        self._update_time_label(clamped_ms)
+        if self.on_time_changed_callback:
+            self.on_time_changed_callback(clamped_ms)
+        if immediate:
+            self.update_preview()
+        else:
+            self.schedule_preview(debounce_ms=100)
+
+    def _on_time_entry_commit(self) -> None:
+        """Parses and applies a manually entered millisecond timestamp."""
+        raw = self.time_ms_var.get().strip().replace(',', '')
+        try:
+            parsed_ms = int(float(raw))
+        except ValueError:
+            self.time_ms_var.set(str(self.current_time_ms))
+            return
+
+        clamped_ms = max(0, min(self.max_time_ms, parsed_ms))
+        if clamped_ms == self.current_time_ms:
+            self.time_ms_var.set(str(clamped_ms))
+            return
+        self.set_time_ms(time_ms=clamped_ms, immediate=True)
+
+    def step_frame(self, delta: int) -> None:
+        """Steps the preview timestamp forward or backward by one video frame.
+
+        Args:
+            delta: Frame step direction (+1 for next frame, -1 for previous).
+        """
+        raw_fps = self.config_manager.config.get('fps', DEFAULT_FPS)
+        try:
+            fps = float(raw_fps)
+        except (TypeError, ValueError):
+            fps = float(DEFAULT_FPS)
+        if fps <= 0.0:
+            fps = float(DEFAULT_FPS)
+
+        current_frame = round(self.current_time_ms * fps / MS_PER_SECOND)
+        target_ms = round((current_frame + delta) * MS_PER_SECOND / fps)
+        if target_ms == self.current_time_ms and delta != 0:
+            target_ms = self.current_time_ms + delta
+        clamped_ms = max(0, min(self.max_time_ms, int(target_ms)))
+        if clamped_ms == self.current_time_ms:
+            return
+        self.set_time_ms(time_ms=clamped_ms, immediate=True)
 
     def _on_slider_move(self, val: str) -> None:
         """Handles slider moves to update label and schedule preview render.
@@ -225,7 +322,7 @@ class ImagePreview(ttk.LabelFrame):
         self.schedule_preview(debounce_ms=100)
 
     def _update_time_label(self, time_ms: int) -> None:
-        """Formats and sets the text for the time indicator label.
+        """Formats and sets the text for the time indicator and entry.
 
         Args:
             time_ms: The timestamp in milliseconds.
@@ -233,9 +330,8 @@ class ImagePreview(ttk.LabelFrame):
         total_sec = time_ms // MS_PER_SECOND
         min_part = total_sec // SECONDS_PER_MINUTE
         sec_part = total_sec % SECONDS_PER_MINUTE
-        self.lbl_time.config(
-            text=f'Time: {time_ms:,} ms ({min_part:02d}:{sec_part:02d})'
-        )
+        self.time_ms_var.set(str(time_ms))
+        self.lbl_time.config(text=f'ms ({min_part:02d}:{sec_part:02d})')
 
     def schedule_preview(self, debounce_ms: int = 250) -> None:
         """Schedules a debounced preview update after the given delay.

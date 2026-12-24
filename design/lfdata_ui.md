@@ -26,8 +26,10 @@ The screen is divided into three parts:
     *   Fade in time in ms
     *   Fade out time in ms
     *   Formatted text
-*   Bottom left: The rendered image. This view has a slider to navigate
-    through the game time, and a dropdown selector to pick the name for the
+*   Bottom left: The rendered image. This view has a slider and an editable
+    millisecond input field to navigate through the game time (clicking the
+    rendered image focuses it so Left/Right arrow keys step backward/forward
+    one frame), and a dropdown selector to pick the name for the
     player on the video (or none). Underneath that is the actual rendered
     image centered inside a dark gray backdrop (with at least 8 pixels of
     dark gray area in every direction) so the output aspect ratio is clearly

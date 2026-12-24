@@ -19,6 +19,19 @@ class DummyDoubleVar:
         self._val = float(value)
 
 
+class DummyStringVar:
+    """Mock StringVar for testing."""
+
+    def __init__(self, value: str = '') -> None:
+        self._val = str(value)
+
+    def get(self) -> str:
+        return self._val
+
+    def set(self, value: str) -> None:
+        self._val = str(value)
+
+
 class DummyWidget:
     """Mocked Tkinter widget to prevent library/display dependencies."""
 
@@ -45,6 +58,9 @@ class DummyWidget:
         pass
 
     def bind(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+    def focus_set(self, *args: Any, **kwargs: Any) -> None:
         pass
 
     def grid_columnconfigure(self, *args: Any, **kwargs: Any) -> None:
@@ -143,10 +159,11 @@ import tkinter  # noqa: E402
 import tkinter.ttk  # noqa: E402
 
 tkinter.DoubleVar = DummyDoubleVar
-tkinter.StringVar = MagicMock
+tkinter.StringVar = DummyStringVar
 tkinter.ttk.LabelFrame = DummyWidget
 tkinter.ttk.Frame = DummyWidget
 tkinter.ttk.Label = DummyWidget
+tkinter.ttk.Entry = DummyWidget
 tkinter.ttk.Combobox = DummyWidget
 tkinter.ttk.Scale = DummyWidget
 tkinter.ttk.Button = DummyWidget
@@ -228,7 +245,8 @@ def test_preview_slider_movement(manager: UIConfigManager) -> None:
     preview._on_slider_move('25000.0')
 
     assert preview.current_time_ms == 25000
-    assert '25,000 ms' in preview.lbl_time.text
+    assert preview.time_ms_var.get() == '25000'
+    assert '(00:25)' in preview.lbl_time.text
 
 
 def test_preview_slider_callback(manager: UIConfigManager) -> None:
@@ -502,3 +520,65 @@ def test_preview_mp4_only_without_tdf(
     assert len(captured_images) == 1
     mock_reader.get_frame_at.assert_called_once_with(timestamp_ms=0)
     assert captured_images[0].getpixel((320, 180)) == (200, 100, 50)
+
+
+def test_preview_editable_time_entry_commits_and_clamps(
+    manager: UIConfigManager,
+) -> None:
+    """Tests entering a millisecond value in the time input field."""
+    callback_calls: list[int] = []
+    preview = ImagePreview(
+        MagicMock(),
+        manager,
+        on_time_changed_callback=lambda t: callback_calls.append(t),
+    )
+    preview.max_time_ms = 60000
+    preview.update_preview = MagicMock()
+
+    preview.time_ms_var.set('12345')
+    preview._on_time_entry_commit()
+    assert preview.current_time_ms == 12345
+    assert manager.current_time_ms == 12345
+    assert preview.time_ms_var.get() == '12345'
+    assert callback_calls == [12345]
+    preview.update_preview.assert_called_once()
+
+    # Clamps above max_time_ms and below 0
+    preview.time_ms_var.set('999999')
+    preview._on_time_entry_commit()
+    assert preview.current_time_ms == 60000
+    assert preview.time_ms_var.get() == '60000'
+
+    preview.time_ms_var.set('-500')
+    preview._on_time_entry_commit()
+    assert preview.current_time_ms == 0
+    assert preview.time_ms_var.get() == '0'
+
+    # Invalid input reverts to current_time_ms
+    preview.set_time_ms(5000)
+    preview.time_ms_var.set('not-a-number')
+    preview._on_time_entry_commit()
+    assert preview.current_time_ms == 5000
+    assert preview.time_ms_var.get() == '5000'
+
+
+def test_preview_step_frame_advances_and_rewinds_by_fps(
+    manager: UIConfigManager,
+) -> None:
+    """Tests stepping forward/backward one frame using configured FPS."""
+    manager.config['fps'] = 50  # 20 ms per frame
+    preview = ImagePreview(MagicMock(), manager)
+    preview.max_time_ms = 1000
+    preview.update_preview = MagicMock()
+
+    preview.step_frame(1)
+    assert preview.current_time_ms == 20
+    preview.step_frame(1)
+    assert preview.current_time_ms == 40
+    preview.step_frame(-1)
+    assert preview.current_time_ms == 20
+    preview.step_frame(-1)
+    assert preview.current_time_ms == 0
+    # Does not go below 0
+    preview.step_frame(-1)
+    assert preview.current_time_ms == 0
