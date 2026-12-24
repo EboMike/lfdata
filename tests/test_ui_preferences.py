@@ -75,15 +75,18 @@ def test_ui_preferences_video_fields(tmp_path: Path) -> None:
     prefs = UIPreferences(
         most_recent_video='gopro.mp4',
         video_offset_ms=20240,
+        most_recent_focus_player='AlphaPlayer',
     )
     assert prefs.to_dict() == {
         'most_recent_video': 'gopro.mp4',
         'video_offset_ms': 20240,
+        'most_recent_focus_player': 'AlphaPlayer',
     }
     prefs.save(pref_file)
     loaded = UIPreferences.load(pref_file)
     assert loaded.most_recent_video == 'gopro.mp4'
     assert loaded.video_offset_ms == 20240
+    assert loaded.most_recent_focus_player == 'AlphaPlayer'
 
     bad = UIPreferences.from_dict({'video_offset_ms': 'invalid'})
     assert bad.video_offset_ms == 0

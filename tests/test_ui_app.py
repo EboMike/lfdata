@@ -470,6 +470,8 @@ def test_app_save_preferences(tmp_path) -> None:
     app._save_preferences(
         tdf_path='dummy.tdf',
         config_path='dummy.yaml',
+        video_path='dummy.mp4',
+        focus_player='AlphaPlayer',
     )
 
     assert pref_file.exists()
@@ -479,24 +481,34 @@ def test_app_save_preferences(tmp_path) -> None:
         data = json.load(f)
     assert data.get('most_recent_tdf') == 'dummy.tdf'
     assert data.get('most_recent_config') == 'dummy.yaml'
+    assert data.get('most_recent_video') == 'dummy.mp4'
+    assert data.get('most_recent_focus_player') == 'AlphaPlayer'
     assert data.get('window_geometry') == '1180x820+100+100'
 
+    # Selecting 'None' clears the saved focus player
+    app._on_player_changed('None')
+    with open(pref_file, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    assert 'most_recent_focus_player' not in data
 
+
+@patch.object(LFDataUIApp, '_load_video_path')
 @patch.object(LFDataUIApp, '_load_config_path')
-@patch.object(LFDataUIApp, '_load_tdf_path')
 def test_app_load_preferences_on_startup(
-    mock_load_tdf: MagicMock,
     mock_load_config: MagicMock,
+    mock_load_video: MagicMock,
     tmp_path,
 ) -> None:
-    """Tests reloading preferences on app startup."""
+    """Tests reloading TDF, MP4, config, and focus player on app startup."""
     pref_file = tmp_path / 'pref.json'
     dummy_tdf = tmp_path / 'dummy.tdf'
     dummy_config = tmp_path / 'dummy.yaml'
+    dummy_video = tmp_path / 'dummy.mp4'
 
     # Write dummy files to disk so os.path.exists passes
     dummy_tdf.write_text('dummy content', encoding='utf-8')
     dummy_config.write_text('dummy content', encoding='utf-8')
+    dummy_video.write_bytes(b'dummy video')
 
     # Save preferences to preferences file
     import json
@@ -504,18 +516,37 @@ def test_app_load_preferences_on_startup(
     pref_data = {
         'most_recent_tdf': str(dummy_tdf),
         'most_recent_config': str(dummy_config),
+        'most_recent_video': str(dummy_video),
+        'most_recent_focus_player': 'AlphaPlayer',
         'window_geometry': '1180x820+100+100',
     }
     with open(pref_file, 'w', encoding='utf-8') as f:
         json.dump(pref_data, f)
 
-    # Patch geometry to verify it was set on startup
-    with patch.object(LFDataUIApp, 'geometry') as mock_geom:
-        LFDataUIApp(preferences_path=pref_file)
+    def load_tdf_with_players(self_app, path: str) -> None:
+        self_app.preview.cmb_player['values'] = [
+            'None',
+            'AlphaPlayer',
+            'BetaPlayer',
+        ]
+        self_app.preview.player_var.set('None')
+
+    with (
+        patch.object(LFDataUIApp, 'geometry') as mock_geom,
+        patch.object(
+            LFDataUIApp,
+            '_load_tdf_path',
+            autospec=True,
+            side_effect=load_tdf_with_players,
+        ) as mock_tdf_self,
+    ):
+        app = LFDataUIApp(preferences_path=pref_file)
         mock_geom.assert_any_call('1180x820+100+100')
+        mock_tdf_self.assert_called_once_with(app, str(dummy_tdf))
+        assert app.preview.player_var.get() == 'AlphaPlayer'
 
     mock_load_config.assert_called_once_with(str(dummy_config))
-    mock_load_tdf.assert_called_once_with(str(dummy_tdf))
+    mock_load_video.assert_called_once_with(str(dummy_video))
 
 
 def test_app_set_dirty() -> None:

@@ -140,6 +140,7 @@ class LFDataUIApp(tk.Tk):
             left_vertical_pane,
             self.config_manager,
             on_time_changed_callback=self._on_time_changed,
+            on_player_changed_callback=self._on_player_changed,
             async_render=True,
         )
         left_vertical_pane.add(self.preview, weight=2)
@@ -647,12 +648,21 @@ class LFDataUIApp(tk.Tk):
             return Path('dummy_nonexistent_pref.json')
         return Path.home() / '.lfdata_preferences.json'
 
+    def _on_player_changed(self, player_name: str) -> None:
+        """Persists the selected focus player in user preferences.
+
+        Args:
+            player_name: Newly selected player name or 'None'.
+        """
+        self._save_preferences(focus_player=player_name)
+
     def _save_preferences(
         self,
         tdf_path: str | None = None,
         config_path: str | None = None,
         video_path: str | None = None,
         video_offset_ms: int | None = None,
+        focus_player: str | None = None,
     ) -> None:
         """Saves user preferences to the preferences file.
 
@@ -661,6 +671,8 @@ class LFDataUIApp(tk.Tk):
             config_path: Optional path to the configuration file to remember.
             video_path: Optional path to the background video file ('' clears).
             video_offset_ms: Optional background video offset in milliseconds.
+            focus_player: Optional focus player name to remember ('' or 'None'
+                clears).
         """
         pref_path = self._get_preferences_path()
         prefs = UIPreferences.load(pref_path)
@@ -673,6 +685,12 @@ class LFDataUIApp(tk.Tk):
             prefs.most_recent_video = video_path or None
         if video_offset_ms is not None:
             prefs.video_offset_ms = max(0, video_offset_ms)
+        if focus_player is not None:
+            prefs.most_recent_focus_player = (
+                focus_player
+                if focus_player and focus_player != 'None'
+                else None
+            )
 
         try:
             geom = self.geometry()
@@ -720,6 +738,16 @@ class LFDataUIApp(tk.Tk):
         if video_path and os.path.exists(video_path):
             try:
                 self._load_video_path(video_path)
+            except Exception:
+                pass
+
+        focus_player = prefs.most_recent_focus_player
+        if focus_player:
+            try:
+                available = self.preview.cmb_player['values']
+                if focus_player in available:
+                    self.preview.player_var.set(focus_player)
+                    self.preview.update_preview()
             except Exception:
                 pass
 

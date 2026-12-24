@@ -30,6 +30,8 @@ class UIPreferences:
         window_geometry: Optional Tkinter geometry string (e.g. '1200x800').
         most_recent_video: Optional path string to the last opened MP4 file.
         video_offset_ms: Saved millisecond offset for the background video.
+        most_recent_focus_player: Optional name of the last selected focus
+            player.
     """
 
     most_recent_tdf: str | None = None
@@ -37,6 +39,7 @@ class UIPreferences:
     window_geometry: str | None = None
     most_recent_video: str | None = None
     video_offset_ms: int = 0
+    most_recent_focus_player: str | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, object]) -> UIPreferences:
@@ -55,6 +58,7 @@ class UIPreferences:
         cfg_val = data.get('most_recent_config')
         geom_val = data.get('window_geometry')
         video_val = data.get('most_recent_video')
+        focus_val = data.get('most_recent_focus_player')
         raw_offset = data.get('video_offset_ms', 0)
         try:
             offset_ms = max(0, int(raw_offset)) if raw_offset is not None else 0
@@ -67,6 +71,7 @@ class UIPreferences:
             window_geometry=str(geom_val) if geom_val else None,
             most_recent_video=str(video_val) if video_val else None,
             video_offset_ms=offset_ms,
+            most_recent_focus_player=str(focus_val) if focus_val else None,
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -89,6 +94,8 @@ class UIPreferences:
             result['most_recent_video'] = self.most_recent_video
         if self.video_offset_ms > 0:
             result['video_offset_ms'] = self.video_offset_ms
+        if self.most_recent_focus_player is not None:
+            result['most_recent_focus_player'] = self.most_recent_focus_player
         return result
 
     @classmethod

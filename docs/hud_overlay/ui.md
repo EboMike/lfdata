@@ -14,7 +14,8 @@ lfdata_ui
 ```
 
 The application remembers your window geometry, last opened configuration file,
-and last loaded TDF file across sessions.
+last loaded TDF file, last loaded MP4 file (and video offset), and last
+selected focus player across sessions.
 
 ## Menu Bar
 

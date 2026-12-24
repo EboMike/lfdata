@@ -46,6 +46,7 @@ class ImagePreview(ttk.LabelFrame):
         config_manager: UIConfigManager instance managing layout state.
         current_time_ms: Current timeline scrub position in milliseconds.
         on_time_changed_callback: Optional callback function triggered on scrub.
+        on_player_changed_callback: Optional callback triggered on player change.
         renderer: PreviewRenderer instance managing caching and frame rendering.
         async_render: Whether to perform rendering on a background thread.
         last_rendered_image: Most recently rendered PIL Image instance.
@@ -56,6 +57,7 @@ class ImagePreview(ttk.LabelFrame):
         parent: tk.Widget,
         config_manager: UIConfigManager,
         on_time_changed_callback: Callable[[int], None] | None = None,
+        on_player_changed_callback: Callable[[str], None] | None = None,
         preview_renderer: PreviewRenderer | None = None,
         async_render: bool = False,
     ) -> None:
@@ -65,6 +67,7 @@ class ImagePreview(ttk.LabelFrame):
             parent: The parent tkinter widget.
             config_manager: The configuration manager instance.
             on_time_changed_callback: Optional timestamp change callback.
+            on_player_changed_callback: Optional focus player change callback.
             preview_renderer: Optional PreviewRenderer instance.
             async_render: Whether to perform rendering on a background thread.
         """
@@ -72,6 +75,7 @@ class ImagePreview(ttk.LabelFrame):
         self.config_manager = config_manager
         self.current_time_ms = 0
         self.on_time_changed_callback = on_time_changed_callback
+        self.on_player_changed_callback = on_player_changed_callback
         self.renderer = preview_renderer or PreviewRenderer()
         self.async_render = async_render
 
@@ -203,6 +207,8 @@ class ImagePreview(ttk.LabelFrame):
             event: The combobox select event.
         """
         self.update_preview()
+        if self.on_player_changed_callback:
+            self.on_player_changed_callback(self.player_var.get())
 
     def _on_slider_move(self, val: str) -> None:
         """Handles slider moves to update label and schedule preview render.
