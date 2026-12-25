@@ -3910,6 +3910,37 @@ TEST(VisualizationWindowTest, PlayerHudBorderFlashesWithSteadyClockTime) {
     EXPECT_TRUE(expired_batch.commands.empty());
 }
 
+TEST(LiveStateStoreTest, ResettableReplenishesAndPreservesDamageOnUp) {
+    LiveStateStore store;
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
+    store.UpdatePlayerDescription(11, "Cmd1", "#P1", 1, "commander");
+    store.UpdatePlayerLives(11, 15);
+    store.UpdatePlayerHitpoints(11, 3);
+
+    // Down (safe, state 3) -> hitpoints = 0
+    store.UpdatePlayerState(11, 3, false, 1000);
+    EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 0);
+
+    // Resettable (state 2) -> replenishes to 3
+    store.UpdatePlayerState(11, 2, false, 5000);
+    EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 3);
+
+    // Zapped while resettable -> hitpoints = 2 (accepted in state 2)
+    store.SetLatestEventTimeMs(6000);
+    store.UpdatePlayerHitpoints(11, 2);
+    EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 2);
+
+    // Come back up (state 0) -> preserves 2 hitpoints
+    store.UpdatePlayerState(11, 0, false, 9000);
+    EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 2);
+
+    // Direct 3 -> 0 transition without HP packet restores max HP (3), not 1
+    store.UpdatePlayerState(11, 3, false, 10000);
+    EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 0);
+    store.UpdatePlayerState(11, 0, false, 18000);
+    EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 3);
+}
+
 TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
     UIConfig ui;
     TemplateConfig hud_tmpl;

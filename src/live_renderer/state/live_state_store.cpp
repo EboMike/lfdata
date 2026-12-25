@@ -33,6 +33,15 @@ static std::string ToLowerTrim(const std::string& str) {
     return trimmed;
 }
 
+static int GetMaxHitpointsForRole(const std::string& role) {
+    const std::string lower = ToLowerTrim(role);
+    if (lower.find("commander") != std::string::npos ||
+        lower.find("heavy") != std::string::npos) {
+        return 3;
+    }
+    return 1;
+}
+
 LiveStateStore::LiveStateStore()
     : default_profile_picture_url_(kDefaultProfilePictureUrl) {
     state_.version = 1;
@@ -483,9 +492,10 @@ void LiveStateStore::UpdatePlayerHitpoints(int player_id, int hp) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto& p = state_.players[player_id];
     const int prev_hp = p.hitpoints;
-    const int new_hp = (p.state != 0) ? 0 : hp;
+    const bool can_have_hp = (p.state == 0 || p.state == 2);
+    const int new_hp = can_have_hp ? hp : 0;
     p.hitpoints = new_hp;
-    if (p.state == 0 && prev_hp > 0 && new_hp < prev_hp) {
+    if (can_have_hp && prev_hp > 0 && new_hp < prev_hp) {
         RecordHitBorderFlashLocked(
             p,
             state_.latest_event_time_ms,
@@ -505,10 +515,14 @@ void LiveStateStore::UpdatePlayerState(
     const int prev_state = p.state;
     const bool prev_down_by_resupply = p.down_by_resupply;
     p.state = pstate;
-    if (pstate != 0) {
+    if (pstate == 3 || pstate == 4) {
         p.hitpoints = 0;
+    } else if (pstate == 2) {
+        if (prev_state != 2 && p.hitpoints <= 0) {
+            p.hitpoints = GetMaxHitpointsForRole(p.role);
+        }
     } else if (p.hitpoints <= 0) {
-        p.hitpoints = 1;
+        p.hitpoints = GetMaxHitpointsForRole(p.role);
     }
     p.down_by_resupply =
         (pstate == 2 || pstate == 3) ? down_by_resupply : false;

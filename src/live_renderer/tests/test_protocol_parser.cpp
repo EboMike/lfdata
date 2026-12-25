@@ -292,19 +292,19 @@ TEST(ProtocolParserTest, PlayerStateParsesOptionalDownByResupplyFlag) {
     EXPECT_EQ(s2.players[1].state, 3);
     EXPECT_FALSE(s2.players[1].down_by_resupply);
 
-    // 5-token non-resupply down -> down_by_resupply = false
+    // 5-token non-resupply resettable -> down_by_resupply = false, HP replenished
     EXPECT_TRUE(parser.ParseLine("9\t3000\t1\t2\t0\r\n"));
     auto s3 = store.GetSnapshot();
     EXPECT_EQ(s3.players[1].state, 2);
     EXPECT_FALSE(s3.players[1].down_by_resupply);
-    EXPECT_EQ(s3.players[1].hitpoints, 0);
+    EXPECT_EQ(s3.players[1].hitpoints, 3);
 
-    // Returning to state 0 restores hitpoints to at least 1 even without type 7
+    // Returning to state 0 preserves heavy's 3 hitpoints even without type 7
     EXPECT_TRUE(parser.ParseLine("9\t4000\t1\t0\t0\r\n"));
     auto s4 = store.GetSnapshot();
     EXPECT_EQ(s4.players[1].state, 0);
     EXPECT_FALSE(s4.players[1].down_by_resupply);
-    EXPECT_EQ(s4.players[1].hitpoints, 1);
+    EXPECT_EQ(s4.players[1].hitpoints, 3);
     EXPECT_EQ(s4.players[1].downtime_start_ms, -1);
 }
 
