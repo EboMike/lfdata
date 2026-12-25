@@ -114,16 +114,16 @@ def test_sm5_zap_bundling_hp_boxes_double_and_medic_hit() -> None:
     """Consecutive zaps bundle with x2/x3, HP boxes, Reset, Double, Medic."""
     state, emitter, handler = _make_sm5_setup()
 
-    # First hit on Heavy (3 -> 2 HP)
+    # First hit on Heavy by Commander (shot_strength=2: 3 -> 1 HP)
     handler.handle_event(time_ms=1000, code='0205', varies=['#P1', '#P2'])
-    # Second consecutive hit downs Heavy (2 -> 0 HP)
+    # Second consecutive hit downs Heavy (1 -> 0 HP)
     handler.handle_event(time_ms=1300, code='0206', varies=['#P1', '#P2'])
 
     evs = _type32_events(emitter)
     assert len(evs) == 4
     # First hit: actor (pid=1) and target (pid=2) get distinct event IDs
     assert evs[0][1] == 1
-    assert '■■□' in evs[0][3]
+    assert '■□□' in evs[0][3]
     assert 'Zapped' in evs[0][3]
     assert evs[1][1] == 2
     assert 'Zapped by' in evs[1][3]

@@ -1005,11 +1005,19 @@ class SM5EventHandler:
 
         if code in (SM5_EVENT_DAMAGED_OPPONENT, SM5_EVENT_DAMAGED_TEAM):
             if target and target.state == 0 and target.lives > 0:
+                actor_stats = (
+                    lookup_role_stats(role_name=actor.role) if actor else None
+                )
+                shot_strength = actor_stats.shot_strength if actor_stats else 1
+                actor_stats = (
+                    lookup_role_stats(role_name=actor.role) if actor else None
+                )
+                shot_strength = actor_stats.shot_strength if actor_stats else 1
                 update_player_hitpoints(
                     emitter=self.emitter,
                     game_state=self.game_state,
                     player=target,
-                    new_hitpoints=max(1, target.hitpoints - 1),
+                    new_hitpoints=max(1, target.hitpoints - shot_strength),
                     time_ms=time_ms,
                 )
         elif code in (SM5_EVENT_DOWNED_OPPONENT, SM5_EVENT_DOWNED_TEAM):

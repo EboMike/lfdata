@@ -29,6 +29,7 @@ class LFRoleStats:
         medic_lives_gain: Lives gained when zapped by a medic.
         ammo_shots_gain: Shots gained when zapped by an ammo carrier.
         max_hp: Maximum hit points (shields).
+        shot_strength: Hit points removed per zap.
     """
 
     role_id: int
@@ -41,6 +42,7 @@ class LFRoleStats:
     medic_lives_gain: int
     ammo_shots_gain: int
     max_hp: int
+    shot_strength: int
 
 
 class LFRole(enum.Enum):
@@ -57,6 +59,7 @@ class LFRole(enum.Enum):
         medic_lives_gain: Lives gained when zapped by a medic.
         ammo_shots_gain: Shots gained when zapped by an ammo carrier.
         max_hp: Maximum hit points (shields).
+        shot_strength: Hit points removed per zap.
     """
 
     COMMANDER = LFRoleStats(
@@ -70,6 +73,7 @@ class LFRole(enum.Enum):
         medic_lives_gain=4,
         ammo_shots_gain=5,
         max_hp=3,
+        shot_strength=2,
     )
     HEAVY = LFRoleStats(
         role_id=2,
@@ -82,6 +86,7 @@ class LFRole(enum.Enum):
         medic_lives_gain=3,
         ammo_shots_gain=5,
         max_hp=3,
+        shot_strength=3,
     )
     SCOUT = LFRoleStats(
         role_id=3,
@@ -94,6 +99,7 @@ class LFRole(enum.Enum):
         medic_lives_gain=5,
         ammo_shots_gain=10,
         max_hp=1,
+        shot_strength=1,
     )
     MEDIC = LFRoleStats(
         role_id=5,
@@ -106,6 +112,7 @@ class LFRole(enum.Enum):
         medic_lives_gain=0,
         ammo_shots_gain=5,
         max_hp=1,
+        shot_strength=1,
     )
     AMMO = LFRoleStats(
         role_id=4,
@@ -118,6 +125,7 @@ class LFRole(enum.Enum):
         medic_lives_gain=3,
         ammo_shots_gain=0,
         max_hp=1,
+        shot_strength=1,
     )
 
     def __init__(self, stats: LFRoleStats) -> None:
@@ -136,6 +144,7 @@ class LFRole(enum.Enum):
         self.medic_lives_gain = stats.medic_lives_gain
         self.ammo_shots_gain = stats.ammo_shots_gain
         self.max_hp = stats.max_hp
+        self.shot_strength = stats.shot_strength
 
     @classmethod
     def from_id(cls, role_id: int) -> 'LFRole':

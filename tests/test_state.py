@@ -372,3 +372,41 @@ def test_player_authoritative_missiles() -> None:
     assert p2.get_missiles_at(10000) == 5
     p2.update_missiles(10000)
     assert p2.missiles == 5
+
+
+def test_authoritative_state_preserves_damaged_hp() -> None:
+    from lfdata.model import PlayerStateHistory
+    from lfdata.model.constants.tdf import LFPlayerState
+
+    history = [
+        PlayerStateHistory(
+            game_id='g1', entity_id='#1', time=0, state=LFPlayerState.UP
+        ),
+        PlayerStateHistory(
+            game_id='g1', entity_id='#1', time=5000, state=LFPlayerState.DOWN
+        ),
+        PlayerStateHistory(
+            game_id='g1', entity_id='#1', time=13000, state=LFPlayerState.UP
+        ),
+    ]
+    p = LFReplayPlayerState(
+        entity_id='#1',
+        role=LFRole.COMMANDER,
+        team_index=0,
+        state_history=history,
+    )
+    assert p.has_authoritative_state is True
+    assert p.hp == 3
+
+    # Simulate non-downing zap while UP
+    p.hp = 2
+    p.update_downtime(2000)
+    assert p.hp == 2
+
+    # Downed at 5000ms -> hp becomes 0
+    p.update_downtime(5000)
+    assert p.hp == 0
+
+    # Comes back UP at 13000ms -> hp restored to max_hp (3)
+    p.update_downtime(13000)
+    assert p.hp == 3

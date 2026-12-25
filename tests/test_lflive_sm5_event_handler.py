@@ -642,26 +642,41 @@ def test_hitpoints_updates_for_commander_and_heavy_only() -> None:
     scout.lives = 10
     scout.hitpoints = 1
 
-    enemy = state.add_player(4, '#E1', 'Enm', 2, 'commander')
-    enemy.lives = 10
-    enemy.hitpoints = 3
+    enemy_cmd = state.add_player(4, '#E1', 'EnmCmd', 2, 'commander')
+    enemy_cmd.lives = 10
+    enemy_cmd.hitpoints = 3
+
+    enemy_scout = state.add_player(5, '#E2', 'EnmSct', 2, 'scout')
+    enemy_scout.lives = 10
+    enemy_scout.hitpoints = 1
 
     emitter = OutputEmitter()
     handler = SM5EventHandler(game_state=state, emitter=emitter)
 
-    # Zap damages Commander: 3 -> 2 -> 1 (clamped at 1 while not downed)
-    handler.handle_event(1000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#C1'])
+    # Scout (shot_strength=1) damages Commander: 3 -> 2 -> 1
+    handler.handle_event(1000, SM5_EVENT_DAMAGED_OPPONENT, ['#E2', '#C1'])
     assert cmd.hitpoints == 2
     assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t1000\t1\t2' in emitter.emitted_lines
 
-    handler.handle_event(1500, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#C1'])
+    handler.handle_event(1500, SM5_EVENT_DAMAGED_OPPONENT, ['#E2', '#C1'])
     assert cmd.hitpoints == 1
     assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t1500\t1\t1' in emitter.emitted_lines
 
     # Downed by zap: Commander HP -> 0
-    handler.handle_event(2000, SM5_EVENT_DOWNED_OPPONENT, ['#E1', '#C1'])
+    handler.handle_event(2000, SM5_EVENT_DOWNED_OPPONENT, ['#E2', '#C1'])
     assert cmd.hitpoints == 0
     assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t2000\t1\t0' in emitter.emitted_lines
+
+    # Commander (shot_strength=2) damages Heavy: 3 -> 1
+    handler.handle_event(2500, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#H1'])
+    assert heavy.hitpoints == 1
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t2500\t2\t1' in emitter.emitted_lines
+
+    # Friendly fire by Commander (shot_strength=2) damages Heavy: 3 -> 1
+    heavy.hitpoints = 3
+    handler.handle_event(2750, SM5_EVENT_DAMAGED_TEAM, ['#C1', '#H1'])
+    assert heavy.hitpoints == 1
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t2750\t2\t1' in emitter.emitted_lines
 
     # Missiled: Heavy HP 3 -> 0
     handler.handle_event(3000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#E1', '#H1'])

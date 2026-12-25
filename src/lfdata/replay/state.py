@@ -482,7 +482,8 @@ class LFReplayPlayerState:
         if self.has_authoritative_state:
             state = self.get_state_at(current_time_ms)
             if state == LFPlayerState.UP:
-                self.hp = self.max_hp
+                if self.hp == 0:
+                    self.hp = self.max_hp
                 self.downtime_ends_at_ms = 0
                 self.resettable_starts_at_ms = 0
                 self.just_went_down_at_ms = None

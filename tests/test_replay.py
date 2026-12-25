@@ -2898,3 +2898,51 @@ def test_replay_authoritative_missiles_from_tdf_file(tmp_path) -> None:
     assert replay.game_state.players['#P1'].missiles == 2
     missile_record = next(r for r in records if r.time_ms == 10000)
     assert missile_record.player_changes['#P1']['missiles'] == 2
+
+
+def test_replay_shot_strength_and_authoritative_hp(tmp_path) -> None:
+    tdf_file = tmp_path / 'shot_strength_game.tdf'
+    content = (
+        ';0/info\n'
+        '0\t1\t1\t4-43\n'
+        ';1/mission\n'
+        '1\t5\tSpace Marines 5\t20260621194549\t900\t1000\n'
+        ';2/team\n'
+        '2\t0\tFire\t11\tFire\t#FF5000\n'
+        '2\t1\tEarth\t13\tEarth\t#00FF00\n'
+        ';3/entity-start\n'
+        '3\t0\t#C1\tplayer\tRedCmd\t0\t1\t1\tSuit1\n'
+        '3\t0\t#H2\tplayer\tGreenHvy\t1\t1\t2\tSuit2\n'
+        '3\t0\t#S1\tplayer\tRedSct\t0\t1\t3\tSuit3\n'
+        ';4/event\n'
+        '4\t0\t0100\t* Mission Start *\n'
+        '4\t1000\t0205\t#C1\tzaps\t#H2\n'
+        '4\t2000\t0206\t#S1\tzaps\t#H2\n'
+        '4\t15000\t0101\t* Mission End *\n'
+        ';9/player-state\n'
+        '9\t0\t#H2\t0\n'
+        '9\t2000\t#H2\t3\n'
+        '9\t10000\t#H2\t0\n'
+    )
+    tdf_file.write_text(content, encoding='utf-8')
+    importer = TdfImporter(tdf_file)
+    game = importer.parse()
+
+    replay = LFReplaySystem(game, align_stats=False)
+
+    # Commander (shot_strength=2) zaps Heavy (3 HP) at 1000ms -> 1 HP
+    replay.run_up_to(1000)
+    assert replay.game_state.players['#H2'].has_authoritative_state is True
+    assert replay.game_state.players['#H2'].hp == 1
+
+    # Still 1 HP at 1500ms while UP (not overwritten by authoritative state)
+    replay.run_up_to(1500)
+    assert replay.game_state.players['#H2'].hp == 1
+
+    # Scout downs Heavy at 2000ms -> 0 HP
+    replay.run_up_to(2000)
+    assert replay.game_state.players['#H2'].hp == 0
+
+    # Heavy comes back UP at 10000ms -> restored to 3 HP
+    replay.run_up_to(10000)
+    assert replay.game_state.players['#H2'].hp == 3

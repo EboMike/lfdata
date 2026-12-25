@@ -163,7 +163,11 @@ class LFReplayHandlersMixin:
                     if not was_already_down:
                         target.just_went_down_at_ms = event.time
             else:
-                target.hp = max(1, target.hp - 1)
+                if target.hp > 0:
+                    shot_strength = (
+                        actor.role.shot_strength if actor.role else 1
+                    )
+                    target.hp = max(1, target.hp - shot_strength)
 
         return f'{actor_name} zaps {target_name}'
 
