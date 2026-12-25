@@ -6553,3 +6553,69 @@ def test_player_events_activate_rapid_fire() -> None:
     assert len(hud_p1.player_event_log) == 1
     assert hud_p1.player_event_log[0].time == 2000
     assert hud_p1.player_event_log[0].desc == 'Activated rapid fire'
+
+
+def test_hitpoints_counter_brightness_when_down_or_resettable() -> None:
+    game = LFGame(game_id='hp_dim_test', game_type='SM5')
+    game.entities = [
+        GameEntity(
+            game_id='hp_dim_test',
+            entity_id='P1',
+            desc='Player1',
+            type='player',
+            team_index=0,
+            category=1,  # Commander
+        ),
+        GameEntity(
+            game_id='hp_dim_test',
+            entity_id='P2',
+            desc='Player2',
+            type='player',
+            team_index=1,
+            category=3,  # Scout
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='hp_dim_test',
+            team_index=0,
+            desc='Fire',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF0000',
+        ),
+        GameTeam(
+            game_id='hp_dim_test',
+            team_index=1,
+            desc='Earth',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    game.events = [
+        GameEvent(
+            time=1000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+    ]
+
+    hud = VisualElementGenerator(game=game, player_name='Player1')
+    # Up at 500ms -> brightness 1.0
+    els_up = hud.generate_at(500)
+    hp_up = next(el for el in els_up if el.icon == 'shields')
+    assert hp_up.brightness == 1.0
+
+    # Down (safe) at 2000ms -> brightness 0.5, value 0
+    els_down = hud.generate_at(2000)
+    hp_down = next(el for el in els_down if el.icon == 'shields')
+    assert hp_down.brightness == 0.5
+    assert hp_down.current_value == 0
+
+    # Resettable at 6000ms -> brightness 0.5, value 3 (replenished)
+    els_res = hud.generate_at(6000)
+    hp_res = next(el for el in els_res if el.icon == 'shields')
+    assert hp_res.brightness == 0.5
+    assert hp_res.current_value == 3

@@ -642,3 +642,63 @@ TEST(CounterComponentTest, CircleLogoAppliesTeamTintWhenAliveAndGrayWhenDead) {
     EXPECT_FLOAT_EQ(dead_batch.commands[1].color_rgba[3], 1.0f);
     EXPECT_EQ(dead_batch.commands[2].hex_color, "#808080");
 }
+
+TEST(CounterComponentTest, HitpointsDimmedWhenDownOrResettable) {
+    ElementConfig circle_el;
+    circle_el.type = "player_hitpoints";
+    circle_el.render_mode = "circle";
+    circle_el.label = "left_logo";
+    circle_el.text_tint_team_color = 1.0f;
+
+    PlayerSnapshot up;
+    up.role = "Commander";
+    up.lives = 15;
+    up.hitpoints = 3;
+    up.state = 0;
+
+    RenderBatch up_batch;
+    CounterComponent::GenerateCommands(
+        circle_el, up, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        up_batch, "#ff0000");
+    ASSERT_FALSE(up_batch.commands.empty());
+    // Arc color (green #4caf50) at full brightness, icon at full red
+    EXPECT_NEAR(up_batch.commands[0].color_rgba[1], 175.0f / 255.0f, 0.005f);
+    const auto& up_icon = up_batch.commands[up_batch.commands.size() - 2];
+    EXPECT_NEAR(up_icon.color_rgba[0], 1.0f, 0.005f);
+
+    // Resettable (state 2): arc, icon, and text at half brightness
+    PlayerSnapshot resettable = up;
+    resettable.state = 2;
+    RenderBatch res_batch;
+    CounterComponent::GenerateCommands(
+        circle_el, resettable, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        res_batch, "#ff0000");
+    ASSERT_FALSE(res_batch.commands.empty());
+    EXPECT_NEAR(
+        res_batch.commands[0].color_rgba[1], (175.0f / 255.0f) * 0.5f, 0.005f);
+    const auto& res_icon = res_batch.commands[res_batch.commands.size() - 2];
+    EXPECT_NEAR(res_icon.color_rgba[0], 0.5f, 0.005f);
+
+    // Ticks mode when Down (state 3): TexturedQuad color_rgba halved
+    ElementConfig ticks_el;
+    ticks_el.type = "player_hitpoints";
+    ticks_el.render_mode = "ticks";
+    ticks_el.tick_minimum = 0;
+    ticks_el.tick_maximum = 3;
+    ticks_el.tick_frequency = 1;
+    ticks_el.tick_full_image = "assets/shield_full.png";
+    ticks_el.tick_empty_image = "assets/shield_empty.png";
+
+    PlayerSnapshot down = up;
+    down.state = 3;
+    down.hitpoints = 0;
+    RenderBatch ticks_batch;
+    CounterComponent::GenerateCommands(
+        ticks_el, down, {0.0f, 0.0f, 120.0f, 40.0f}, 800.0f,
+        ticks_batch, "#ff0000");
+    ASSERT_EQ(ticks_batch.commands.size(), 3u);
+    EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[0], 0.5f);
+    EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[1], 0.5f);
+    EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[2], 0.5f);
+    EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[3], 1.0f);
+}

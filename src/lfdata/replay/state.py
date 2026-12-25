@@ -142,6 +142,8 @@ class LFReplayPlayerState:
         self.downtime_ends_at_ms = 0
         self.resettable_starts_at_ms = 0
         self.just_went_down_at_ms: int | None = None
+        self._last_authoritative_state: int | None = None
+        self._resettable_replenished: bool = False
         self.captured_bases: set[str] = set()
         self.has_rapid_fire = False
         self.nukes_activated: int = 0
@@ -468,8 +470,12 @@ class LFReplayPlayerState:
                 downtime_end_ms = next_entry.time
         return resettable_start_ms, downtime_end_ms
 
+    def reset_downtime_replenish(self) -> None:
+        """Marks that HP has not yet been replenished for current downtime."""
+        self._resettable_replenished = False
+
     def update_downtime(self, current_time_ms: int) -> None:
-        """Restores player's HP if active / up, or zeroes HP if down.
+        """Restores player's HP on resettable/up, or zeroes HP while safe down.
 
         Args:
             current_time_ms: The current millisecond timestamp.
@@ -478,26 +484,52 @@ class LFReplayPlayerState:
             self.hp = 0
             self.downtime_ends_at_ms = 0
             self.resettable_starts_at_ms = 0
+            self._last_authoritative_state = None
+            self._resettable_replenished = False
             return
         if self.has_authoritative_state:
             state = self.get_state_at(current_time_ms)
             if state == LFPlayerState.UP:
-                if self.hp == 0:
+                if (
+                    self._last_authoritative_state == LFPlayerState.DOWN
+                    or self.hp == 0
+                ):
                     self.hp = self.max_hp
                 self.downtime_ends_at_ms = 0
                 self.resettable_starts_at_ms = 0
                 self.just_went_down_at_ms = None
+                self._last_authoritative_state = LFPlayerState.UP
+            elif state == LFPlayerState.RESETTABLE:
+                if self._last_authoritative_state != LFPlayerState.RESETTABLE:
+                    self.hp = self.max_hp
+                self._last_authoritative_state = LFPlayerState.RESETTABLE
+                (
+                    self.resettable_starts_at_ms,
+                    self.downtime_ends_at_ms,
+                ) = self._compute_authoritative_downtime_ms(current_time_ms)
             else:
                 self.hp = 0
+                self._last_authoritative_state = LFPlayerState.DOWN
                 (
                     self.resettable_starts_at_ms,
                     self.downtime_ends_at_ms,
                 ) = self._compute_authoritative_downtime_ms(current_time_ms)
         else:
             if self.role is not None:
-                if self.hp == 0 and current_time_ms >= self.downtime_ends_at_ms:
-                    self.hp = self.max_hp
-                    self.just_went_down_at_ms = None
+                if self.downtime_ends_at_ms > 0:
+                    if current_time_ms >= self.downtime_ends_at_ms:
+                        if self.hp == 0:
+                            self.hp = self.max_hp
+                        self.downtime_ends_at_ms = 0
+                        self.resettable_starts_at_ms = 0
+                        self.just_went_down_at_ms = None
+                        self._resettable_replenished = False
+                    elif (
+                        current_time_ms >= self.resettable_starts_at_ms
+                        and not self._resettable_replenished
+                    ):
+                        self.hp = self.max_hp
+                        self._resettable_replenished = True
             elif current_time_ms >= self.downtime_ends_at_ms:
                 self.just_went_down_at_ms = None
 

@@ -410,3 +410,69 @@ def test_authoritative_state_preserves_damaged_hp() -> None:
     # Comes back UP at 13000ms -> hp restored to max_hp (3)
     p.update_downtime(13000)
     assert p.hp == 3
+
+
+def test_resettable_replenishes_and_allows_damage() -> None:
+    from lfdata.model import PlayerStateHistory
+    from lfdata.model.constants.tdf import LFPlayerState
+
+    # 1. Non-authoritative downtime
+    p_sim = LFReplayPlayerState(
+        entity_id='#1', role=LFRole.COMMANDER, team_index=0
+    )
+    p_sim.hp = 0
+    p_sim.reset_downtime_replenish()
+    p_sim.resettable_starts_at_ms = 5000
+    p_sim.downtime_ends_at_ms = 9000
+
+    p_sim.update_downtime(3000)
+    assert p_sim.hp == 0
+
+    # Entering resettable replenishes HP to max_hp (3)
+    p_sim.update_downtime(5000)
+    assert p_sim.hp == 3
+
+    # Zapped while resettable reduces HP to 2; remains 2 through UP
+    p_sim.hp = 2
+    p_sim.update_downtime(7000)
+    assert p_sim.hp == 2
+    p_sim.update_downtime(9000)
+    assert p_sim.hp == 2
+
+    # 2. Authoritative state history
+    history = [
+        PlayerStateHistory(
+            game_id='g1', entity_id='#2', time=0, state=LFPlayerState.UP
+        ),
+        PlayerStateHistory(
+            game_id='g1', entity_id='#2', time=1000, state=LFPlayerState.DOWN
+        ),
+        PlayerStateHistory(
+            game_id='g1',
+            entity_id='#2',
+            time=5000,
+            state=LFPlayerState.RESETTABLE,
+        ),
+        PlayerStateHistory(
+            game_id='g1', entity_id='#2', time=9000, state=LFPlayerState.UP
+        ),
+    ]
+    p_auth = LFReplayPlayerState(
+        entity_id='#2',
+        role=LFRole.HEAVY,
+        team_index=1,
+        state_history=history,
+    )
+    p_auth.update_downtime(1000)
+    assert p_auth.hp == 0
+
+    # Entering resettable replenishes HP to max_hp (3)
+    p_auth.update_downtime(5000)
+    assert p_auth.hp == 3
+
+    # Zapped by Commander while resettable (3 -> 1); remains 1 through UP
+    p_auth.hp = 1
+    p_auth.update_downtime(6000)
+    assert p_auth.hp == 1
+    p_auth.update_downtime(9000)
+    assert p_auth.hp == 1

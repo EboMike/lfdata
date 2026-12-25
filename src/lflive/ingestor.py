@@ -368,7 +368,7 @@ class TdfIngestor:
                     new_state,
                     1 if player.down_by_resupply else 0,
                 )
-            if new_state != 0:
+            if new_state in (3, 4):
                 update_player_hitpoints(
                     emitter=self.emitter,
                     game_state=self.game_state,
@@ -376,7 +376,7 @@ class TdfIngestor:
                     new_hitpoints=0,
                     time_ms=time_offset_ms,
                 )
-            elif player.lives > 0:
+            elif player.lives > 0 and (new_state == 2 or player.hitpoints == 0):
                 role_stats = lookup_role_stats(role_name=player.role)
                 if role_stats is not None and role_stats.max_hp > 1:
                     update_player_hitpoints(

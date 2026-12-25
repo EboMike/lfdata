@@ -860,3 +860,24 @@ def test_authoritative_ammo_stops_computed_ammo() -> None:
 
     handler.handle_event(3000, SM5_EVENT_AMMO_BOOST, ['#C1'])
     assert scout.shots == 20
+
+
+def test_hitpoints_damaged_while_resettable() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+
+    heavy = state.add_player(1, '#H1', 'Hvy', 1, 'heavy')
+    heavy.lives = 10
+    heavy.state = 2  # Resettable
+    heavy.hitpoints = 3
+
+    enemy_cmd = state.add_player(2, '#E1', 'EnmCmd', 2, 'commander')
+    enemy_cmd.lives = 10
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    handler.handle_event(5000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#H1'])
+    assert heavy.hitpoints == 1
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t5000\t1\t1' in emitter.emitted_lines

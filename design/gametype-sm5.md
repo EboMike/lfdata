@@ -12,8 +12,10 @@ The rules for the SM5 game type:
 * Players have a shot strength. That is how many hitpoints a zap
   takes away.
 * Players have hitpoints. They will only go down if they lose
-  all hitpoints, and will regain their hitpoints after the downtime
-  is over.
+  all hitpoints, and will regain their hitpoints immediately after
+  becoming resettable. If a player is zapped while resettable, they
+  will lose hitpoints again, so they may return to play with fewer
+  than their maximum hitpoints.
 * Scouts can have rapid fire. They start with no rapid fire.
 
 ## Player roles

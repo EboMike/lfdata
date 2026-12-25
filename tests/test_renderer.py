@@ -3610,3 +3610,58 @@ def test_render_frame_with_team_score_momentum() -> None:
         assert frame.getpixel((150, 50))[3] == 0
     finally:
         frame.close()
+
+
+def test_counter_half_brightness_rendering() -> None:
+    from PIL import Image
+    from lfdata.video.element import UIElement, UIElementStyle
+    from lfdata.video.renderer import VideoGenerator
+
+    vg = VideoGenerator.__new__(VideoGenerator)
+    vg._font_cache = {}
+    vg._icon_cache = {}
+
+    el_full = UIElement(
+        element_type='counter',
+        x=0.1,
+        y=0.1,
+        extents=[0.2, 0.2],
+        current_value=3,
+        max_value=3,
+        indicator_interval=1,
+        style=UIElementStyle(size=20),
+        brightness=1.0,
+    )
+    el_dim = UIElement(
+        element_type='counter',
+        x=0.1,
+        y=0.1,
+        extents=[0.2, 0.2],
+        current_value=3,
+        max_value=3,
+        indicator_interval=1,
+        style=UIElementStyle(size=20),
+        brightness=0.5,
+    )
+
+    img_full = Image.new('RGBA', (200, 200), (0, 0, 0, 255))
+    img_dim = Image.new('RGBA', (200, 200), (0, 0, 0, 255))
+    try:
+        vg._draw_counter(img_full, el_full, {})
+        vg._draw_counter(img_dim, el_dim, {})
+        # Find a bright green pixel in img_full and verify img_dim is ~half
+        full_px = img_full.load()
+        dim_px = img_dim.load()
+        found = False
+        for y in range(200):
+            for x in range(200):
+                if full_px[x, y][1] > 150:
+                    assert dim_px[x, y][1] == full_px[x, y][1] // 2
+                    found = True
+                    break
+            if found:
+                break
+        assert found
+    finally:
+        img_full.close()
+        img_dim.close()

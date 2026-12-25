@@ -416,6 +416,7 @@ class UIElement:
         text_segments: Optional list of (text, hex_color) segment tuples.
         total_downtime_ms: Optional total downtime duration in milliseconds.
         momentum_data: Optional LFMomentumData object for score momentum graph.
+        brightness: Brightness multiplier float (0.0 to 1.0).
     """
 
     element_type: str
@@ -444,3 +445,4 @@ class UIElement:
     text_segments: list[tuple[str, str | None]] | None = None
     total_downtime_ms: int | None = None
     momentum_data: LFMomentumData | None = None
+    brightness: float = 1.0

@@ -2667,6 +2667,7 @@ class VisualElementGenerator:
         p_state: LFReplayPlayerState,
         teams: dict[int, LFReplayTeamState] | None = None,
         players: dict[str, LFReplayPlayerState] | None = None,
+        time_ms: int = 0,
     ) -> None:
         """Adds text stats and Counter HUD elements for the focused player.
 
@@ -2675,6 +2676,7 @@ class VisualElementGenerator:
             p_state: Player state of the focused player.
             teams: Optional mapping of team index to team state.
             players: Optional mapping of entity ID to player state.
+            time_ms: Current game timestamp in milliseconds.
         """
         stats_defs = [
             ('player_name', f'{self.player_name}'),
@@ -2755,6 +2757,8 @@ class VisualElementGenerator:
                     indicator_interval=1,
                 )
                 if el_hp:
+                    if p_state.is_down(time_ms):
+                        el_hp.brightness = 0.5
                     elements.append(el_hp)
 
             if p_state.role != LFRole.HEAVY:
@@ -2960,6 +2964,7 @@ class VisualElementGenerator:
             p_state=p_state,
             teams=teams,
             players=players,
+            time_ms=time_ms,
         )
         self._add_player_downtime_hud_element(elements, p_state, time_ms)
         self._add_player_ball_hud_element(elements, p_state, time_ms)

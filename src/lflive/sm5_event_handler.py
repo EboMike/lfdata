@@ -1004,7 +1004,7 @@ class SM5EventHandler:
             )
 
         if code in (SM5_EVENT_DAMAGED_OPPONENT, SM5_EVENT_DAMAGED_TEAM):
-            if target and target.state == 0 and target.lives > 0:
+            if target and target.state in (0, 2) and target.lives > 0:
                 actor_stats = (
                     lookup_role_stats(role_name=actor.role) if actor else None
                 )

@@ -126,6 +126,32 @@ std::vector<ArcSegment> SubtractGapFromSegments(
     return result;
 }
 
+bool ShouldDimHitpoints(
+    std::string_view element_type,
+    const PlayerSnapshot& player) {
+    return element_type == "player_hitpoints" &&
+           !player.is_dummy &&
+           (player.state == 2 || player.state == 3);
+}
+
+std::string HalveHexBrightness(const std::string& hex) {
+    if (hex.size() < 7 || hex[0] != '#') {
+        return hex;
+    }
+    int r = std::stoi(hex.substr(1, 2), nullptr, 16) / 2;
+    int g = std::stoi(hex.substr(3, 2), nullptr, 16) / 2;
+    int b = std::stoi(hex.substr(5, 2), nullptr, 16) / 2;
+    char buf[16];
+    if (hex.size() >= 9) {
+        std::snprintf(
+            buf, sizeof(buf), "#%02x%02x%02x%s",
+            r, g, b, hex.substr(7, 2).c_str());
+    } else {
+        std::snprintf(buf, sizeof(buf), "#%02x%02x%02x", r, g, b);
+    }
+    return std::string(buf);
+}
+
 }  // namespace
 
 bool CounterComponent::IsBoundedNumericElement(std::string_view element_type) {
@@ -350,6 +376,7 @@ void CounterComponent::GenerateCommands(
         const int full_count = std::clamp(
             (spec.current - element.tick_minimum) / freq, 0, tick_count);
         const float opacity = std::clamp(element.opacity, 0.0f, 1.0f);
+        const bool dim_hp = ShouldDimHitpoints(element.type, player);
         const std::string aliasing =
             element.aliasing.empty() ? "trilinear" : element.aliasing;
 
@@ -369,6 +396,9 @@ void CounterComponent::GenerateCommands(
             cmd.pixel_rect = {tx, ty, item_size, item_size};
             cmd.texture_asset = asset;
             cmd.opacity = opacity;
+            if (dim_hp) {
+                cmd.color_rgba = {0.5f, 0.5f, 0.5f, 1.0f};
+            }
             cmd.fit = "scale";
             cmd.aliasing = aliasing;
             batch.commands.push_back(cmd);
@@ -387,11 +417,18 @@ void CounterComponent::GenerateCommands(
         1.0f);
     const bool is_dead =
         !player.is_dummy && (player.lives <= 0 || player.state == 4);
+    const bool dim_hp = ShouldDimHitpoints(element.type, player);
     const float opacity = std::clamp(element.opacity, 0.0f, 1.0f);
-    const auto color_rgba = ComputeCounterColorRgba(
+    auto color_rgba = ComputeCounterColorRgba(
         pct, spec.always_green, opacity, is_dead);
-    const std::string color_hex = ComputeCounterColorHex(
+    std::string color_hex = ComputeCounterColorHex(
         pct, spec.always_green, opacity, is_dead);
+    if (dim_hp) {
+        color_rgba[0] *= 0.5f;
+        color_rgba[1] *= 0.5f;
+        color_rgba[2] *= 0.5f;
+        color_hex = HalveHexBrightness(color_hex);
+    }
 
     const float thickness = std::max(2.0f, diameter * kThicknessScale);
     const CounterLabelMode label_mode = ParseLabelMode(element.label);
@@ -485,6 +522,11 @@ void CounterComponent::GenerateCommands(
         icon_cmd.fit = "scale";
         icon_cmd.color_rgba = ComputeCircleIconColor(
             element, team_color, color_rgba, is_dead);
+        if (dim_hp) {
+            icon_cmd.color_rgba[0] *= 0.5f;
+            icon_cmd.color_rgba[1] *= 0.5f;
+            icon_cmd.color_rgba[2] *= 0.5f;
+        }
         batch.commands.push_back(icon_cmd);
     }
 

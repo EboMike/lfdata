@@ -154,6 +154,7 @@ class LFReplayHandlersMixin:
                     target.update_downtime(event.time)
                 else:
                     target.hp = 0
+                    target.reset_downtime_replenish()
                     target.downtime_ends_at_ms = (
                         event.time + SM5_DOWNTIME_TOTAL_MS
                     )
@@ -230,6 +231,7 @@ class LFReplayHandlersMixin:
                 target.update_downtime(event.time)
             else:
                 target.hp = 0
+                target.reset_downtime_replenish()
                 target.downtime_ends_at_ms = event.time + SM5_DOWNTIME_TOTAL_MS
                 target.resettable_starts_at_ms = (
                     event.time + SM5_DOWNTIME_SAFE_MS
@@ -327,6 +329,7 @@ class LFReplayHandlersMixin:
                         player.update_downtime(event.time)
                     else:
                         player.hp = 0
+                        player.reset_downtime_replenish()
                         player.downtime_ends_at_ms = (
                             event.time + SM5_DOWNTIME_TOTAL_MS
                         )
@@ -374,6 +377,7 @@ class LFReplayHandlersMixin:
                 target.update_downtime(event.time)
             else:
                 target.hp = 0
+                target.reset_downtime_replenish()
                 target.downtime_ends_at_ms = event.time + SM5_DOWNTIME_TOTAL_MS
                 target.resettable_starts_at_ms = (
                     event.time + SM5_DOWNTIME_SAFE_MS
@@ -529,6 +533,7 @@ class LFReplayHandlersMixin:
                     actor.update_downtime(event.time)
                 else:
                     actor.hp = 0
+                    actor.reset_downtime_replenish()
                     actor.downtime_ends_at_ms = (
                         event.time + SM5_DOWNTIME_TOTAL_MS
                     )
@@ -754,6 +759,7 @@ class LFReplayHandlersMixin:
             target.update_downtime(event_time)
         else:
             target.hp = 0
+            target.reset_downtime_replenish()
             target.downtime_ends_at_ms = event_time + 8000
             target.resettable_starts_at_ms = event_time + 4000
             if not was_already_down:

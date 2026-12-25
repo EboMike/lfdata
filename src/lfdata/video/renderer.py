@@ -2445,6 +2445,15 @@ class VideoGenerator:
                         x_start_shield: float = (x_pos - margin) - total_w
                         y_shield: float = (y_row + row_h // 2) - icon_size // 2
 
+                        shield_color = p_color
+                        if p.is_down and not p.is_eliminated:
+                            t_a = text_color[3] if len(text_color) > 3 else 255
+                            shield_color = (
+                                text_color[0] // 2,
+                                text_color[1] // 2,
+                                text_color[2] // 2,
+                                t_a,
+                            )
                         for i in range(p.max_hp):
                             is_full: bool = i < p.hp
                             asset_name: str = (
@@ -2454,7 +2463,7 @@ class VideoGenerator:
                             )
                             shield_path: Path = Path('assets') / asset_name
                             shield_img = self._get_cached_tinted_icon(
-                                shield_path, icon_size, p_color
+                                shield_path, icon_size, shield_color
                             )
                             if shield_img is not None:
                                 shield_x: int = int(
@@ -4083,6 +4092,15 @@ class VideoGenerator:
         else:
             color = (76, 175, 80, 255)
 
+        brightness = max(0.0, min(1.0, el.brightness))
+        if brightness < 1.0:
+            color = (
+                int(color[0] * brightness),
+                int(color[1] * brightness),
+                int(color[2] * brightness),
+                color[3],
+            )
+
         width, height = image.size
         ext = el.extents if el.extents is not None else [0.05, 0.05]
         diameter = int(height * ext[1])
@@ -4161,11 +4179,40 @@ class VideoGenerator:
                     if icon_img is not None:
                         cx = x_coord + diameter // 2
                         cy = y_coord + diameter // 2
-                        overlay.paste(
-                            icon_img,
-                            (cx - icon_size // 2, cy - icon_size // 2),
-                            icon_img,
-                        )
+                        if brightness < 1.0:
+                            r_i, g_i, b_i, a_i = icon_img.split()
+                            try:
+                                r_d = r_i.point(lambda p: int(p * brightness))
+                                g_d = g_i.point(lambda p: int(p * brightness))
+                                b_d = b_i.point(lambda p: int(p * brightness))
+                                dimmed_icon = Image.merge(
+                                    'RGBA', (r_d, g_d, b_d, a_i)
+                                )
+                                try:
+                                    overlay.paste(
+                                        dimmed_icon,
+                                        (
+                                            cx - icon_size // 2,
+                                            cy - icon_size // 2,
+                                        ),
+                                        dimmed_icon,
+                                    )
+                                finally:
+                                    dimmed_icon.close()
+                                    r_d.close()
+                                    g_d.close()
+                                    b_d.close()
+                            finally:
+                                r_i.close()
+                                g_i.close()
+                                b_i.close()
+                                a_i.close()
+                        else:
+                            overlay.paste(
+                                icon_img,
+                                (cx - icon_size // 2, cy - icon_size // 2),
+                                icon_img,
+                            )
 
             text_str = f'{current}/{maximum}'
             pixel_size = max(1.0, float(height * el.style.size / 800))

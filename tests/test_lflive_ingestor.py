@@ -366,15 +366,19 @@ def test_ingestor_hitpoints_on_state_and_playback() -> None:
     assert cmd.hitpoints == 2
     assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t1000\t1\t2' in emitter.emitted_lines
 
-    # Down state (type 9 -> state 2) forces HP to 0
-    ingestor.ingest_line('9\t0002000\t#C1\t2')
+    # Down state (type 9 -> state 3) forces HP to 0
+    ingestor.ingest_line('9\t0002000\t#C1\t3')
     assert cmd.hitpoints == 0
     assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t2000\t1\t0' in emitter.emitted_lines
 
-    # Resurrect (type 9 -> state 0) restores Commander HP to 3
+    # Resettable (type 9 -> state 2) restores Commander HP to 3
+    ingestor.ingest_line('9\t0006000\t#C1\t2')
+    assert cmd.hitpoints == 3
+    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t6000\t1\t3' in emitter.emitted_lines
+
+    # Resurrect (type 9 -> state 0) keeps Commander HP at 3
     ingestor.ingest_line('9\t0010000\t#C1\t0')
     assert cmd.hitpoints == 3
-    assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t10000\t1\t3' in emitter.emitted_lines
 
     # Elimination (type 11 -> 0 lives) sets HP to 0
     ingestor.ingest_line('11\t0015000\t#C1\t5\t0')
@@ -414,13 +418,16 @@ def test_ingestor_down_by_resupply_flag() -> None:
     ingestor.ingest_line('9\t0001020\t#P1\t3')
     assert f'{DATA_TYPE_PLAYER_STATE}\t1020\t2\t3\t1' in emitter.emitted_lines
 
-    # Transitioning to resettable (2) keeps down_by_resupply=1
+    # Transitioning to resettable (2) keeps down_by_resupply=1 and replenishes HP
     ingestor.ingest_line('9\t0005020\t#P1\t2')
     assert f'{DATA_TYPE_PLAYER_STATE}\t5020\t2\t2\t1' in emitter.emitted_lines
+    assert p1.hitpoints == 3
 
-    # Coming back up (0) clears down_by_resupply
+    # Damage while resettable (3 -> 2) is preserved when coming back up (0)
+    p1.hitpoints = 2
     ingestor.ingest_line('9\t0009020\t#P1\t0')
     assert p1.down_by_resupply is False
+    assert p1.hitpoints == 2
     assert f'{DATA_TYPE_PLAYER_STATE}\t9020\t2\t0\t0' in emitter.emitted_lines
 
     # Zapped down emits down_by_resupply=0
