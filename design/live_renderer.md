@@ -1105,3 +1105,14 @@ reused across runs without re-fetching.
 
 - Every update to the live renderer must increase the version number in
   src/live_renderer/version.hpp to verify that a new executable was built.
+
+## Game State Replay Buffer
+
+When **Enable Replay** is enabled in **Stream Control** (`replay_enabled` in
+`GlobalConfig`, off by default), `ReplayStore` records each `GameStateSnapshot`
+change (detected via `snapshot.version`) as a binary-serialized record in
+rotating chunk files on disk (`replay_buffer/replay_chunk_<id>.bin`). An
+in-memory index maps monotonic timestamps to chunk offsets for `O(log N)`
+seeking to any earlier moment and sequential replay playback, while expired
+chunks older than **Replay Buffer** (`replay_buffer_seconds`, up to 900 s / 15
+minutes) are pruned by deleting whole chunk files.

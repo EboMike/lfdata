@@ -223,7 +223,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.181");
+        MainControlWindow::GetApplicationVersion(), "0.1.182");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1670,4 +1670,54 @@ TEST(MainControlWindowTest, RestoresAndAppliesSavedSoundMixByName) {
     EXPECT_EQ(persisted_mix, "Quiet Mix");
     EXPECT_FLOAT_EQ(global_cfg.feeds[0].volume, 0.25f);
     EXPECT_FALSE(win.SelectSoundMixByName("Missing Mix"));
+}
+
+TEST(MainControlWindowTest, StreamControlReplaySettingsAndFormatting) {
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    const std::string cfg_path = "test_replay_ctrl_cfg.yaml";
+    std::filesystem::remove(cfg_path);
+
+    MainControlWindow win(cfg_path, global_cfg, ui_cfg, store, client);
+    EXPECT_FALSE(win.IsReplayEnabled());
+    EXPECT_EQ(
+        win.GetReplayBufferSeconds(),
+        GlobalConfig::kDefaultReplayBufferSeconds);
+
+    EXPECT_EQ(MainControlWindow::FormatReplayBufferDuration(5), "0m 05s");
+    EXPECT_EQ(MainControlWindow::FormatReplayBufferDuration(125), "2m 05s");
+    EXPECT_EQ(MainControlWindow::FormatReplayBufferDuration(900), "15m 00s");
+    EXPECT_EQ(MainControlWindow::FormatReplayBufferDuration(1200), "15m 00s");
+
+    bool cb_enabled = false;
+    int cb_seconds = 0;
+    int cb_count = 0;
+    win.SetCallbacks({
+        .on_replay_settings_changed = [&](bool enabled, int buffer_seconds) {
+            cb_enabled = enabled;
+            cb_seconds = buffer_seconds;
+            ++cb_count;
+        }
+    });
+
+    win.SetReplayEnabled(true);
+    EXPECT_TRUE(win.IsReplayEnabled());
+    EXPECT_TRUE(global_cfg.replay_enabled);
+    EXPECT_TRUE(cb_enabled);
+    EXPECT_EQ(cb_count, 1);
+
+    win.SetReplayBufferSeconds(425);
+    EXPECT_EQ(win.GetReplayBufferSeconds(), 425);
+    EXPECT_EQ(global_cfg.replay_buffer_seconds, 425);
+    EXPECT_EQ(cb_seconds, 425);
+    EXPECT_EQ(cb_count, 2);
+
+    // Clamping upper bound to 15 minutes (900 seconds)
+    win.SetReplayBufferSeconds(2000);
+    EXPECT_EQ(win.GetReplayBufferSeconds(), 900);
+
+    std::filesystem::remove(cfg_path);
 }

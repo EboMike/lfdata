@@ -68,6 +68,10 @@ struct ColorProfileConfig {
  * the default fallback URL for player profile pictures, and configured feeds.
  */
 struct GlobalConfig {
+    static constexpr int kDefaultReplayBufferSeconds = 300;
+    static constexpr int kMinReplayBufferSeconds = 1;
+    static constexpr int kMaxReplayBufferSeconds = 900;  // 15 minutes
+
     std::string host = "127.0.0.1";
     int port = 8001;
     std::string ui_config_file = "ui_layout.yaml";
@@ -76,6 +80,8 @@ struct GlobalConfig {
     int64_t latency_ms = 0;
     bool stream_realtime_delay = false;
     int64_t stream_latency_ms = 0;
+    bool replay_enabled = false;
+    int replay_buffer_seconds = kDefaultReplayBufferSeconds;
     std::vector<FeedConfig> feeds;
     std::vector<SoundMixConfig> sound_mixes;
     std::vector<ColorProfileConfig> color_profiles;

@@ -157,6 +157,15 @@ bool ConfigSerializer::LoadGlobalConfig(
             out_config.stream_latency_ms = std::max<int64_t>(
                 0, doc["stream_latency_ms"].as<int64_t>());
         }
+        if (doc["replay_enabled"]) {
+            out_config.replay_enabled = doc["replay_enabled"].as<bool>();
+        }
+        if (doc["replay_buffer_seconds"]) {
+            out_config.replay_buffer_seconds = std::clamp(
+                doc["replay_buffer_seconds"].as<int>(),
+                GlobalConfig::kMinReplayBufferSeconds,
+                GlobalConfig::kMaxReplayBufferSeconds);
+        }
         out_config.feeds.clear();
         if (doc["feeds"] && doc["feeds"].IsSequence()) {
             for (const auto& feed_node : doc["feeds"]) {
@@ -261,6 +270,18 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
         if (config.stream_latency_ms > 0) {
             out << YAML::Key << "stream_latency_ms" << YAML::Value
                 << config.stream_latency_ms;
+        }
+        if (config.replay_enabled) {
+            out << YAML::Key << "replay_enabled" << YAML::Value
+                << config.replay_enabled;
+        }
+        if (config.replay_buffer_seconds !=
+            GlobalConfig::kDefaultReplayBufferSeconds) {
+            out << YAML::Key << "replay_buffer_seconds" << YAML::Value
+                << std::clamp(
+                       config.replay_buffer_seconds,
+                       GlobalConfig::kMinReplayBufferSeconds,
+                       GlobalConfig::kMaxReplayBufferSeconds);
         }
         if (!config.feeds.empty()) {
             out << YAML::Key << "feeds" << YAML::Value << YAML::BeginSeq;

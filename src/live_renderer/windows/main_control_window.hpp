@@ -48,6 +48,7 @@ public:
         std::function<void(const std::string& config_path)> on_open_configuration;
         std::function<void(const GlobalConfig& new_config)> on_save_settings;
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
+        std::function<void(bool enabled, int buffer_seconds)> on_replay_settings_changed;
         std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
         std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
         std::function<void(const UIConfig& ui_config)> on_ui_config_changed;
@@ -323,6 +324,13 @@ public:
      */
     void SetAudioOutput(IAudioOutput* audio_output);
     void SetAudioMixer(AudioMixer* audio_mixer);
+
+    // Replay settings in Stream Control
+    void SetReplayEnabled(bool enabled);
+    bool IsReplayEnabled() const;
+    void SetReplayBufferSeconds(int seconds);
+    int GetReplayBufferSeconds() const;
+    static std::string FormatReplayBufferDuration(int seconds);
     std::string GetSoundMixDropdownText() const;
     bool SelectSoundMix(int index);
     bool SelectSoundMixByName(const std::string& name);

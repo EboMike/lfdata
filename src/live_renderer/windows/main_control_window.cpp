@@ -1827,6 +1827,31 @@ void MainControlWindow::RenderStreamControlModal() {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
+        ImGui::TextUnformatted("Replay");
+        ImGui::Spacing();
+        bool replay_enabled = global_config_.replay_enabled;
+        if (ImGui::Checkbox("Enable Replay", &replay_enabled)) {
+            SetReplayEnabled(replay_enabled);
+        }
+        int replay_buffer_sec = std::clamp(
+            global_config_.replay_buffer_seconds,
+            GlobalConfig::kMinReplayBufferSeconds,
+            GlobalConfig::kMaxReplayBufferSeconds);
+        const std::string buffer_label =
+            FormatReplayBufferDuration(replay_buffer_sec);
+        ImGui::SetNextItemWidth(260.0f);
+        if (ImGui::SliderInt(
+                "Replay Buffer",
+                &replay_buffer_sec,
+                GlobalConfig::kMinReplayBufferSeconds,
+                GlobalConfig::kMaxReplayBufferSeconds,
+                buffer_label.c_str())) {
+            SetReplayBufferSeconds(replay_buffer_sec);
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
 
         if (ImGui::Button("Close", ImVec2(120.0f, 0.0f))) {
             CloseStreamControlDialog();
@@ -2500,6 +2525,59 @@ void MainControlWindow::SetAudioMixer(AudioMixer* audio_mixer) {
     audio_mixer_ = audio_mixer;
 }
 
+void MainControlWindow::SetReplayEnabled(bool enabled) {
+    if (global_config_.replay_enabled == enabled) {
+        return;
+    }
+    global_config_.replay_enabled = enabled;
+    SaveGlobalConfigQuiet();
+    if (callbacks_.on_replay_settings_changed) {
+        callbacks_.on_replay_settings_changed(
+            global_config_.replay_enabled,
+            global_config_.replay_buffer_seconds);
+    }
+}
+
+bool MainControlWindow::IsReplayEnabled() const {
+    return global_config_.replay_enabled;
+}
+
+void MainControlWindow::SetReplayBufferSeconds(int seconds) {
+    const int clamped = std::clamp(
+        seconds,
+        GlobalConfig::kMinReplayBufferSeconds,
+        GlobalConfig::kMaxReplayBufferSeconds);
+    if (global_config_.replay_buffer_seconds == clamped) {
+        return;
+    }
+    global_config_.replay_buffer_seconds = clamped;
+    SaveGlobalConfigQuiet();
+    if (callbacks_.on_replay_settings_changed) {
+        callbacks_.on_replay_settings_changed(
+            global_config_.replay_enabled,
+            global_config_.replay_buffer_seconds);
+    }
+}
+
+int MainControlWindow::GetReplayBufferSeconds() const {
+    return std::clamp(
+        global_config_.replay_buffer_seconds,
+        GlobalConfig::kMinReplayBufferSeconds,
+        GlobalConfig::kMaxReplayBufferSeconds);
+}
+
+std::string MainControlWindow::FormatReplayBufferDuration(int seconds) {
+    const int clamped = std::clamp(
+        seconds,
+        GlobalConfig::kMinReplayBufferSeconds,
+        GlobalConfig::kMaxReplayBufferSeconds);
+    const int mins = clamped / 60;
+    const int secs = clamped % 60;
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%dm %02ds", mins, secs);
+    return std::string(buf);
+}
+
 std::string MainControlWindow::GetSoundMixDropdownText() const {
     if (selected_sound_mix_name_.empty()) {
         return "(None)";
@@ -2832,6 +2910,31 @@ void MainControlWindow::RenderTournamentModal() {
         RenderSoundMixSelector();
         ImGui::Spacing();
         RenderAudioOutputSelector();
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Replay");
+        ImGui::Spacing();
+        bool replay_enabled = global_config_.replay_enabled;
+        if (ImGui::Checkbox("Enable Replay", &replay_enabled)) {
+            SetReplayEnabled(replay_enabled);
+        }
+        int replay_buffer_sec = std::clamp(
+            global_config_.replay_buffer_seconds,
+            GlobalConfig::kMinReplayBufferSeconds,
+            GlobalConfig::kMaxReplayBufferSeconds);
+        const std::string buffer_label =
+            FormatReplayBufferDuration(replay_buffer_sec);
+        ImGui::SetNextItemWidth(260.0f);
+        if (ImGui::SliderInt(
+                "Replay Buffer",
+                &replay_buffer_sec,
+                GlobalConfig::kMinReplayBufferSeconds,
+                GlobalConfig::kMaxReplayBufferSeconds,
+                buffer_label.c_str())) {
+            SetReplayBufferSeconds(replay_buffer_sec);
+        }
 
         ImGui::Spacing();
         ImGui::Separator();

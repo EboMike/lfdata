@@ -27,6 +27,7 @@
 #include "live_renderer/state/automation_engine.hpp"
 #include "live_renderer/state/live_state_store.hpp"
 #include "live_renderer/state/mock_game_state.hpp"
+#include "live_renderer/state/replay_store.hpp"
 #include "live_renderer/windows/feed_manager_window.hpp"
 #include "live_renderer/windows/main_control_window.hpp"
 #include "live_renderer/windows/ui_editor_window.hpp"
@@ -345,6 +346,9 @@ int main(int argc, char* argv[]) {
     window_manager.SetColorProfiles(
         global_cfg.color_profiles, initial_config_dir);
     live_renderer::AutomationEngine automation_engine;
+    live_renderer::ReplayStore replay_store("replay_buffer");
+    replay_store.SetBufferDurationSeconds(global_cfg.replay_buffer_seconds);
+    replay_store.SetEnabled(global_cfg.replay_enabled);
 
     control_window.SetCallbacks({
         .on_reconnect = [&]() {
@@ -379,6 +383,10 @@ int main(int argc, char* argv[]) {
             window_manager.SyncWithConfig(ui_cfg);
             feed_manager_window.SyncFeedsFromConfig();
             automation_engine.Reset();
+            replay_store.Clear();
+            replay_store.SetBufferDurationSeconds(
+                global_cfg.replay_buffer_seconds);
+            replay_store.SetEnabled(global_cfg.replay_enabled);
         },
         .on_save_settings = [&](const live_renderer::GlobalConfig&) {
             editor_window.SetUIConfigFile(global_cfg.ui_config_file);
@@ -396,6 +404,10 @@ int main(int argc, char* argv[]) {
             event_delayer.SetEnabled(enabled);
             event_delayer.SetLatencyMs(latency_ms);
             feed_stream_manager.SetStreamDelay(enabled, latency_ms);
+        },
+        .on_replay_settings_changed = [&](bool enabled, int buffer_seconds) {
+            replay_store.SetBufferDurationSeconds(buffer_seconds);
+            replay_store.SetEnabled(enabled);
         },
         .on_window_scene_selected = [&](size_t window_index, int scene_id) {
             window_manager.SwitchWindowScene(window_index, scene_id);
@@ -536,6 +548,10 @@ int main(int argc, char* argv[]) {
         }
 
         live_renderer::GameStateSnapshot current_state = state_store.GetSnapshot();
+        replay_store.RecordIfChanged(current_state, loop_now_ms);
+        if (!control_window.IsInUIEditorMode() && replay_store.IsReplaying()) {
+            replay_store.GetCurrentReplayState(loop_now_ms, current_state);
+        }
         if (!control_window.IsInUIEditorMode()) {
             automation_engine.Update(
                 current_state,

@@ -99,6 +99,7 @@ set(CORE_SOURCES
     state/automation_engine.cpp
     state/live_state_store.cpp
     state/mock_game_state.cpp
+    state/replay_store.cpp
     network/protocol_parser.cpp
     network/stream_event_delayer.cpp
     network/tcp_consumer_client.cpp
@@ -207,6 +208,7 @@ add_executable(live_renderer_tests
     tests/test_audio_mixer.cpp
     tests/test_automation_engine.cpp
     tests/test_lut_3d.cpp
+    tests/test_replay_store.cpp
 )
 target_link_libraries(live_renderer_tests PRIVATE
     live_renderer_core

@@ -14,6 +14,8 @@ TEST(ConfigSerializerTest, RoundTripGlobalConfig) {
     cfg.latency_ms = 245;
     cfg.stream_realtime_delay = true;
     cfg.stream_latency_ms = 2000;
+    cfg.replay_enabled = true;
+    cfg.replay_buffer_seconds = 450;
 
     std::string path = "test_global_config.yaml";
     EXPECT_TRUE(ConfigSerializer::SaveGlobalConfig(path, cfg));
@@ -27,6 +29,8 @@ TEST(ConfigSerializerTest, RoundTripGlobalConfig) {
     EXPECT_EQ(loaded.latency_ms, 245);
     EXPECT_TRUE(loaded.stream_realtime_delay);
     EXPECT_EQ(loaded.stream_latency_ms, 2000);
+    EXPECT_TRUE(loaded.replay_enabled);
+    EXPECT_EQ(loaded.replay_buffer_seconds, 450);
 
     std::filesystem::remove(path);
 }

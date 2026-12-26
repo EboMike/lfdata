@@ -268,6 +268,12 @@ settings for the active game:
   available audio playback devices on the host. Selecting a device routes
   mixed feed audio to that device and saves the selection in local
   preferences.
+* **Replay** — **Enable Replay**: Checkbox (off by default) to record game
+  state changes into a disk-backed replay buffer so earlier moments can be
+  replayed.
+* **Replay** — **Replay Buffer**: Slider displaying the buffer duration in
+  minutes and seconds (up to `15m 00s`), controlling how far back game state
+  history is retained.
 
 ## Automations
 
