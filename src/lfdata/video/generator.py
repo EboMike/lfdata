@@ -290,6 +290,8 @@ class VisualElementGenerator:
         new_p.downtime_ends_at_ms = p.downtime_ends_at_ms
         new_p.resettable_starts_at_ms = p.resettable_starts_at_ms
         new_p.just_went_down_at_ms = p.just_went_down_at_ms
+        new_p._last_authoritative_state = p._last_authoritative_state
+        new_p._resettable_replenished = p._resettable_replenished
         new_p.captured_bases = set(p.captured_bases)
         new_p.has_rapid_fire = p.has_rapid_fire
         new_p.nukes_activated = p.nukes_activated

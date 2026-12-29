@@ -376,7 +376,10 @@ class TdfIngestor:
                     new_hitpoints=0,
                     time_ms=time_offset_ms,
                 )
-            elif player.lives > 0 and (new_state == 2 or player.hitpoints == 0):
+            elif player.lives > 0 and (
+                (new_state == 2 and prev_state != 2 and player.hitpoints <= 0)
+                or (new_state == 0 and player.hitpoints <= 0)
+            ):
                 role_stats = lookup_role_stats(role_name=player.role)
                 if role_stats is not None and role_stats.max_hp > 1:
                     update_player_hitpoints(

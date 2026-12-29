@@ -6619,3 +6619,118 @@ def test_hitpoints_counter_brightness_when_down_or_resettable() -> None:
     hp_res = next(el for el in els_res if el.icon == 'shields')
     assert hp_res.brightness == 0.5
     assert hp_res.current_value == 3
+
+
+@pytest.mark.parametrize('with_authoritative_state', [False, True])
+def test_hitpoints_while_resettable_after_scout_zap(
+    with_authoritative_state: bool,
+) -> None:
+    from lfdata.model.constants.tdf import LFPlayerState
+
+    game = LFGame(game_id='hp_resettable_zap_test', game_type='SM5')
+    game.entities = [
+        GameEntity(
+            game_id='hp_resettable_zap_test',
+            entity_id='P1',
+            desc='Cmd1',
+            type='player',
+            team_index=0,
+            category=1,  # Commander (3 HP)
+        ),
+        GameEntity(
+            game_id='hp_resettable_zap_test',
+            entity_id='P2',
+            desc='Scout2',
+            type='player',
+            team_index=1,
+            category=3,  # Scout (shot_strength=1)
+        ),
+    ]
+    game.teams = [
+        GameTeam(
+            game_id='hp_resettable_zap_test',
+            team_index=0,
+            desc='Fire',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF0000',
+        ),
+        GameTeam(
+            game_id='hp_resettable_zap_test',
+            team_index=1,
+            desc='Earth',
+            color_enum=12,
+            color_desc='Earth',
+            color_rgb='#00FF00',
+        ),
+    ]
+    game.events = [
+        GameEvent(
+            time=1000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+        GameEvent(
+            time=5500,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='P2',
+            target_entity_id='P1',
+        ),
+    ]
+    if with_authoritative_state:
+        game.state_history = [
+            PlayerStateHistory(
+                game_id='hp_resettable_zap_test',
+                entity_id='P1',
+                time=1000,
+                state=LFPlayerState.DOWN,
+            ),
+            PlayerStateHistory(
+                game_id='hp_resettable_zap_test',
+                entity_id='P1',
+                time=5000,
+                state=LFPlayerState.RESETTABLE,
+            ),
+            PlayerStateHistory(
+                game_id='hp_resettable_zap_test',
+                entity_id='P1',
+                time=9000,
+                state=LFPlayerState.UP,
+            ),
+        ]
+
+    hud = VisualElementGenerator(game=game, player_name='Cmd1')
+
+    # Resettable before scout zap (5200ms) -> 3/3 dimmed
+    els_before = hud.generate_at(5200)
+    hp_before = next(el for el in els_before if el.icon == 'shields')
+    assert hp_before.current_value == 3
+    assert hp_before.max_value == 3
+    assert hp_before.brightness == 0.5
+
+    # Resettable after scout zap (6000ms) -> 2/3 AND still dimmed
+    els_after = hud.generate_at(6000)
+    hp_after = next(el for el in els_after if el.icon == 'shields')
+    assert hp_after.current_value == 2
+    assert hp_after.max_value == 3
+    assert hp_after.brightness == 0.5
+
+    # Scoreboard snapshot at 6000ms also reflects 2 HP and down/dimmed
+    sb = next(el for el in els_after if el.element_type == 'scoreboard')
+    assert sb.scoreboard_data is not None
+    cmd_row = next(
+        p
+        for t in sb.scoreboard_data.teams
+        for p in t.players
+        if p.codename == 'Cmd1'
+    )
+    assert cmd_row.hp == 2
+    assert cmd_row.is_down is True
+
+    # Back up at 9500ms -> preserves 2/3 at full brightness
+    els_up = hud.generate_at(9500)
+    hp_up = next(el for el in els_up if el.icon == 'shields')
+    assert hp_up.current_value == 2
+    assert hp_up.max_value == 3
+    assert hp_up.brightness == 1.0

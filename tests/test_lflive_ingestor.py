@@ -522,3 +522,53 @@ def test_ingestor_authoritative_ammo_disables_computation_until_reset() -> None:
     state.reset()
     ingestor.reset()
     assert state.has_authoritative_ammo is False
+
+
+def test_ingestor_preserves_damaged_hp_while_resettable() -> None:
+    state = LiveGameState()
+    emitter = OutputEmitter()
+    ingestor = TdfIngestor(game_state=state, emitter=emitter)
+
+    ingestor.ingest_line('1\t5\tSpace Marines 5\t20261103100000\t900000\t-1000')
+    ingestor.ingest_line('2\t0\tFire\t11\tFire\t#FF5000')
+    ingestor.ingest_line('2\t0\tEarth\t12\tEarth\t#00FF00')
+    ingestor.ingest_line('3\t0000001\t#C1\tplayer\tCmd\t0\t0\t1\tSuit')
+    ingestor.ingest_line('3\t0000002\t#S2\tplayer\tScout\t1\t0\t3\tSuit')
+
+    cmd = state.get_player_by_entity('#C1')
+    assert cmd is not None
+
+    # Downed at 1000ms -> state 3, 0 HP
+    ingestor.ingest_line('4\t0001000\t0206\t#S2\t#C1')
+    ingestor.ingest_line('9\t0001010\t#C1\t3')
+    assert cmd.state == 3
+    assert cmd.hitpoints == 0
+
+    # Resettable after 4s (5010ms) -> state 2, 3 HP
+    ingestor.ingest_line('9\t0005010\t#C1\t2')
+    assert cmd.state == 2
+    assert cmd.hitpoints == 3
+
+    # Zapped by Scout while resettable -> 2 HP
+    ingestor.ingest_line('4\t0005500\t0205\t#S2\t#C1')
+    assert cmd.state == 2
+    assert cmd.hitpoints == 2
+    assert (
+        f'{DATA_TYPE_PLAYER_HITPOINTS}\t5500\t{cmd.player_id}\t2'
+        in emitter.emitted_lines
+    )
+
+    # Duplicate state 2 record while resettable must not overwrite 2 -> 3
+    emitter.emitted_lines.clear()
+    ingestor.ingest_line('9\t0006000\t#C1\t2')
+    assert cmd.state == 2
+    assert cmd.hitpoints == 2
+    assert not any(
+        line.startswith(f'{DATA_TYPE_PLAYER_HITPOINTS}\t')
+        for line in emitter.emitted_lines
+    )
+
+    # Returning to UP (state 0) preserves 2 HP
+    ingestor.ingest_line('9\t0009000\t#C1\t0')
+    assert cmd.state == 0
+    assert cmd.hitpoints == 2

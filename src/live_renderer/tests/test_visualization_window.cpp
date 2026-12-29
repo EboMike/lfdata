@@ -3941,6 +3941,59 @@ TEST(LiveStateStoreTest, ResettableReplenishesAndPreservesDamageOnUp) {
     EXPECT_EQ(store.GetSnapshot().players.at(11).hitpoints, 3);
 }
 
+TEST(VisualizationWindowTest, PlayerHudShowsDamagedResettableHitpointsDimmed) {
+    UIConfig ui;
+    TemplateConfig hud_tmpl;
+    hud_tmpl.id = 53;
+    hud_tmpl.name = "HP HUD";
+    hud_tmpl.type = "player_hud";
+    hud_tmpl.aspect_ratio = {16.0f, 9.0f};
+
+    ElementConfig hp_el;
+    hp_el.type = "player_hitpoints";
+    hp_el.render_mode = "circle";
+    hp_el.rect = {0.1f, 0.8f, 0.2f, 0.1f};
+    hud_tmpl.elements.push_back(hp_el);
+    ui.templates.push_back(hud_tmpl);
+
+    WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
+    wcfg.rect = {0, 0, 1600, 900};
+    ElementConfig hud_top;
+    hud_top.type = "player_hud";
+    hud_top.rect = {0.0f, 0.0f, 1.0f, 1.0f};
+    hud_top.player_hud_template_id = 53;
+    hud_top.focus_player_index = 0;
+    wcfg_scene.elements.push_back(hud_top);
+
+    LiveStateStore store;
+    store.UpdateTeamDescription(1, "Fire", "#FF5000", 0);
+    store.UpdatePlayerDescription(11, "Cmd1", "#P1", 1, "commander");
+    store.UpdatePlayerLives(11, 15);
+    store.UpdatePlayerHitpoints(11, 3);
+    store.SetFocusPlayer(0, 11);
+
+    // Downed -> Resettable -> Zapped by scout (2 HP) -> duplicate state 2
+    store.UpdatePlayerState(11, 3, false, 1000);
+    store.UpdatePlayerState(11, 2, false, 5000);
+    store.SetLatestEventTimeMs(5500);
+    store.UpdatePlayerHitpoints(11, 2);
+    store.UpdatePlayerState(11, 2, false, 6000);
+
+    VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
+    const auto batch = win.GenerateBatch(store.GetSnapshot(), 6000);
+
+    // 2 arcs + 1 shield icon + 1 text ("2/3") = 4 commands
+    ASSERT_EQ(batch.commands.size(), 4u);
+    EXPECT_EQ(batch.commands[3].type, RenderCommand::Type::Text);
+    EXPECT_EQ(batch.commands[3].text, "2/3");
+    EXPECT_EQ(batch.commands[3].hex_color, "#265728");
+    EXPECT_NEAR(
+        batch.commands[0].color_rgba[1], (175.0f / 255.0f) * 0.5f, 0.005f);
+}
+
 TEST(VisualizationWindowTest, PlayerHudPlayerEventsRendersForFocusPlayerOnly) {
     UIConfig ui;
     TemplateConfig hud_tmpl;

@@ -701,4 +701,35 @@ TEST(CounterComponentTest, HitpointsDimmedWhenDownOrResettable) {
     EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[1], 0.5f);
     EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[2], 0.5f);
     EXPECT_FLOAT_EQ(ticks_batch.commands[0].color_rgba[3], 1.0f);
+
+    // Resettable Commander zapped by Scout -> 2/3 HP and still dimmed
+    PlayerSnapshot resettable_damaged = up;
+    resettable_damaged.state = 2;
+    resettable_damaged.hitpoints = 2;
+
+    RenderBatch res_dmg_circle;
+    CounterComponent::GenerateCommands(
+        circle_el, resettable_damaged, {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f,
+        res_dmg_circle, "#ff0000");
+    // 2 arcs + 1 icon + 1 text ("2") = 4 commands
+    ASSERT_EQ(res_dmg_circle.commands.size(), 4u);
+    EXPECT_EQ(res_dmg_circle.commands[3].type, RenderCommand::Type::Text);
+    EXPECT_EQ(res_dmg_circle.commands[3].text, "2");
+    EXPECT_NEAR(
+        res_dmg_circle.commands[0].color_rgba[1],
+        (175.0f / 255.0f) * 0.5f,
+        0.005f);
+    EXPECT_NEAR(res_dmg_circle.commands[2].color_rgba[0], 0.5f, 0.005f);
+
+    RenderBatch res_dmg_ticks;
+    CounterComponent::GenerateCommands(
+        ticks_el, resettable_damaged, {0.0f, 0.0f, 120.0f, 40.0f}, 800.0f,
+        res_dmg_ticks, "#ff0000");
+    ASSERT_EQ(res_dmg_ticks.commands.size(), 3u);
+    EXPECT_EQ(res_dmg_ticks.commands[0].texture_asset, "assets/shield_full.png");
+    EXPECT_EQ(res_dmg_ticks.commands[1].texture_asset, "assets/shield_full.png");
+    EXPECT_EQ(
+        res_dmg_ticks.commands[2].texture_asset, "assets/shield_empty.png");
+    EXPECT_FLOAT_EQ(res_dmg_ticks.commands[0].color_rgba[0], 0.5f);
+    EXPECT_FLOAT_EQ(res_dmg_ticks.commands[2].color_rgba[0], 0.5f);
 }

@@ -101,9 +101,7 @@ class ReplaySnapshotCache:
             if env_dir:
                 self.cache_dir = Path(env_dir)
             else:
-                self.cache_dir = (
-                    Path.home() / '.cache' / 'lfdata' / 'replays'
-                )
+                self.cache_dir = Path.home() / '.cache' / 'lfdata' / 'replays'
 
         if self.enabled:
             self._ensure_cache_dir()
@@ -132,7 +130,7 @@ class ReplaySnapshotCache:
             str: Hexadecimal SHA-256 hash string.
         """
         hasher = hashlib.sha256()
-        hasher.update(b'v2')
+        hasher.update(b'v3')
         hasher.update(str(game.game_id or '').encode('utf-8'))
         hasher.update(str(game.duration or 0).encode('utf-8'))
         hasher.update(str(game.game_type or '').encode('utf-8'))
@@ -249,9 +247,7 @@ class ReplaySnapshotCache:
         )
 
         try:
-            raw_bytes = pickle.dumps(
-                payload, protocol=pickle.HIGHEST_PROTOCOL
-            )
+            raw_bytes = pickle.dumps(payload, protocol=pickle.HIGHEST_PROTOCOL)
             compressed = gzip.compress(raw_bytes, compresslevel=1)
 
             # Atomic write via temporary file

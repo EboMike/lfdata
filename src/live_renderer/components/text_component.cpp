@@ -741,6 +741,31 @@ void TextComponent::GenerateCommands(
     }
 }
 
+std::string DimHexHalf(const std::string& hex) {
+    if (hex.size() < 7 || hex[0] != '#') {
+        return hex;
+    }
+    int r = 255;
+    int g = 255;
+    int b = 255;
+    try {
+        r = std::stoi(hex.substr(1, 2), nullptr, 16) / 2;
+        g = std::stoi(hex.substr(3, 2), nullptr, 16) / 2;
+        b = std::stoi(hex.substr(5, 2), nullptr, 16) / 2;
+    } catch (...) {
+        return hex;
+    }
+    char buf[16];
+    if (hex.size() >= 9) {
+        std::snprintf(
+            buf, sizeof(buf), "#%02x%02x%02x%s",
+            r, g, b, hex.substr(7, 2).c_str());
+    } else {
+        std::snprintf(buf, sizeof(buf), "#%02x%02x%02x", r, g, b);
+    }
+    return std::string(buf);
+}
+
 std::string ComputeTintedHexColor(
     const ElementConfig& element,
     const std::string& target_hex) {
@@ -912,7 +937,21 @@ void TextComponent::GeneratePlayerElementCommands(
     const bool is_up = (player.state == 0 && player.lives > 0);
     const bool active_rapid_fire = player.has_rapid_fire && is_up;
 
-    const std::string blended_hex = ComputeTintedHexColor(element, state_color);
+    const bool dim_hp = element.type == "player_hitpoints" &&
+        !player.is_dummy && (player.state == 2 || player.state == 3);
+    ElementConfig color_el = element;
+    std::string effective_state_color = state_color;
+    if (dim_hp) {
+        const std::string base =
+            color_el.color.empty() ? "#ffffff" : color_el.color;
+        color_el.color = DimHexHalf(base);
+        if (effective_state_color.empty()) {
+            effective_state_color = DimHexHalf("#ffffff");
+        }
+    }
+
+    const std::string blended_hex =
+        ComputeTintedHexColor(color_el, effective_state_color);
 
     ElementConfig resolved_element = element;
     resolved_element.color.clear();

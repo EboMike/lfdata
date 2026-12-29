@@ -671,6 +671,28 @@ TEST(TextComponentTest, PlayerHitpointsAndCircleModeDelegation) {
             800.0f, circ_batch);
         EXPECT_TRUE(circ_batch.commands.empty());
     }
+
+    // Number mode while resettable with custom color shows accurate HP dimmed
+    PlayerSnapshot resettable_cmd;
+    resettable_cmd.name = "CommanderAlpha";
+    resettable_cmd.role = "Commander";
+    resettable_cmd.lives = 12;
+    resettable_cmd.state = 2;
+    resettable_cmd.hitpoints = 2;
+
+    ElementConfig custom_num_el;
+    custom_num_el.type = "player_hitpoints";
+    custom_num_el.render_mode = "number";
+    custom_num_el.color = "#4caf50";
+    custom_num_el.font_size = 18.0f;
+
+    RenderBatch num_res_batch;
+    TextComponent::GeneratePlayerElementCommands(
+        custom_num_el, resettable_cmd, "#ff0000",
+        {0.0f, 0.0f, 160.0f, 40.0f}, 800.0f, num_res_batch);
+    ASSERT_EQ(num_res_batch.commands.size(), 1u);
+    EXPECT_EQ(num_res_batch.commands[0].text, "2");
+    EXPECT_EQ(num_res_batch.commands[0].hex_color, "#265728");
 }
 
 TEST(TextComponentTest, EscapedNewlineForcesLineBreak) {
