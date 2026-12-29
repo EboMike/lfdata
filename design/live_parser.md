@@ -181,6 +181,17 @@ with newer text, for example:
 
 Nuke detonation or nuke cancel will replace the original activation message.
 
+When an active nuke detonates after an enemy zapped the nuking commander and
+was subsequently downed (by zap or missile) while the nuke was active, an
+additional important event is emitted:
+
+* `"Commander {commander_name} defends nuke against {attacker_name}"` (when
+  the nuking commander downs the attacker)
+* `"{teammate} defends {commander_name}'s nuke against {attacker_name}"` (when
+  a teammate of the nuking commander downs the attacker)
+* `"{another_teammate} prevents {attacker_name} from stopping {commander_name}'s nuke"`
+  (when a teammate of the attacker downs the attacker via friendly fire)
+
 ### Other data to compute
 
 Additional data should be calculated as necessary so it can be sent as part of the data messages.

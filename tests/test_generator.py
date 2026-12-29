@@ -6734,3 +6734,218 @@ def test_hitpoints_while_resettable_after_scout_zap(
     assert hp_up.current_value == 2
     assert hp_up.max_value == 3
     assert hp_up.brightness == 1.0
+
+
+def test_nuke_defense_and_prevention_important_events() -> None:
+    from lfdata.model.gametypes.sm5_events import (
+        SM5_EVENT_MISSILE_DOWN_OPPONENT,
+        SM5_EVENT_MISSILE_DOWN_TEAM,
+    )
+
+    game = LFGame(game_id='nuke_def_test', game_type='SM5')
+    game.duration = 90000
+    game.teams = [
+        GameTeam(
+            game_id='nuke_def_test',
+            team_index=0,
+            desc='Fire',
+            color_enum=11,
+            color_desc='Fire',
+            color_rgb='#FF5000',
+        ),
+        GameTeam(
+            game_id='nuke_def_test',
+            team_index=1,
+            desc='Ice',
+            color_enum=12,
+            color_desc='Ice',
+            color_rgb='#0050FF',
+        ),
+    ]
+    game.entities = [
+        GameEntity(
+            game_id='nuke_def_test',
+            entity_id='C1',
+            desc='Alpha',
+            type='player',
+            team_index=0,
+            category=1,
+        ),
+        GameEntity(
+            game_id='nuke_def_test',
+            entity_id='T1',
+            desc='FireScout',
+            type='player',
+            team_index=0,
+            category=3,
+        ),
+        GameEntity(
+            game_id='nuke_def_test',
+            entity_id='E1',
+            desc='IceScout',
+            type='player',
+            team_index=1,
+            category=3,
+        ),
+        GameEntity(
+            game_id='nuke_def_test',
+            entity_id='E2',
+            desc='IceCmd',
+            type='player',
+            team_index=1,
+            category=1,
+        ),
+        GameEntity(
+            game_id='nuke_def_test',
+            entity_id='E3',
+            desc='IceHeavy',
+            type='player',
+            team_index=1,
+            category=2,
+        ),
+    ]
+    game.events = [
+        # Nuke 1: canceled before detonation -> no defense message emitted
+        GameEvent(
+            time=1000,
+            event_type=SM5_EVENT_ACTIVATE_NUKE,
+            actor_entity_id='C1',
+        ),
+        GameEvent(
+            time=2000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='E1',
+            target_entity_id='C1',
+        ),
+        GameEvent(
+            time=3000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='C1',
+            target_entity_id='E1',
+        ),
+        GameEvent(
+            time=4000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='E2',
+            target_entity_id='C1',
+        ),
+        # Nuke 2: all three defense/prevention scenarios occur before detonate
+        GameEvent(
+            time=20000,
+            event_type=SM5_EVENT_ACTIVATE_NUKE,
+            actor_entity_id='C1',
+        ),
+        # Rule 1: C1 zapped by E1, C1 downs E1
+        GameEvent(
+            time=21000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='E1',
+            target_entity_id='C1',
+        ),
+        GameEvent(
+            time=22000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='C1',
+            target_entity_id='E1',
+        ),
+        # Rule 2: C1 zapped by E2, teammate T1 downs E2
+        GameEvent(
+            time=23000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='E2',
+            target_entity_id='C1',
+        ),
+        GameEvent(
+            time=24000,
+            event_type=SM5_EVENT_DOWNED_OPPONENT,
+            actor_entity_id='T1',
+            target_entity_id='E2',
+        ),
+        # Rule 3: C1 zapped by E3, friendly teammate E2 missiles E3
+        GameEvent(
+            time=25000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='E3',
+            target_entity_id='C1',
+        ),
+        GameEvent(
+            time=26000,
+            event_type=SM5_EVENT_MISSILE_DOWN_TEAM,
+            actor_entity_id='E2',
+            target_entity_id='E3',
+        ),
+        GameEvent(
+            time=30000,
+            event_type=SM5_EVENT_DETONATE_NUKE,
+            actor_entity_id='C1',
+        ),
+        # Nuke 3: Commander downs attacker with a missile
+        GameEvent(
+            time=50000,
+            event_type=SM5_EVENT_ACTIVATE_NUKE,
+            actor_entity_id='C1',
+        ),
+        GameEvent(
+            time=51000,
+            event_type=SM5_EVENT_DAMAGED_OPPONENT,
+            actor_entity_id='E2',
+            target_entity_id='C1',
+        ),
+        GameEvent(
+            time=52000,
+            event_type=SM5_EVENT_MISSILE_DOWN_OPPONENT,
+            actor_entity_id='C1',
+            target_entity_id='E2',
+        ),
+        GameEvent(
+            time=60000,
+            event_type=SM5_EVENT_DETONATE_NUKE,
+            actor_entity_id='C1',
+        ),
+    ]
+
+    hud = VisualElementGenerator(
+        game=game,
+        player_name='Alpha',
+        config={'elements': {'game_events': {'max_lines': 4}}},
+        use_cache=False,
+    )
+    important = [ev for ev in hud.event_log if ev.is_important]
+    descs_at_30k = [ev.desc for ev in important if ev.time == 30000]
+    assert descs_at_30k == [
+        'Alpha detonates nuke',
+        'Commander Alpha defends nuke against IceScout',
+        "FireScout defends Alpha's nuke against IceCmd",
+        "IceCmd prevents IceHeavy from stopping Alpha's nuke",
+    ]
+    # Verify canceled nuke did not emit any defense message
+    assert not any('defends' in ev.desc for ev in important if ev.time < 30000)
+
+    # Verify HUD rendering at 31000ms exposes colored game_events lines
+    els_31k = hud.generate_at(31000)
+    rendered_by_text = {
+        el.text: el
+        for el in els_31k
+        if el.element_type == 'text' and el.text is not None
+    }
+    assert 'Commander Alpha defends nuke against IceScout' in rendered_by_text
+    assert "FireScout defends Alpha's nuke against IceCmd" in rendered_by_text
+    assert (
+        "IceCmd prevents IceHeavy from stopping Alpha's nuke"
+        in rendered_by_text
+    )
+    assert rendered_by_text[
+        "FireScout defends Alpha's nuke against IceCmd"
+    ].text_segments == [
+        ('FireScout', '#FF5000'),
+        (' defends ', None),
+        ('Alpha', '#FF5000'),
+        ("'s nuke against ", None),
+        ('IceCmd', '#0050FF'),
+    ]
+
+    descs_at_60k = [ev.desc for ev in important if ev.time == 60000]
+    assert descs_at_60k == [
+        'Alpha detonates nuke',
+        'Commander Alpha defends nuke against IceCmd',
+    ]

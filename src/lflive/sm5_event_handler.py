@@ -64,6 +64,11 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_SHOT_EMPTY,
     SM5_EVENT_WARBOT_ZAP,
 )
+from lfdata.model.gametypes.sm5_nuke_defense import (
+    NukeDefenseEvent,
+    NukeDefenseTracker,
+    format_nuke_defense_text,
+)
 from lflive.constants import (
     DATA_TYPE_BASE_CAPTURED,
     DATA_TYPE_EVENT_SCROLLER,
@@ -120,6 +125,7 @@ class SM5EventHandler:
         self.emitter = emitter
         self.ranking_manager = ranking_manager
         self._active_nuke_event_ids: dict[int, int] = {}
+        self._nuke_defense = NukeDefenseTracker()
         self._next_event_id_counter: int = 1
         self.player_events = PlayerEventTracker(
             game_state=game_state,
@@ -133,6 +139,7 @@ class SM5EventHandler:
             handler.reset()
         """
         self._active_nuke_event_ids.clear()
+        self._nuke_defense.reset()
         self._next_event_id_counter = 1
         self.player_events.reset()
 
@@ -568,6 +575,10 @@ class SM5EventHandler:
                 message=msg,
                 event_id=event_id,
             )
+        self._nuke_defense.on_nuke_activated(
+            commander_id=actor.player_id,
+            commander_team=actor.team_id,
+        )
 
     def _handle_nuke_detonate(
         self, time_ms: int, actor: LivePlayerState
@@ -579,6 +590,9 @@ class SM5EventHandler:
             time_ms, 'player', actor.player_id, 'score', str(actor.score)
         )
         self.game_state.update_team_scores()
+        defenses = self._nuke_defense.on_nuke_detonated(
+            commander_id=actor.player_id
+        )
         if self.emitter:
             self.emitter.emit(
                 DATA_TYPE_PLAYER_SCORE, time_ms, actor.player_id, actor.score
@@ -603,6 +617,11 @@ class SM5EventHandler:
                 time_ms=time_ms,
                 message=msg,
                 event_id=event_id,
+            )
+            self._emit_nuke_defense_events(
+                time_ms=time_ms,
+                actor=actor,
+                defenses=defenses,
             )
             self._cancel_enemy_nukes(time_ms=time_ms, nuking_actor=actor)
 
@@ -650,6 +669,47 @@ class SM5EventHandler:
         if self.ranking_manager:
             self.ranking_manager.update_rankings(time_ms=time_ms)
 
+    def _emit_nuke_defense_events(
+        self,
+        time_ms: int,
+        actor: LivePlayerState,
+        defenses: list[NukeDefenseEvent],
+    ) -> None:
+        """Emits important events for defenses or preventions on a nuke.
+
+        Args:
+            time_ms: Elapsed game time in milliseconds.
+            actor: Player state of the commander who detonated the nuke.
+            defenses: Defense or prevention events recorded before detonation.
+        """
+        if not self.emitter:
+            return
+        cmd_name = self._colored_player(actor)
+        for def_ev in defenses:
+            att_id = (
+                int(def_ev.attacker_id)
+                if isinstance(def_ev.attacker_id, int)
+                else 0
+            )
+            downer_id = (
+                int(def_ev.downer_id)
+                if isinstance(def_ev.downer_id, int)
+                else 0
+            )
+            attacker = self.game_state.players.get(att_id)
+            downer = self.game_state.players.get(downer_id)
+            msg = format_nuke_defense_text(
+                event=def_ev,
+                commander_name=cmd_name,
+                attacker_name=self._colored_player(attacker),
+                downer_name=self._colored_player(downer),
+            )
+            self.emitter.emit_important_event(
+                time_ms=time_ms,
+                message=msg,
+                event_id=self._allocate_event_id(),
+            )
+
     def _cancel_nuke_with_reason(
         self,
         time_ms: int,
@@ -663,6 +723,8 @@ class SM5EventHandler:
             player: Player whose active nuke is canceled, or None.
             reason_suffix: Suffix appended after player name possessive.
         """
+        if player:
+            self._nuke_defense.on_nuke_canceled(commander_id=player.player_id)
         if not player or player.player_id not in self._active_nuke_event_ids:
             return
         event_id = self._active_nuke_event_ids.pop(player.player_id)
@@ -1004,6 +1066,13 @@ class SM5EventHandler:
             )
 
         if code in (SM5_EVENT_DAMAGED_OPPONENT, SM5_EVENT_DAMAGED_TEAM):
+            if code == SM5_EVENT_DAMAGED_OPPONENT and actor and target:
+                self._nuke_defense.on_player_zapped(
+                    attacker_id=actor.player_id,
+                    attacker_team=actor.team_id,
+                    target_id=target.player_id,
+                    target_team=target.team_id,
+                )
             if target and target.state in (0, 2) and target.lives > 0:
                 actor_stats = (
                     lookup_role_stats(role_name=actor.role) if actor else None
@@ -1024,6 +1093,13 @@ class SM5EventHandler:
             self._check_nuke_cancel_on_down(
                 time_ms=time_ms, actor=actor, target=target
             )
+            if actor and target:
+                self._nuke_defense.on_player_downed(
+                    downer_id=actor.player_id,
+                    downer_team=actor.team_id,
+                    victim_id=target.player_id,
+                    victim_team=target.team_id,
+                )
             if target:
                 target.down_by_resupply = False
                 if self.emitter and target.state in (2, 3):
@@ -1053,6 +1129,13 @@ class SM5EventHandler:
             self._check_nuke_cancel_on_down(
                 time_ms=time_ms, actor=actor, target=target
             )
+            if actor and target:
+                self._nuke_defense.on_player_downed(
+                    downer_id=actor.player_id,
+                    downer_team=actor.team_id,
+                    victim_id=target.player_id,
+                    victim_team=target.team_id,
+                )
             if target:
                 target.down_by_resupply = False
                 if self.emitter and target.state in (2, 3):

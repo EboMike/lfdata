@@ -130,7 +130,7 @@ class ReplaySnapshotCache:
             str: Hexadecimal SHA-256 hash string.
         """
         hasher = hashlib.sha256()
-        hasher.update(b'v3')
+        hasher.update(b'v4')
         hasher.update(str(game.game_id or '').encode('utf-8'))
         hasher.update(str(game.duration or 0).encode('utf-8'))
         hasher.update(str(game.game_type or '').encode('utf-8'))

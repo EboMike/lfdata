@@ -65,6 +65,11 @@ from lfdata.model.gametypes.sm5_events import (
     SM5_EVENT_RESUPPLY_AMMO,
     SM5_EVENT_RESUPPLY_LIVES,
 )
+from lfdata.model.gametypes.sm5_nuke_defense import (
+    NukeDefenseEvent,
+    NukeDefenseTracker,
+    format_nuke_defense_segments,
+)
 from lfdata.replay import LFReplaySystem
 from lfdata.replay.state import LFReplayPlayerState, LFReplayTeamState
 from lfdata.video.cache import ReplayCachePayload, ReplaySnapshotCache
@@ -224,6 +229,7 @@ class VisualElementGenerator:
         self._last_ammo_resup_by_other: dict[str, int] = {}
         self._last_medic_resup_by_other: dict[str, int] = {}
         self._down_zap_info: dict[str, tuple[int, int]] = {}
+        self._nuke_defense = NukeDefenseTracker()
         self.team_transitions: dict[int, list[LFTeamTransition]] = {}
         self.game_ended_at_ms: int | None = None
         self.current_time_ms: int = 0
@@ -478,6 +484,7 @@ class VisualElementGenerator:
             eliminated_teams: Set of team indices already eliminated.
         """
         self._down_zap_info.clear()
+        self._nuke_defense.reset()
         for event in sorted_events:
             for player in replay.game_state.players.values():
                 player.update_downtime(event.time)
@@ -540,6 +547,12 @@ class VisualElementGenerator:
                     )
                 )
 
+            if not self.game.is_laserball:
+                self._process_nuke_defense_event(
+                    event=event,
+                    replay=replay,
+                )
+
             self._process_hud_event_triggers(
                 event=event,
                 replay=replay,
@@ -557,6 +570,108 @@ class VisualElementGenerator:
             if event.event_type == SM5_EVENT_MISSION_END:
                 replay.game_ended_at_ms = event.time
                 break
+
+    def _append_nuke_defense_log_entry(
+        self,
+        time_ms: int,
+        defense_event: NukeDefenseEvent,
+    ) -> None:
+        """Appends a formatted nuke defense important event entry.
+
+        Args:
+            time_ms: Nuke detonation timestamp in milliseconds.
+            defense_event: Resolved nuke defense or prevention event.
+        """
+        cmd_id = str(defense_event.commander_id)
+        att_id = str(defense_event.attacker_id)
+        downer_id = str(defense_event.downer_id)
+        cmd_name = self.entity_names.get(cmd_id, cmd_id)
+        att_name = self.entity_names.get(att_id, att_id)
+        downer_name = self.entity_names.get(downer_id, downer_id)
+        segments = format_nuke_defense_segments(
+            event=defense_event,
+            commander_name=cmd_name,
+            attacker_name=att_name,
+            downer_name=downer_name,
+        )
+        self.event_log.append(
+            LFEventLogEntry(
+                time=time_ms,
+                desc=''.join(text for text, _ in segments),
+                is_important=True,
+                actor_id=downer_id,
+                target_id=att_id,
+                segments=segments,
+            )
+        )
+
+    def _process_nuke_defense_event(
+        self,
+        event: GameEvent,
+        replay: LFReplaySystem,
+    ) -> None:
+        """Tracks active nukes and emits defense or prevention log entries.
+
+        Updates `NukeDefenseTracker` for SM5 nuke activations, enemy zaps,
+        attacker downs, cancellations, and detonations, appending important
+        global HUD messages when a defended nuke detonates.
+
+        Args:
+            event: The chronologically processed game event.
+            replay: Active replay system containing player team mappings.
+        """
+        et = event.event_type
+        players = replay.game_state.players
+        actor_id = event.actor_entity_id
+        target_id = event.target_entity_id
+
+        if et == SM5_EVENT_ACTIVATE_NUKE and actor_id:
+            actor = players.get(actor_id)
+            if actor is not None:
+                self._nuke_defense.on_nuke_activated(
+                    commander_id=actor_id,
+                    commander_team=actor.team_index,
+                )
+        elif et == SM5_EVENT_NUKE_CANCEL and actor_id:
+            self._nuke_defense.on_nuke_canceled(commander_id=actor_id)
+        elif et == SM5_EVENT_DAMAGED_OPPONENT and actor_id and target_id:
+            actor = players.get(actor_id)
+            target = players.get(target_id)
+            if actor is not None and target is not None:
+                self._nuke_defense.on_player_zapped(
+                    attacker_id=actor_id,
+                    attacker_team=actor.team_index,
+                    target_id=target_id,
+                    target_team=target.team_index,
+                )
+        elif (
+            et
+            in (
+                SM5_EVENT_DOWNED_OPPONENT,
+                SM5_EVENT_DOWNED_TEAM,
+                SM5_EVENT_MISSILE_DOWN_OPPONENT,
+                SM5_EVENT_MISSILE_DOWN_TEAM,
+            )
+            and actor_id
+            and target_id
+        ):
+            actor = players.get(actor_id)
+            target = players.get(target_id)
+            if actor is not None and target is not None:
+                self._nuke_defense.on_player_downed(
+                    downer_id=actor_id,
+                    downer_team=actor.team_index,
+                    victim_id=target_id,
+                    victim_team=target.team_index,
+                )
+        elif et == SM5_EVENT_DETONATE_NUKE and actor_id:
+            for def_ev in self._nuke_defense.on_nuke_detonated(
+                commander_id=actor_id
+            ):
+                self._append_nuke_defense_log_entry(
+                    time_ms=event.time,
+                    defense_event=def_ev,
+                )
 
     def _precompute_replay(self) -> None:
         """Runs simulation once, caching snapshots and transition times."""

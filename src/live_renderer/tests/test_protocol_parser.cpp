@@ -129,6 +129,39 @@ TEST(ProtocolParserTest, ParsesImportantEventsWithReplacementAndRejection) {
         "Commander detonates nuke"
     );
 
+    // Additional nuke defense and prevention messages
+    EXPECT_TRUE(parser.ParseLine(
+        "25\t620\t12\tCommander <font color=\"#ff0000\">Alpha</font> "
+        "defends nuke against <font color=\"#0000ff\">Bravo</font>\r\n"));
+    EXPECT_TRUE(parser.ParseLine(
+        "25\t620\t13\t<font color=\"#ff0000\">Mate</font> defends "
+        "<font color=\"#ff0000\">Alpha</font>'s nuke against "
+        "<font color=\"#0000ff\">Bravo</font>\r\n"));
+    EXPECT_TRUE(parser.ParseLine(
+        "25\t620\t14\t<font color=\"#0000ff\">Friend</font> prevents "
+        "<font color=\"#0000ff\">Bravo</font> from stopping "
+        "<font color=\"#ff0000\">Alpha</font>'s nuke\r\n"));
+    s = store.GetSnapshot();
+    ASSERT_EQ(s.important_events.size(), 5);
+    EXPECT_EQ(s.important_events[2].id, 12);
+    EXPECT_EQ(
+        s.important_events[2].formatted_message,
+        "Commander <font color=\"#ff0000\">Alpha</font> defends nuke "
+        "against <font color=\"#0000ff\">Bravo</font>"
+    );
+    EXPECT_EQ(
+        s.important_events[3].formatted_message,
+        "<font color=\"#ff0000\">Mate</font> defends "
+        "<font color=\"#ff0000\">Alpha</font>'s nuke against "
+        "<font color=\"#0000ff\">Bravo</font>"
+    );
+    EXPECT_EQ(
+        s.important_events[4].formatted_message,
+        "<font color=\"#0000ff\">Friend</font> prevents "
+        "<font color=\"#0000ff\">Bravo</font> from stopping "
+        "<font color=\"#ff0000\">Alpha</font>'s nuke"
+    );
+
     // Malformed lines with missing fields rejected
     EXPECT_FALSE(parser.ParseLine("25\t630\r\n"));
     EXPECT_FALSE(parser.ParseLine("25\t630\t12\r\n"));

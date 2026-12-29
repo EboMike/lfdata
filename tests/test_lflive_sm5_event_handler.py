@@ -881,3 +881,74 @@ def test_hitpoints_damaged_while_resettable() -> None:
     handler.handle_event(5000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#H1'])
     assert heavy.hitpoints == 1
     assert f'{DATA_TYPE_PLAYER_HITPOINTS}\t5000\t1\t1' in emitter.emitted_lines
+
+
+def test_nuke_defense_and_prevention_important_events() -> None:
+    state = LiveGameState(game_type='SM5')
+    state.add_team(team_id=1, name='Fire', color='Red', rgb='#ff0000')
+    state.add_team(team_id=2, name='Ice', color='Blue', rgb='#0000ff')
+
+    cmd = state.add_player(1, '#C1', 'Alpha', 1, 'commander')
+    cmd.special_points = 60
+    mate = state.add_player(2, '#T1', 'FireScout', 1, 'scout')
+    mate.lives = 15
+    e_scout = state.add_player(3, '#E1', 'IceScout', 2, 'scout')
+    e_scout.lives = 15
+    e_cmd = state.add_player(4, '#E2', 'IceCmd', 2, 'commander')
+    e_cmd.lives = 15
+    e_heavy = state.add_player(5, '#E3', 'IceHeavy', 2, 'heavy')
+    e_heavy.lives = 10
+
+    emitter = OutputEmitter()
+    handler = SM5EventHandler(game_state=state, emitter=emitter)
+
+    # Canceled nuke should not emit defense messages
+    handler.handle_event(1000, SM5_EVENT_ACTIVATE_NUKE, ['#C1'])
+    handler.handle_event(2000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#C1'])
+    handler.handle_event(3000, SM5_EVENT_DOWNED_OPPONENT, ['#C1', '#E1'])
+    handler.handle_event(4000, SM5_EVENT_DOWNED_OPPONENT, ['#E2', '#C1'])
+
+    important_prefix = f'{DATA_TYPE_IMPORTANT_EVENT}\t'
+    assert not any('defends' in line for line in emitter.emitted_lines)
+
+    # Reset and run active nuke with all 3 defense/prevention scenarios
+    emitter.emitted_lines.clear()
+    cmd.hitpoints = 3
+    cmd.state = 0
+    handler.handle_event(10000, SM5_EVENT_ACTIVATE_NUKE, ['#C1'])
+
+    # Rule 1: Alpha zapped by IceScout, Alpha downs IceScout
+    handler.handle_event(11000, SM5_EVENT_DAMAGED_OPPONENT, ['#E1', '#C1'])
+    handler.handle_event(12000, SM5_EVENT_DOWNED_OPPONENT, ['#C1', '#E1'])
+
+    # Rule 2: Alpha zapped by IceCmd, FireScout downs IceCmd (missile)
+    handler.handle_event(13000, SM5_EVENT_DAMAGED_OPPONENT, ['#E2', '#C1'])
+    handler.handle_event(14000, SM5_EVENT_MISSILE_DOWN_OPPONENT, ['#T1', '#E2'])
+
+    # Rule 3: Alpha zapped by IceHeavy, IceCmd downs IceHeavy (friendly fire)
+    handler.handle_event(15000, SM5_EVENT_DAMAGED_OPPONENT, ['#E3', '#C1'])
+    handler.handle_event(16000, SM5_EVENT_DOWNED_TEAM, ['#E2', '#E3'])
+
+    handler.handle_event(20000, SM5_EVENT_DETONATE_NUKE, ['#C1'])
+
+    imp_20k = [
+        line
+        for line in emitter.emitted_lines
+        if line.startswith(f'{important_prefix}20000\t')
+    ]
+    assert len(imp_20k) == 4
+    assert '<font color="#ff0000">Alpha</font> detonates nuke' in imp_20k[0]
+    assert imp_20k[1].endswith(
+        'Commander <font color="#ff0000">Alpha</font> '
+        'defends nuke against <font color="#0000ff">IceScout</font>'
+    )
+    assert imp_20k[2].endswith(
+        '<font color="#ff0000">FireScout</font> defends '
+        '<font color="#ff0000">Alpha</font>\'s nuke against '
+        '<font color="#0000ff">IceCmd</font>'
+    )
+    assert imp_20k[3].endswith(
+        '<font color="#0000ff">IceCmd</font> prevents '
+        '<font color="#0000ff">IceHeavy</font> from stopping '
+        '<font color="#ff0000">Alpha</font>\'s nuke'
+    )

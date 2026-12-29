@@ -175,3 +175,57 @@ TEST(MessagesDisplayTrackerTest, NukeActivationStaysVisibleUntilReplaced) {
     EXPECT_FALSE(tracker.GetSlots("disp")[0].active);
     EXPECT_FLOAT_EQ(tracker.GetSlots("disp")[0].opacity, 0.0f);
 }
+
+TEST(MessagesDisplayTrackerTest, DisplaysNukeDefenseAlongsideDetonation) {
+    MessagesDisplayTracker tracker;
+    std::vector<ImportantEventItem> events = {
+        {10, 1000, "<font color=\"#ff0000\">Alpha</font> activates nuke"}
+    };
+
+    tracker.Update("disp", events, 4, 4.0f, 1.0f, 1000);
+    ASSERT_TRUE(tracker.GetSlots("disp")[0].active);
+
+    // At detonation (t=11000), ID 10 is updated to detonation and
+    // defense/prevention messages arrive with new IDs in adjacent slots.
+    events[0] = {10, 11000, "<font color=\"#ff0000\">Alpha</font> detonates nuke"};
+    events.push_back({
+        11,
+        11000,
+        "Commander <font color=\"#ff0000\">Alpha</font> defends nuke "
+        "against <font color=\"#0000ff\">Bravo</font>"
+    });
+    events.push_back({
+        12,
+        11000,
+        "<font color=\"#ff0000\">Mate</font> defends "
+        "<font color=\"#ff0000\">Alpha</font>'s nuke against "
+        "<font color=\"#0000ff\">Charlie</font>"
+    });
+    events.push_back({
+        13,
+        11000,
+        "<font color=\"#0000ff\">Friend</font> prevents "
+        "<font color=\"#0000ff\">Delta</font> from stopping "
+        "<font color=\"#ff0000\">Alpha</font>'s nuke"
+    });
+
+    tracker.Update("disp", events, 4, 4.0f, 1.0f, 11000);
+    const auto& slots = tracker.GetSlots("disp");
+    ASSERT_EQ(slots.size(), 4);
+    EXPECT_TRUE(slots[0].active);
+    EXPECT_TRUE(slots[1].active);
+    EXPECT_TRUE(slots[2].active);
+    EXPECT_TRUE(slots[3].active);
+    EXPECT_NE(slots[1].message.find("defends nuke against"), std::string::npos);
+    EXPECT_NE(slots[2].message.find("'s nuke against"), std::string::npos);
+    EXPECT_NE(slots[3].message.find("prevents"), std::string::npos);
+    EXPECT_FLOAT_EQ(slots[1].opacity, 1.0f);
+
+    // After display + fadeout (t=16500), all four messages become inactive.
+    tracker.Update("disp", events, 4, 4.0f, 1.0f, 16500);
+    const auto& expired = tracker.GetSlots("disp");
+    EXPECT_FALSE(expired[0].active);
+    EXPECT_FALSE(expired[1].active);
+    EXPECT_FALSE(expired[2].active);
+    EXPECT_FALSE(expired[3].active);
+}

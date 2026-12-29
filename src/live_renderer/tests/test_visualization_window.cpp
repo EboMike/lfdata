@@ -531,6 +531,55 @@ TEST(VisualizationWindowTest, ImportantGameMessagesRendering) {
     EXPECT_TRUE(found_fading);
 }
 
+TEST(VisualizationWindowTest, RendersNukeDefenseImportantMessagesRichText) {
+    WindowConfig wcfg;
+    SceneConfig wcfg_scene;
+    wcfg_scene.id = 1;
+    wcfg.id = 1;
+    wcfg.rect = {0, 0, 1000, 1000};
+
+    ElementConfig msgs;
+    msgs.type = "important_game_messages";
+    msgs.rect = {0.1f, 0.2f, 0.8f, 0.4f};
+    msgs.lines = 4;
+    msgs.display_time = 4.0f;
+    msgs.fadeout_time = 1.0f;
+    wcfg_scene.elements.push_back(msgs);
+
+    UIConfig ui;
+    VisualizationWindow win(wcfg, ui);
+    win.SetScene(wcfg_scene);
+
+    GameStateSnapshot state;
+    state.in_session = true;
+    state.important_events = {
+        {1, 10000, "<font color=\"#ff0000\">Alpha</font> detonates nuke"},
+        {2, 10000, "Commander <font color=\"#ff0000\">Alpha</font> defends nuke against <font color=\"#0000ff\">Bravo</font>"},
+        {3, 10000, "<font color=\"#ff0000\">Mate</font> defends <font color=\"#ff0000\">Alpha</font>'s nuke against <font color=\"#0000ff\">Bravo</font>"},
+        {4, 10000, "<font color=\"#0000ff\">Friend</font> prevents <font color=\"#0000ff\">Bravo</font> from stopping <font color=\"#ff0000\">Alpha</font>'s nuke"}
+    };
+
+    auto batch = win.GenerateBatch(state, 10000);
+    std::string combined;
+    bool has_red_alpha = false;
+    bool has_blue_bravo = false;
+    for (const auto& cmd : batch.commands) {
+        combined += cmd.text;
+        if (cmd.text == "Alpha" && cmd.hex_color == "#ff0000") {
+            has_red_alpha = true;
+        }
+        if (cmd.text == "Bravo" && cmd.hex_color == "#0000ff") {
+            has_blue_bravo = true;
+        }
+    }
+    EXPECT_NE(combined.find("Alpha detonates nuke"), std::string::npos);
+    EXPECT_NE(combined.find("Commander Alpha defends nuke against Bravo"), std::string::npos);
+    EXPECT_NE(combined.find("Mate defends Alpha's nuke against Bravo"), std::string::npos);
+    EXPECT_NE(combined.find("Friend prevents Bravo from stopping Alpha's nuke"), std::string::npos);
+    EXPECT_TRUE(has_red_alpha);
+    EXPECT_TRUE(has_blue_bravo);
+}
+
 TEST(VisualizationWindowTest, SeparateTeamAndPlayerRankingsAnimation) {
     WindowConfig wcfg;
     SceneConfig wcfg_scene;
