@@ -6914,7 +6914,7 @@ def test_nuke_defense_and_prevention_important_events() -> None:
     descs_at_30k = [ev.desc for ev in important if ev.time == 30000]
     assert descs_at_30k == [
         'Alpha detonates nuke',
-        'Commander Alpha defends nuke against IceScout',
+        'Alpha defends nuke against IceScout',
         "FireScout defends Alpha's nuke against IceCmd",
         "IceCmd prevents IceHeavy from stopping Alpha's nuke",
     ]
@@ -6928,7 +6928,7 @@ def test_nuke_defense_and_prevention_important_events() -> None:
         for el in els_31k
         if el.element_type == 'text' and el.text is not None
     }
-    assert 'Commander Alpha defends nuke against IceScout' in rendered_by_text
+    assert 'Alpha defends nuke against IceScout' in rendered_by_text
     assert "FireScout defends Alpha's nuke against IceCmd" in rendered_by_text
     assert (
         "IceCmd prevents IceHeavy from stopping Alpha's nuke"
@@ -6947,5 +6947,5 @@ def test_nuke_defense_and_prevention_important_events() -> None:
     descs_at_60k = [ev.desc for ev in important if ev.time == 60000]
     assert descs_at_60k == [
         'Alpha detonates nuke',
-        'Commander Alpha defends nuke against IceCmd',
+        'Alpha defends nuke against IceCmd',
     ]

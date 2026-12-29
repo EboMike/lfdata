@@ -554,7 +554,7 @@ TEST(VisualizationWindowTest, RendersNukeDefenseImportantMessagesRichText) {
     state.in_session = true;
     state.important_events = {
         {1, 10000, "<font color=\"#ff0000\">Alpha</font> detonates nuke"},
-        {2, 10000, "Commander <font color=\"#ff0000\">Alpha</font> defends nuke against <font color=\"#0000ff\">Bravo</font>"},
+        {2, 10000, "<font color=\"#ff0000\">Alpha</font> defends nuke against <font color=\"#0000ff\">Bravo</font>"},
         {3, 10000, "<font color=\"#ff0000\">Mate</font> defends <font color=\"#ff0000\">Alpha</font>'s nuke against <font color=\"#0000ff\">Bravo</font>"},
         {4, 10000, "<font color=\"#0000ff\">Friend</font> prevents <font color=\"#0000ff\">Bravo</font> from stopping <font color=\"#ff0000\">Alpha</font>'s nuke"}
     };
@@ -573,7 +573,7 @@ TEST(VisualizationWindowTest, RendersNukeDefenseImportantMessagesRichText) {
         }
     }
     EXPECT_NE(combined.find("Alpha detonates nuke"), std::string::npos);
-    EXPECT_NE(combined.find("Commander Alpha defends nuke against Bravo"), std::string::npos);
+    EXPECT_NE(combined.find("Alpha defends nuke against Bravo"), std::string::npos);
     EXPECT_NE(combined.find("Mate defends Alpha's nuke against Bravo"), std::string::npos);
     EXPECT_NE(combined.find("Friend prevents Bravo from stopping Alpha's nuke"), std::string::npos);
     EXPECT_TRUE(has_red_alpha);

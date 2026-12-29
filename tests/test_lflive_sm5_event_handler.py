@@ -939,7 +939,7 @@ def test_nuke_defense_and_prevention_important_events() -> None:
     assert len(imp_20k) == 4
     assert '<font color="#ff0000">Alpha</font> detonates nuke' in imp_20k[0]
     assert imp_20k[1].endswith(
-        'Commander <font color="#ff0000">Alpha</font> '
+        '<font color="#ff0000">Alpha</font> '
         'defends nuke against <font color="#0000ff">IceScout</font>'
     )
     assert imp_20k[2].endswith(

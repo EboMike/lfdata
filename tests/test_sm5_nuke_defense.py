@@ -39,7 +39,7 @@ def test_self_defend_and_formatting() -> None:
             attacker_name='Bravo',
             downer_name='Alpha',
         )
-        == 'Commander Alpha defends nuke against Bravo'
+        == 'Alpha defends nuke against Bravo'
     )
     assert format_nuke_defense_segments(
         event=events[0],
@@ -47,7 +47,6 @@ def test_self_defend_and_formatting() -> None:
         attacker_name='Bravo',
         downer_name='Alpha',
     ) == [
-        ('Commander ', None),
         ('Alpha', 'Alpha'),
         (' defends nuke against ', None),
         ('Bravo', 'Bravo'),

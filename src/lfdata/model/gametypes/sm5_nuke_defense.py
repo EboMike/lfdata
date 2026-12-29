@@ -256,7 +256,6 @@ def format_nuke_defense_segments(
     """
     if event.kind == NukeDefenseKind.SELF_DEFEND:
         return [
-            ('Commander ', None),
             (commander_name, commander_name),
             (' defends nuke against ', None),
             (attacker_name, attacker_name),

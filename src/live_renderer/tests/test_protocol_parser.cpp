@@ -131,7 +131,7 @@ TEST(ProtocolParserTest, ParsesImportantEventsWithReplacementAndRejection) {
 
     // Additional nuke defense and prevention messages
     EXPECT_TRUE(parser.ParseLine(
-        "25\t620\t12\tCommander <font color=\"#ff0000\">Alpha</font> "
+        "25\t620\t12\t<font color=\"#ff0000\">Alpha</font> "
         "defends nuke against <font color=\"#0000ff\">Bravo</font>\r\n"));
     EXPECT_TRUE(parser.ParseLine(
         "25\t620\t13\t<font color=\"#ff0000\">Mate</font> defends "
@@ -146,7 +146,7 @@ TEST(ProtocolParserTest, ParsesImportantEventsWithReplacementAndRejection) {
     EXPECT_EQ(s.important_events[2].id, 12);
     EXPECT_EQ(
         s.important_events[2].formatted_message,
-        "Commander <font color=\"#ff0000\">Alpha</font> defends nuke "
+        "<font color=\"#ff0000\">Alpha</font> defends nuke "
         "against <font color=\"#0000ff\">Bravo</font>"
     );
     EXPECT_EQ(

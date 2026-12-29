@@ -451,7 +451,7 @@ The following global events will be shown:
 | <player name> eliminated           | A player ran out of lives                                                                                      |
 | <medic name> has <lives> lives     | If a medic on either team lose a life, and their current number of lives is greater than 0 and divisible by 5  |
 | <commander name> has <nukes> nukes | If a commander just obtained a multiple of 20 special points. "has a nuke" if the commander has 20 points.     |
-| Commander <commander> defends nuke against <attacker> | Commander starts a nuke, is zapped by an enemy, puts that attacker down, and detonates the nuke.              |
+| <commander> defends nuke against <attacker> | Commander starts a nuke, is zapped by an enemy, puts that attacker down, and detonates the nuke.              |
 | <teammate> defends <commander>'s nuke against <attacker> | Commander starts a nuke, is zapped by an enemy, a teammate downs the attacker, and the nuke detonates.         |
 | <teammate> prevents <attacker> from stopping <commander>'s nuke | Commander starts a nuke, is zapped by an enemy, attacker's teammate downs attacker via FF, and nuke detonates. |
 

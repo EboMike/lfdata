@@ -191,7 +191,7 @@ TEST(MessagesDisplayTrackerTest, DisplaysNukeDefenseAlongsideDetonation) {
     events.push_back({
         11,
         11000,
-        "Commander <font color=\"#ff0000\">Alpha</font> defends nuke "
+        "<font color=\"#ff0000\">Alpha</font> defends nuke "
         "against <font color=\"#0000ff\">Bravo</font>"
     });
     events.push_back({
