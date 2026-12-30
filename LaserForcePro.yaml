@@ -401,29 +401,29 @@ elements:
       - interpolator: linear
         reference: end_of_game
         time: 2500
-        value: 0.025
+        value: 0.01
       - interpolator: linear
         reference: end_of_game
         time: 6000
-        value: 0.025
+        value: 0.01
     y:
       keyframes:
       - interpolator: linear
         reference: start_of_video
         time: 0
-        value: 0.32
+        value: 0.28
       - interpolator: linear
         reference: end_of_game
         time: 0
-        value: 0.32
+        value: 0.28
       - interpolator: linear
         reference: end_of_game
         time: 2500
-        value: 0.55
+        value: 0.61
       - interpolator: linear
         reference: end_of_game
         time: 6000
-        value: 0.55
+        value: 0.61
   team_scores:
     align: left
     enabled: true
