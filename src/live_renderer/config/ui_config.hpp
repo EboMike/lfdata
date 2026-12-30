@@ -246,6 +246,37 @@ struct SceneConfig {
 };
 
 /**
+ * @brief Spout output mode supported by a visualization window.
+ */
+enum class SpoutSupport {
+  kNone = 0,
+  kOpaque,
+  kTransparent
+};
+
+inline const char* SpoutSupportToString(SpoutSupport support) {
+  switch (support) {
+    case SpoutSupport::kOpaque:
+      return "Opaque";
+    case SpoutSupport::kTransparent:
+      return "Transparent";
+    case SpoutSupport::kNone:
+    default:
+      return "None";
+  }
+}
+
+inline SpoutSupport SpoutSupportFromString(const std::string& value) {
+  if (value == "Opaque" || value == "opaque") {
+    return SpoutSupport::kOpaque;
+  }
+  if (value == "Transparent" || value == "transparent") {
+    return SpoutSupport::kTransparent;
+  }
+  return SpoutSupport::kNone;
+}
+
+/**
  * @brief Window layout configuration for a single rendering window.
  */
 struct WindowConfig {
@@ -259,8 +290,9 @@ struct WindowConfig {
       eligible_scene_ids; // IDs of scenes eligible to be shown by this window
   // Optional enforced aspect ratio [width, height]; <= 0 means unspecified.
   std::array<float, 2> aspect_ratio{0.0f, 0.0f};
+  SpoutSupport spout_support = SpoutSupport::kNone; // Spout capability
   bool spout_enabled = false; // Expose window as a Spout source (Windows)
-  std::string spout_name;     // Spout sender name (falls back to title if empty)
+  std::string spout_source_name; // Spout sender name (falls back to title)
 
   bool HasAspectRatio() const {
     return aspect_ratio[0] > 0.0f && aspect_ratio[1] > 0.0f;

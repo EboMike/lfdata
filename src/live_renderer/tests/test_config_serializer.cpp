@@ -1288,15 +1288,17 @@ TEST(ConfigSerializerTest, RoundTripWindowSpoutConfig) {
     win1.id = 1;
     win1.title = "Broadcast HUD";
     win1.scene_id = 1;
+    win1.spout_support = SpoutSupport::kTransparent;
     win1.spout_enabled = true;
-    win1.spout_name = "LF_Broadcast_Spout";
+    win1.spout_source_name = "LF_Broadcast_Spout";
 
     WindowConfig win2;
     win2.id = 2;
     win2.title = "Scoreboard";
     win2.scene_id = 1;
+    win2.spout_support = SpoutSupport::kOpaque;
     win2.spout_enabled = false;
-    win2.spout_name = "LF_Scoreboard_Spout";
+    win2.spout_source_name = "LF_Scoreboard_Spout";
 
     WindowConfig win3;
     win3.id = 3;
@@ -1312,14 +1314,17 @@ TEST(ConfigSerializerTest, RoundTripWindowSpoutConfig) {
     ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err)) << err;
     ASSERT_EQ(loaded.windows.size(), 3u);
 
+    EXPECT_EQ(loaded.windows[0].spout_support, SpoutSupport::kTransparent);
     EXPECT_TRUE(loaded.windows[0].spout_enabled);
-    EXPECT_EQ(loaded.windows[0].spout_name, "LF_Broadcast_Spout");
+    EXPECT_EQ(loaded.windows[0].spout_source_name, "LF_Broadcast_Spout");
 
+    EXPECT_EQ(loaded.windows[1].spout_support, SpoutSupport::kOpaque);
     EXPECT_FALSE(loaded.windows[1].spout_enabled);
-    EXPECT_EQ(loaded.windows[1].spout_name, "LF_Scoreboard_Spout");
+    EXPECT_EQ(loaded.windows[1].spout_source_name, "LF_Scoreboard_Spout");
 
+    EXPECT_EQ(loaded.windows[2].spout_support, SpoutSupport::kNone);
     EXPECT_FALSE(loaded.windows[2].spout_enabled);
-    EXPECT_TRUE(loaded.windows[2].spout_name.empty());
+    EXPECT_TRUE(loaded.windows[2].spout_source_name.empty());
 
     std::filesystem::remove(ui_path);
 }

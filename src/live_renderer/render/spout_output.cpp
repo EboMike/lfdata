@@ -25,8 +25,8 @@ SpoutOutput::SpoutOutput(SpoutOutput&&) noexcept = default;
 SpoutOutput& SpoutOutput::operator=(SpoutOutput&&) noexcept = default;
 
 std::string SpoutOutput::ResolveSenderName(const WindowConfig& config) {
-    if (!config.spout_name.empty()) {
-        return config.spout_name;
+    if (!config.spout_source_name.empty()) {
+        return config.spout_source_name;
     }
     if (!config.title.empty()) {
         return config.title;

@@ -1103,3 +1103,26 @@ TEST(UIEditorWindowTest, ArrowKeyNavigationInElementsListUpdatesSelection) {
 
     ImGui::DestroyContext(ctx);
 }
+
+TEST(UIEditorWindowTest, WindowSpoutSupportAndSourceNameWithUndo) {
+    UIConfig ui;
+    UIEditorWindow editor(ui);
+    ASSERT_EQ(ui.windows.size(), 1u);
+    EXPECT_EQ(ui.windows[0].spout_support, SpoutSupport::kNone);
+    EXPECT_TRUE(ui.windows[0].spout_source_name.empty());
+
+    EXPECT_TRUE(editor.SetActiveWindowSpoutSupport(SpoutSupport::kTransparent));
+    EXPECT_EQ(ui.windows[0].spout_support, SpoutSupport::kTransparent);
+
+    EXPECT_TRUE(editor.SetActiveWindowSpoutSourceName("Overlay_Spout"));
+    EXPECT_EQ(ui.windows[0].spout_source_name, "Overlay_Spout");
+
+    ui.windows[0].spout_enabled = true;
+    EXPECT_TRUE(editor.SetActiveWindowSpoutSupport(SpoutSupport::kNone));
+    EXPECT_EQ(ui.windows[0].spout_support, SpoutSupport::kNone);
+    EXPECT_FALSE(ui.windows[0].spout_enabled);
+
+    EXPECT_TRUE(editor.Undo());
+    EXPECT_EQ(ui.windows[0].spout_support, SpoutSupport::kTransparent);
+    EXPECT_EQ(ui.windows[0].spout_source_name, "Overlay_Spout");
+}

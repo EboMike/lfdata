@@ -542,7 +542,9 @@ void WindowManager::SyncWithConfig(const UIConfig& ui_config) {
                 }
             }
             existing->vis_window->SetConfig(w);
-            if (!w.spout_enabled && existing->spout_output &&
+            const bool spout_allowed =
+                (w.spout_support != SpoutSupport::kNone) && w.spout_enabled;
+            if (!spout_allowed && existing->spout_output &&
                 existing->spout_output->IsActive()) {
                 SDL_GLContext ctx = existing->gl_context
                                         ? existing->gl_context
@@ -1004,11 +1006,19 @@ void WindowManager::RenderWindowBatch(
     SDL_GL_GetDrawableSize(instance.sdl_window, &w, &h);
     glViewport(0, 0, w, h);
 
-    glClearColor(
-        batch.background_color[0],
-        batch.background_color[1],
-        batch.background_color[2],
-        batch.background_color[3]);
+    const bool transparent_surface =
+        instance.vis_window &&
+        instance.vis_window->GetConfig().spout_support ==
+            SpoutSupport::kTransparent;
+    if (transparent_surface) {
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    } else {
+        glClearColor(
+            batch.background_color[0],
+            batch.background_color[1],
+            batch.background_color[2],
+            batch.background_color[3]);
+    }
     glClear(GL_COLOR_BUFFER_BIT);
 
     glMatrixMode(GL_PROJECTION);
@@ -1024,7 +1034,27 @@ void WindowManager::RenderWindowBatch(
     glLoadIdentity();
 
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (transparent_surface) {
+        using PFNGLBLENDFUNCSEPARATEPROC = void (APIENTRY*)(
+            GLenum sfactorRGB,
+            GLenum dfactorRGB,
+            GLenum sfactorAlpha,
+            GLenum dfactorAlpha);
+        static auto gl_blend_func_separate =
+            reinterpret_cast<PFNGLBLENDFUNCSEPARATEPROC>(
+                SDL_GL_GetProcAddress("glBlendFuncSeparate"));
+        if (gl_blend_func_separate) {
+            gl_blend_func_separate(
+                GL_SRC_ALPHA,
+                GL_ONE_MINUS_SRC_ALPHA,
+                GL_ONE,
+                GL_ONE_MINUS_SRC_ALPHA);
+        } else {
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        }
+    } else {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
 
     if (font_renderer_) {
         font_renderer_->SetDefaultFont(ui_config_.default_font);
@@ -1092,7 +1122,7 @@ void WindowManager::RenderWindowBatch(
 
     if (instance.spout_output && instance.vis_window) {
         const auto& cfg = instance.vis_window->GetConfig();
-        if (cfg.spout_enabled) {
+        if (cfg.spout_support != SpoutSupport::kNone && cfg.spout_enabled) {
             instance.spout_output->SendFrame(
                 true,
                 SpoutOutput::ResolveSenderName(cfg),

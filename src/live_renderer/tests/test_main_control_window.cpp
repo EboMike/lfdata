@@ -223,7 +223,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.186");
+        MainControlWindow::GetApplicationVersion(), "0.1.187");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1720,4 +1720,73 @@ TEST(MainControlWindowTest, StreamControlReplaySettingsAndFormatting) {
     EXPECT_EQ(win.GetReplayBufferSeconds(), 900);
 
     std::filesystem::remove(cfg_path);
+}
+
+TEST(MainControlWindowTest, StreamControlSpoutSectionListsEligibleWindows) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    WindowConfig w0;
+    w0.id = 1;
+    w0.title = "Main Window";
+    w0.spout_support = SpoutSupport::kNone;
+
+    WindowConfig w1;
+    w1.id = 2;
+    w1.title = "HUD Overlay";
+    w1.spout_support = SpoutSupport::kTransparent;
+    w1.spout_source_name = "";
+
+    WindowConfig w2;
+    w2.id = 3;
+    w2.title = "Scoreboard";
+    w2.spout_support = SpoutSupport::kOpaque;
+    w2.spout_source_name = "CustomScoreboard";
+
+    ui_cfg.windows = {w0, w1, w2};
+
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    MainControlWindow win(
+        "test_spout_ctrl.yaml", global_cfg, ui_cfg, store, client);
+
+    int callback_count = 0;
+    win.SetCallbacks({
+        .on_ui_config_changed = [&](const UIConfig&) { ++callback_count; }
+    });
+
+    const auto eligible = win.GetSpoutEligibleWindowIndices();
+    EXPECT_EQ(eligible, (std::vector<size_t>{1, 2}));
+
+    // Cannot enable Spout on a window with spout_support == kNone
+    EXPECT_FALSE(win.SetWindowSpoutEnabled(0, true));
+    EXPECT_FALSE(ui_cfg.windows[0].spout_enabled);
+    EXPECT_EQ(callback_count, 0);
+
+    // Enable Spout on eligible windows
+    EXPECT_TRUE(win.SetWindowSpoutEnabled(1, true));
+    EXPECT_TRUE(ui_cfg.windows[1].spout_enabled);
+    EXPECT_EQ(callback_count, 1);
+
+    EXPECT_TRUE(win.SetWindowSpoutEnabled(2, true));
+    EXPECT_TRUE(ui_cfg.windows[2].spout_enabled);
+    EXPECT_EQ(callback_count, 2);
+
+    // Render Stream Control with Spout section
+    win.ClickStreamControl();
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+    EXPECT_TRUE(win.IsStreamControlDialogOpen());
+
+    ImGui::DestroyContext(ctx);
 }

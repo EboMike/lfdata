@@ -129,6 +129,8 @@ public:
     bool IsActiveWindowAspectRatioEnforced() const;
     void UpdateWindowDimensions(int window_id, int width, int height);
     bool SetActiveWindowScene(int scene_id);
+    bool SetActiveWindowSpoutSupport(SpoutSupport support);
+    bool SetActiveWindowSpoutSourceName(const std::string& name);
     bool IsSceneEligibleForActiveWindow(int scene_id) const;
     bool SetSceneEligibleForActiveWindow(int scene_id, bool eligible);
 

@@ -460,6 +460,35 @@ bool UIEditorWindow::SetActiveWindowScene(int scene_id) {
     return true;
 }
 
+bool UIEditorWindow::SetActiveWindowSpoutSupport(SpoutSupport support) {
+    WindowConfig* win = GetActiveWindow();
+    if (!win) {
+        return false;
+    }
+    if (win->spout_support != support) {
+        UndoEntry pre_snapshot = CaptureUndoSnapshot();
+        win->spout_support = support;
+        if (support == SpoutSupport::kNone) {
+            win->spout_enabled = false;
+        }
+        PushUndoSnapshot(std::move(pre_snapshot));
+    }
+    return true;
+}
+
+bool UIEditorWindow::SetActiveWindowSpoutSourceName(const std::string& name) {
+    WindowConfig* win = GetActiveWindow();
+    if (!win) {
+        return false;
+    }
+    if (win->spout_source_name != name) {
+        UndoEntry pre_snapshot = CaptureUndoSnapshot();
+        win->spout_source_name = name;
+        PushUndoSnapshot(std::move(pre_snapshot));
+    }
+    return true;
+}
+
 bool UIEditorWindow::IsSceneEligibleForActiveWindow(int scene_id) const {
     const WindowConfig* win = GetActiveWindow();
     return win != nullptr && win->IsSceneEligible(scene_id);
@@ -1182,6 +1211,38 @@ void UIEditorWindow::RenderActiveWindowProperties(WindowConfig& win) {
         }
     }
 
+    ImGui::Spacing();
+    static constexpr const char* kSpoutSupportLabels[] = {
+        "None", "Opaque", "Transparent"
+    };
+    int spout_idx = static_cast<int>(win.spout_support);
+    if (spout_idx < 0 || spout_idx > 2) {
+        spout_idx = 0;
+    }
+    ImGui::SetNextItemWidth(160.0f);
+    if (ImGui::Combo(
+            "Spout Support##win_spout_support",
+            &spout_idx,
+            kSpoutSupportLabels,
+            3)) {
+        SetActiveWindowSpoutSupport(static_cast<SpoutSupport>(spout_idx));
+    }
+
+    char spout_name_buf[256]{};
+    std::snprintf(
+        spout_name_buf,
+        sizeof(spout_name_buf),
+        "%s",
+        win.spout_source_name.c_str());
+    ImGui::SetNextItemWidth(220.0f);
+    if (ImGui::InputText(
+            "Spout Source Name##win_spout_source_name",
+            spout_name_buf,
+            sizeof(spout_name_buf))) {
+        win.spout_source_name = spout_name_buf;
+    }
+
+    ImGui::Spacing();
     bool enforce_ar = win.HasAspectRatio();
     if (ImGui::Checkbox("Enforce Aspect Ratio##win_ar_en", &enforce_ar)) {
         if (enforce_ar) {

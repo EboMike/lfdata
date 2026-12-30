@@ -331,6 +331,10 @@ public:
     void SetReplayBufferSeconds(int seconds);
     int GetReplayBufferSeconds() const;
     static std::string FormatReplayBufferDuration(int seconds);
+
+    // Spout settings in Stream Control
+    std::vector<size_t> GetSpoutEligibleWindowIndices() const;
+    bool SetWindowSpoutEnabled(size_t window_index, bool enabled);
     std::string GetSoundMixDropdownText() const;
     bool SelectSoundMix(int index);
     bool SelectSoundMixByName(const std::string& name);
@@ -433,6 +437,7 @@ private:
         size_t slot_index,
         const std::vector<std::pair<int, std::string>>& available_players);
     void RenderWindowSceneSelectors();
+    void RenderSpoutSelectors();
     void RenderSoundMixSelector();
     void RenderAudioOutputSelector();
     void RenderTournamentMatchSelector(

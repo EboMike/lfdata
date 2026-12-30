@@ -9,7 +9,7 @@ TEST(SpoutOutputTest, ResolveSenderNamePrefersExplicitSpoutName) {
     WindowConfig cfg;
     cfg.id = 3;
     cfg.title = "Main Window";
-    cfg.spout_name = "LF Overlay Feed";
+    cfg.spout_source_name = "LF Overlay Feed";
 
     EXPECT_EQ(SpoutOutput::ResolveSenderName(cfg), "LF Overlay Feed");
 }
@@ -18,7 +18,7 @@ TEST(SpoutOutputTest, ResolveSenderNameFallsBackToWindowTitle) {
     WindowConfig cfg;
     cfg.id = 3;
     cfg.title = "Main Window";
-    cfg.spout_name = "";
+    cfg.spout_source_name = "";
 
     EXPECT_EQ(SpoutOutput::ResolveSenderName(cfg), "Main Window");
 }
@@ -27,7 +27,7 @@ TEST(SpoutOutputTest, ResolveSenderNameFallsBackToWindowIdWhenTitleEmpty) {
     WindowConfig cfg;
     cfg.id = 7;
     cfg.title = "";
-    cfg.spout_name = "";
+    cfg.spout_source_name = "";
 
     EXPECT_EQ(
         SpoutOutput::ResolveSenderName(cfg), "LF Live Renderer - Window 7");

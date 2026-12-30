@@ -1167,11 +1167,19 @@ bool ConfigSerializer::LoadUIConfig(
                     ParseAspectRatioNode(
                         win_node["aspect_ratio"], win.aspect_ratio);
                 }
+                if (win_node["spout_support"]) {
+                    win.spout_support = SpoutSupportFromString(
+                        win_node["spout_support"].as<std::string>());
+                }
                 if (win_node["spout_enabled"]) {
                     win.spout_enabled = win_node["spout_enabled"].as<bool>();
                 }
-                if (win_node["spout_name"]) {
-                    win.spout_name = win_node["spout_name"].as<std::string>();
+                if (win_node["spout_source_name"]) {
+                    win.spout_source_name =
+                        win_node["spout_source_name"].as<std::string>();
+                } else if (win_node["spout_name"]) {
+                    win.spout_source_name =
+                        win_node["spout_name"].as<std::string>();
                 }
                 if (win_node["scene_id"]) {
                     win.scene_id = win_node["scene_id"].as<int>();
@@ -1355,13 +1363,17 @@ bool ConfigSerializer::SaveUIConfig(const std::string& path, const UIConfig& con
                     << win.aspect_ratio[0] << win.aspect_ratio[1]
                     << YAML::EndSeq;
             }
+            if (win.spout_support != SpoutSupport::kNone) {
+                out << YAML::Key << "spout_support" << YAML::Value
+                    << SpoutSupportToString(win.spout_support);
+            }
             if (win.spout_enabled) {
                 out << YAML::Key << "spout_enabled" << YAML::Value
                     << win.spout_enabled;
             }
-            if (!win.spout_name.empty()) {
-                out << YAML::Key << "spout_name" << YAML::Value
-                    << win.spout_name;
+            if (!win.spout_source_name.empty()) {
+                out << YAML::Key << "spout_source_name" << YAML::Value
+                    << win.spout_source_name;
             }
             out << YAML::EndMap;
         }

@@ -1782,6 +1782,55 @@ void MainControlWindow::RenderWindowSceneSelectors() {
     }
 }
 
+std::vector<size_t> MainControlWindow::GetSpoutEligibleWindowIndices() const {
+    std::vector<size_t> indices;
+    for (size_t i = 0; i < ui_config_.windows.size(); ++i) {
+        if (ui_config_.windows[i].spout_support != SpoutSupport::kNone) {
+            indices.push_back(i);
+        }
+    }
+    return indices;
+}
+
+bool MainControlWindow::SetWindowSpoutEnabled(
+    size_t window_index,
+    bool enabled) {
+    if (window_index >= ui_config_.windows.size()) {
+        return false;
+    }
+    WindowConfig& win = ui_config_.windows[window_index];
+    if (win.spout_support == SpoutSupport::kNone) {
+        return false;
+    }
+    if (win.spout_enabled != enabled) {
+        win.spout_enabled = enabled;
+        if (callbacks_.on_ui_config_changed) {
+            callbacks_.on_ui_config_changed(ui_config_);
+        }
+    }
+    return true;
+}
+
+void MainControlWindow::RenderSpoutSelectors() {
+    ImGui::TextUnformatted("Spout");
+    ImGui::Spacing();
+    const auto eligible = GetSpoutEligibleWindowIndices();
+    if (eligible.empty()) {
+        ImGui::TextDisabled("No Spout-enabled windows configured.");
+        return;
+    }
+    for (size_t idx : eligible) {
+        const auto& win = ui_config_.windows[idx];
+        bool enabled = win.spout_enabled;
+        const std::string label = GetWindowDisplayLabel(idx);
+        const std::string checkbox_label =
+            label + "##SpoutWindow_" + std::to_string(idx);
+        if (ImGui::Checkbox(checkbox_label.c_str(), &enabled)) {
+            SetWindowSpoutEnabled(idx, enabled);
+        }
+    }
+}
+
 void MainControlWindow::RenderStreamControlModal() {
     if (pending_open_stream_control_modal_) {
         ImGui::OpenPopup("Stream Control");
@@ -1848,6 +1897,11 @@ void MainControlWindow::RenderStreamControlModal() {
                 buffer_label.c_str())) {
             SetReplayBufferSeconds(replay_buffer_sec);
         }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        RenderSpoutSelectors();
 
         ImGui::Spacing();
         ImGui::Separator();
