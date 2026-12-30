@@ -69,6 +69,19 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
+if(WIN32)
+    set(SPOUT_BUILD_CMT OFF CACHE BOOL "" FORCE)
+    set(SPOUT_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SPOUT_BUILD_SPOUTDX OFF CACHE BOOL "" FORCE)
+    set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+        Spout2
+        GIT_REPOSITORY https://github.com/leadedge/Spout2.git
+        GIT_TAG 2.007.018
+    )
+    FetchContent_MakeAvailable(Spout2)
+endif()
+
 find_package(OpenGL REQUIRED)
 
 add_library(imgui_sdl_gl3 STATIC
@@ -131,6 +144,7 @@ set(CORE_SOURCES
     widgets/file_dialog.cpp
     render/texture_fit.cpp
     render/render_geometry.cpp
+    render/spout_output.cpp
     render/texture_downloader.cpp
     render/texture_manager.cpp
     render/movie_manager.cpp
@@ -161,7 +175,8 @@ target_link_libraries(live_renderer_core PUBLIC
 if(WIN32)
     target_link_libraries(live_renderer_core PUBLIC
         ws2_32 comdlg32 dbghelp gdi32 advapi32
-        mfplat mfreadwrite mfuuid propsys winhttp)
+        mfplat mfreadwrite mfuuid propsys winhttp
+        Spout_static)
 endif()
 
 # Tests
@@ -197,6 +212,7 @@ add_executable(live_renderer_tests
     tests/test_messages_display_tracker.cpp
     tests/test_event_scroller_tracker.cpp
     tests/test_render_geometry.cpp
+    tests/test_spout_output.cpp
     tests/test_competition.cpp
     tests/test_lfstats_fetcher.cpp
     tests/test_iplaylaserforce_fetcher.cpp

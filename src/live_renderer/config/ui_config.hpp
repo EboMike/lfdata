@@ -259,6 +259,8 @@ struct WindowConfig {
       eligible_scene_ids; // IDs of scenes eligible to be shown by this window
   // Optional enforced aspect ratio [width, height]; <= 0 means unspecified.
   std::array<float, 2> aspect_ratio{0.0f, 0.0f};
+  bool spout_enabled = false; // Expose window as a Spout source (Windows)
+  std::string spout_name;     // Spout sender name (falls back to title if empty)
 
   bool HasAspectRatio() const {
     return aspect_ratio[0] > 0.0f && aspect_ratio[1] > 0.0f;

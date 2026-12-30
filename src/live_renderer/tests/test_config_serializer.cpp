@@ -1276,6 +1276,54 @@ TEST(ConfigSerializerTest, RoundTripGroupElementWithNestedChildren) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripWindowSpoutConfig) {
+    const std::string ui_path = "test_window_spout_ui.yaml";
+    UIConfig ui;
+    SceneConfig scene;
+    scene.id = 1;
+    scene.name = "Main";
+    ui.scenes.push_back(scene);
+
+    WindowConfig win1;
+    win1.id = 1;
+    win1.title = "Broadcast HUD";
+    win1.scene_id = 1;
+    win1.spout_enabled = true;
+    win1.spout_name = "LF_Broadcast_Spout";
+
+    WindowConfig win2;
+    win2.id = 2;
+    win2.title = "Scoreboard";
+    win2.scene_id = 1;
+    win2.spout_enabled = false;
+    win2.spout_name = "LF_Scoreboard_Spout";
+
+    WindowConfig win3;
+    win3.id = 3;
+    win3.title = "Default";
+    win3.scene_id = 1;
+
+    ui.windows = {win1, win2, win3};
+
+    ASSERT_TRUE(ConfigSerializer::SaveUIConfig(ui_path, ui));
+
+    UIConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadUIConfig(ui_path, loaded, &err)) << err;
+    ASSERT_EQ(loaded.windows.size(), 3u);
+
+    EXPECT_TRUE(loaded.windows[0].spout_enabled);
+    EXPECT_EQ(loaded.windows[0].spout_name, "LF_Broadcast_Spout");
+
+    EXPECT_FALSE(loaded.windows[1].spout_enabled);
+    EXPECT_EQ(loaded.windows[1].spout_name, "LF_Scoreboard_Spout");
+
+    EXPECT_FALSE(loaded.windows[2].spout_enabled);
+    EXPECT_TRUE(loaded.windows[2].spout_name.empty());
+
+    std::filesystem::remove(ui_path);
+}
+
 
 
 

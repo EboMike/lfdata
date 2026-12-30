@@ -367,6 +367,7 @@ void WindowManager::CreateWindowInstance(
     instance.vis_window->SetFeeds(feeds_);
     instance.vis_window->SetFeedStreamManager(stream_manager_);
     instance.is_minimized = false;
+    instance.spout_output = std::make_unique<SpoutOutput>();
 #ifdef _WIN32
     instance.native_hwnd = ExtractNativeHwnd(sdl_win);
 #endif
@@ -443,6 +444,17 @@ void WindowManager::EnforceInstanceAspectRatio(
 }
 
 void WindowManager::DestroyWindowInstance(WindowInstance& instance) {
+    if (instance.spout_output) {
+        if (instance.spout_output->IsActive() && instance.sdl_window) {
+            SDL_GLContext ctx =
+                instance.gl_context ? instance.gl_context : shared_gl_context_;
+            if (ctx) {
+                SDL_GL_MakeCurrent(instance.sdl_window, ctx);
+            }
+        }
+        instance.spout_output->Release();
+        instance.spout_output.reset();
+    }
     if (instance.gl_context) {
         SDL_GL_DeleteContext(instance.gl_context);
         instance.gl_context = nullptr;
@@ -530,6 +542,16 @@ void WindowManager::SyncWithConfig(const UIConfig& ui_config) {
                 }
             }
             existing->vis_window->SetConfig(w);
+            if (!w.spout_enabled && existing->spout_output &&
+                existing->spout_output->IsActive()) {
+                SDL_GLContext ctx = existing->gl_context
+                                        ? existing->gl_context
+                                        : shared_gl_context_;
+                if (existing->sdl_window && ctx) {
+                    SDL_GL_MakeCurrent(existing->sdl_window, ctx);
+                }
+                existing->spout_output->Release();
+            }
             if (cur_w > 0 && cur_h > 0) {
                 existing->vis_window->SetDimensions(cur_w, cur_h);
             }
@@ -974,7 +996,7 @@ bool WindowManager::HandleEvent(
 }
 
 void WindowManager::RenderWindowBatch(
-    const WindowInstance& instance,
+    WindowInstance& instance,
     const RenderBatch& batch,
     int64_t current_time_ms) {
     int w = 0;
@@ -1065,6 +1087,19 @@ void WindowManager::RenderWindowBatch(
 
         if (scissor_active) {
             glDisable(GL_SCISSOR_TEST);
+        }
+    }
+
+    if (instance.spout_output && instance.vis_window) {
+        const auto& cfg = instance.vis_window->GetConfig();
+        if (cfg.spout_enabled) {
+            instance.spout_output->SendFrame(
+                true,
+                SpoutOutput::ResolveSenderName(cfg),
+                w,
+                h);
+        } else if (instance.spout_output->IsActive()) {
+            instance.spout_output->Release();
         }
     }
 

@@ -18,6 +18,7 @@
 #include "live_renderer/feeds/rtsp_feed_reader.hpp"
 #include "live_renderer/render/font_renderer.hpp"
 #include "live_renderer/render/movie_manager.hpp"
+#include "live_renderer/render/spout_output.hpp"
 #include "live_renderer/render/texture_manager.hpp"
 #include "live_renderer/state/game_state_snapshot.hpp"
 #include "live_renderer/windows/ui_editor_interaction.hpp"
@@ -274,6 +275,7 @@ private:
         std::unique_ptr<VisualizationWindow> vis_window;
         bool is_minimized = false;
         void* native_hwnd = nullptr;
+        std::unique_ptr<SpoutOutput> spout_output;
     };
 
     void CreateWindowInstance(const WindowConfig& config, const UIConfig& ui_config);
@@ -286,7 +288,7 @@ private:
         bool resize_sdl);
     void EnforceInstanceAspectRatio(WindowInstance& instance, size_t index);
     void RenderWindowBatch(
-        const WindowInstance& instance,
+        WindowInstance& instance,
         const RenderBatch& batch,
         int64_t current_time_ms = 0);
     void RenderFeedQuad(const RenderCommand& cmd);
