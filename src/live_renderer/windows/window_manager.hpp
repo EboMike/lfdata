@@ -263,6 +263,16 @@ public:
     }
 
     /**
+     * @brief Sets whether VSync is enabled on all managed OpenGL window contexts.
+     */
+    void SetVsyncEnabled(bool enabled);
+
+    /**
+     * @brief Returns whether VSync is enabled on managed OpenGL windows.
+     */
+    bool IsVsyncEnabled() const { return vsync_enabled_; }
+
+    /**
      * @brief Destroys all visualization windows and releases their GL resources.
      */
     void DestroyAllWindows();
@@ -332,6 +342,7 @@ private:
     FeedStreamManager* stream_manager_ = nullptr;
     std::unordered_map<std::string, FeedRenderSlot> feed_slots_;
     UIEditorInteraction editor_interaction_;
+    bool vsync_enabled_ = true;
 };
 
 }  // namespace live_renderer

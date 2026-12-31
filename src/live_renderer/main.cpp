@@ -324,7 +324,7 @@ int main(int argc, char* argv[]) {
     }
 
     SDL_GL_MakeCurrent(main_window, gl_context);
-    SDL_GL_SetSwapInterval(1);  // Enable vsync
+    SDL_GL_SetSwapInterval(global_cfg.vsync_enabled ? 1 : 0);
 
     // Initialize Dear ImGui
     IMGUI_CHECKVERSION();
@@ -340,6 +340,7 @@ int main(int argc, char* argv[]) {
     // Initialize all visualization windows from UI config on startup
     live_renderer::WindowManager window_manager(
         ui_cfg, gl_context, &pref_manager);
+    window_manager.SetVsyncEnabled(global_cfg.vsync_enabled);
     window_manager.SetCallerDirectory(caller_dir);
     window_manager.SetMainWindow(main_window);
     window_manager.SetFeedStreamManager(&feed_stream_manager);
@@ -400,6 +401,9 @@ int main(int argc, char* argv[]) {
                 control_window.SelectSoundMixByName(opened_sound_mix);
             }
             window_manager.SyncWithConfig(ui_cfg);
+            SDL_GL_MakeCurrent(main_window, gl_context);
+            SDL_GL_SetSwapInterval(global_cfg.vsync_enabled ? 1 : 0);
+            window_manager.SetVsyncEnabled(global_cfg.vsync_enabled);
         },
         .on_stream_settings_changed = [&](bool enabled, int64_t latency_ms) {
             event_delayer.SetEnabled(enabled);
@@ -409,6 +413,12 @@ int main(int argc, char* argv[]) {
         .on_replay_settings_changed = [&](bool enabled, int buffer_seconds) {
             replay_store.SetBufferDurationSeconds(buffer_seconds);
             replay_store.SetEnabled(enabled);
+        },
+        .on_render_settings_changed = [&](bool vsync_enabled, int target_fps) {
+            (void)target_fps;
+            SDL_GL_MakeCurrent(main_window, gl_context);
+            SDL_GL_SetSwapInterval(vsync_enabled ? 1 : 0);
+            window_manager.SetVsyncEnabled(vsync_enabled);
         },
         .on_window_scene_selected = [&](size_t window_index, int scene_id) {
             window_manager.SwitchWindowScene(window_index, scene_id);
@@ -491,6 +501,7 @@ int main(int argc, char* argv[]) {
     int frame_count = 0;
     int64_t last_loop_ms =
         live_renderer::AutomationEngine::CurrentSteadyMillis();
+    auto next_frame_time = std::chrono::steady_clock::now();
     while (!g_shutdown_requested.load() && !control_window.IsQuitConfirmed()) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -617,6 +628,33 @@ int main(int argc, char* argv[]) {
         SDL_GL_SwapWindow(main_window);
 
         feed_manager_window.Render();
+
+        if (!global_cfg.vsync_enabled) {
+            const int fps = std::clamp(
+                global_cfg.target_fps,
+                live_renderer::GlobalConfig::kMinTargetFps,
+                live_renderer::GlobalConfig::kMaxTargetFps);
+            const auto frame_duration =
+                std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                    std::chrono::duration<double>(
+                        1.0 / static_cast<double>(fps)));
+            next_frame_time += frame_duration;
+            const auto now = std::chrono::steady_clock::now();
+            if (next_frame_time > now) {
+                const auto remaining = next_frame_time - now;
+                if (remaining > std::chrono::milliseconds(2)) {
+                    std::this_thread::sleep_for(
+                        remaining - std::chrono::milliseconds(1));
+                }
+                while (std::chrono::steady_clock::now() < next_frame_time) {
+                    std::this_thread::yield();
+                }
+            } else if (now - next_frame_time > frame_duration) {
+                next_frame_time = now;
+            }
+        } else {
+            next_frame_time = std::chrono::steady_clock::now();
+        }
 
         if (max_frames > 0 && ++frame_count >= max_frames) {
             break;

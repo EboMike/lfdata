@@ -71,6 +71,9 @@ struct GlobalConfig {
     static constexpr int kDefaultReplayBufferSeconds = 300;
     static constexpr int kMinReplayBufferSeconds = 1;
     static constexpr int kMaxReplayBufferSeconds = 900;  // 15 minutes
+    static constexpr int kDefaultTargetFps = 60;
+    static constexpr int kMinTargetFps = 1;
+    static constexpr int kMaxTargetFps = 240;
 
     std::string host = "127.0.0.1";
     int port = 8001;
@@ -82,6 +85,8 @@ struct GlobalConfig {
     int64_t stream_latency_ms = 0;
     bool replay_enabled = false;
     int replay_buffer_seconds = kDefaultReplayBufferSeconds;
+    bool vsync_enabled = true;
+    int target_fps = kDefaultTargetFps;
     std::vector<FeedConfig> feeds;
     std::vector<SoundMixConfig> sound_mixes;
     std::vector<ColorProfileConfig> color_profiles;

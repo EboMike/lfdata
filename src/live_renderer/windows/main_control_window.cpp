@@ -1906,6 +1906,23 @@ void MainControlWindow::RenderStreamControlModal() {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
+        ImGui::TextUnformatted("Rendering");
+        ImGui::Spacing();
+        bool vsync_enabled = global_config_.vsync_enabled;
+        if (ImGui::Checkbox("VSync", &vsync_enabled)) {
+            SetVsyncEnabled(vsync_enabled);
+        }
+        if (!global_config_.vsync_enabled) {
+            int target_fps = GetTargetFps();
+            ImGui::SetNextItemWidth(140.0f);
+            if (ImGui::InputInt("Frame Rate (FPS)", &target_fps, 1, 10)) {
+                SetTargetFps(target_fps);
+            }
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
 
         if (ImGui::Button("Close", ImVec2(120.0f, 0.0f))) {
             CloseStreamControlDialog();
@@ -2618,6 +2635,47 @@ int MainControlWindow::GetReplayBufferSeconds() const {
         global_config_.replay_buffer_seconds,
         GlobalConfig::kMinReplayBufferSeconds,
         GlobalConfig::kMaxReplayBufferSeconds);
+}
+
+void MainControlWindow::SetVsyncEnabled(bool enabled) {
+    if (global_config_.vsync_enabled == enabled) {
+        return;
+    }
+    global_config_.vsync_enabled = enabled;
+    SaveGlobalConfigQuiet();
+    if (callbacks_.on_render_settings_changed) {
+        callbacks_.on_render_settings_changed(
+            global_config_.vsync_enabled,
+            GetTargetFps());
+    }
+}
+
+bool MainControlWindow::IsVsyncEnabled() const {
+    return global_config_.vsync_enabled;
+}
+
+void MainControlWindow::SetTargetFps(int fps) {
+    const int clamped = std::clamp(
+        fps,
+        GlobalConfig::kMinTargetFps,
+        GlobalConfig::kMaxTargetFps);
+    if (global_config_.target_fps == clamped) {
+        return;
+    }
+    global_config_.target_fps = clamped;
+    SaveGlobalConfigQuiet();
+    if (callbacks_.on_render_settings_changed) {
+        callbacks_.on_render_settings_changed(
+            global_config_.vsync_enabled,
+            global_config_.target_fps);
+    }
+}
+
+int MainControlWindow::GetTargetFps() const {
+    return std::clamp(
+        global_config_.target_fps,
+        GlobalConfig::kMinTargetFps,
+        GlobalConfig::kMaxTargetFps);
 }
 
 std::string MainControlWindow::FormatReplayBufferDuration(int seconds) {

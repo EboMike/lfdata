@@ -353,6 +353,10 @@ void WindowManager::CreateWindowInstance(
     if (shared_gl_context_) {
         SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
         gl_ctx = SDL_GL_CreateContext(sdl_win);
+        if (gl_ctx) {
+            SDL_GL_MakeCurrent(sdl_win, gl_ctx);
+            SDL_GL_SetSwapInterval(vsync_enabled_ ? 1 : 0);
+        }
     }
 
     WindowConfig effective_config = config;
@@ -678,6 +682,10 @@ void WindowManager::SyncTemplateWindow(
         if (shared_gl_context_) {
             SDL_GL_SetAttribute(SDL_GL_SHARE_WITH_CURRENT_CONTEXT, 1);
             gl_ctx = SDL_GL_CreateContext(sdl_win);
+            if (gl_ctx) {
+                SDL_GL_MakeCurrent(sdl_win, gl_ctx);
+                SDL_GL_SetSwapInterval(vsync_enabled_ ? 1 : 0);
+            }
         }
 
         WindowConfig cfg;
@@ -995,6 +1003,23 @@ bool WindowManager::HandleEvent(
         }
     }
     return false;
+}
+
+void WindowManager::SetVsyncEnabled(bool enabled) {
+    vsync_enabled_ = enabled;
+    const int interval = vsync_enabled_ ? 1 : 0;
+    for (const auto& inst : instances_) {
+        if (inst.sdl_window && inst.gl_context) {
+            SDL_GL_MakeCurrent(inst.sdl_window, inst.gl_context);
+            SDL_GL_SetSwapInterval(interval);
+        }
+    }
+    if (template_instance_ && template_instance_->sdl_window &&
+        template_instance_->gl_context) {
+        SDL_GL_MakeCurrent(
+            template_instance_->sdl_window, template_instance_->gl_context);
+        SDL_GL_SetSwapInterval(interval);
+    }
 }
 
 void WindowManager::RenderWindowBatch(

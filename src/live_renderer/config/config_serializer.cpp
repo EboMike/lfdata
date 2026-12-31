@@ -166,6 +166,15 @@ bool ConfigSerializer::LoadGlobalConfig(
                 GlobalConfig::kMinReplayBufferSeconds,
                 GlobalConfig::kMaxReplayBufferSeconds);
         }
+        if (doc["vsync_enabled"]) {
+            out_config.vsync_enabled = doc["vsync_enabled"].as<bool>();
+        }
+        if (doc["target_fps"]) {
+            out_config.target_fps = std::clamp(
+                doc["target_fps"].as<int>(),
+                GlobalConfig::kMinTargetFps,
+                GlobalConfig::kMaxTargetFps);
+        }
         out_config.feeds.clear();
         if (doc["feeds"] && doc["feeds"].IsSequence()) {
             for (const auto& feed_node : doc["feeds"]) {
@@ -282,6 +291,17 @@ bool ConfigSerializer::SaveGlobalConfig(const std::string& path, const GlobalCon
                        config.replay_buffer_seconds,
                        GlobalConfig::kMinReplayBufferSeconds,
                        GlobalConfig::kMaxReplayBufferSeconds);
+        }
+        if (!config.vsync_enabled) {
+            out << YAML::Key << "vsync_enabled" << YAML::Value
+                << config.vsync_enabled;
+        }
+        if (config.target_fps != GlobalConfig::kDefaultTargetFps) {
+            out << YAML::Key << "target_fps" << YAML::Value
+                << std::clamp(
+                       config.target_fps,
+                       GlobalConfig::kMinTargetFps,
+                       GlobalConfig::kMaxTargetFps);
         }
         if (!config.feeds.empty()) {
             out << YAML::Key << "feeds" << YAML::Value << YAML::BeginSeq;

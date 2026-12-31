@@ -1329,6 +1329,24 @@ TEST(ConfigSerializerTest, RoundTripWindowSpoutConfig) {
     std::filesystem::remove(ui_path);
 }
 
+TEST(ConfigSerializerTest, RoundTripRenderSettingsInGlobalConfig) {
+    const std::string cfg_path = "test_render_settings_global.yaml";
+    GlobalConfig cfg;
+    cfg.vsync_enabled = false;
+    cfg.target_fps = 120;
+
+    ASSERT_TRUE(ConfigSerializer::SaveGlobalConfig(cfg_path, cfg));
+
+    GlobalConfig loaded;
+    std::string err;
+    ASSERT_TRUE(ConfigSerializer::LoadGlobalConfig(cfg_path, loaded, &err))
+        << err;
+    EXPECT_FALSE(loaded.vsync_enabled);
+    EXPECT_EQ(loaded.target_fps, 120);
+
+    std::filesystem::remove(cfg_path);
+}
+
 
 
 

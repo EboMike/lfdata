@@ -49,6 +49,7 @@ public:
         std::function<void(const GlobalConfig& new_config)> on_save_settings;
         std::function<void(bool enabled, int64_t latency_ms)> on_stream_settings_changed;
         std::function<void(bool enabled, int buffer_seconds)> on_replay_settings_changed;
+        std::function<void(bool vsync_enabled, int target_fps)> on_render_settings_changed;
         std::function<void(size_t slot_index, int player_id)> on_focus_player_changed;
         std::function<void(size_t window_index, int scene_id)> on_window_scene_selected;
         std::function<void(const UIConfig& ui_config)> on_ui_config_changed;
@@ -331,6 +332,12 @@ public:
     void SetReplayBufferSeconds(int seconds);
     int GetReplayBufferSeconds() const;
     static std::string FormatReplayBufferDuration(int seconds);
+
+    // Rendering / frame rate settings in Stream Control
+    void SetVsyncEnabled(bool enabled);
+    bool IsVsyncEnabled() const;
+    void SetTargetFps(int fps);
+    int GetTargetFps() const;
 
     // Spout settings in Stream Control
     std::vector<size_t> GetSpoutEligibleWindowIndices() const;

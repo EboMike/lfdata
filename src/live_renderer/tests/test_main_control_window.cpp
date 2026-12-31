@@ -223,7 +223,7 @@ TEST(MainControlWindowTest, AboutModalAndMetadata) {
     EXPECT_STREQ(
         MainControlWindow::GetApplicationVersion(), kLiveRendererVersion);
     EXPECT_STREQ(
-        MainControlWindow::GetApplicationVersion(), "0.1.187");
+        MainControlWindow::GetApplicationVersion(), "0.1.188");
     EXPECT_STREQ(
         MainControlWindow::GetApplicationAuthor(), "EboMike");
 
@@ -1788,5 +1788,67 @@ TEST(MainControlWindowTest, StreamControlSpoutSectionListsEligibleWindows) {
     ImGui::Render();
     EXPECT_TRUE(win.IsStreamControlDialogOpen());
 
+    ImGui::DestroyContext(ctx);
+}
+
+TEST(MainControlWindowTest, StreamControlVsyncAndTargetFps) {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.DisplaySize = ImVec2(800.0f, 600.0f);
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+
+    GlobalConfig global_cfg;
+    UIConfig ui_cfg;
+    LiveStateStore store;
+    ProtocolParser parser(store);
+    TcpConsumerClient client(parser, global_cfg.host, global_cfg.port);
+    const std::string cfg_path = "test_vsync_ctrl_cfg.yaml";
+    std::filesystem::remove(cfg_path);
+
+    MainControlWindow win(cfg_path, global_cfg, ui_cfg, store, client);
+    EXPECT_TRUE(win.IsVsyncEnabled());
+    EXPECT_EQ(win.GetTargetFps(), GlobalConfig::kDefaultTargetFps);
+
+    bool cb_vsync = true;
+    int cb_fps = 0;
+    int cb_count = 0;
+    win.SetCallbacks({
+        .on_render_settings_changed = [&](bool vsync_enabled, int target_fps) {
+            cb_vsync = vsync_enabled;
+            cb_fps = target_fps;
+            ++cb_count;
+        }
+    });
+
+    win.SetVsyncEnabled(false);
+    EXPECT_FALSE(win.IsVsyncEnabled());
+    EXPECT_FALSE(global_cfg.vsync_enabled);
+    EXPECT_FALSE(cb_vsync);
+    EXPECT_EQ(cb_fps, 60);
+    EXPECT_EQ(cb_count, 1);
+
+    win.SetTargetFps(120);
+    EXPECT_EQ(win.GetTargetFps(), 120);
+    EXPECT_EQ(global_cfg.target_fps, 120);
+    EXPECT_EQ(cb_fps, 120);
+    EXPECT_EQ(cb_count, 2);
+
+    // Clamping bounds
+    win.SetTargetFps(0);
+    EXPECT_EQ(win.GetTargetFps(), GlobalConfig::kMinTargetFps);
+    win.SetTargetFps(999);
+    EXPECT_EQ(win.GetTargetFps(), GlobalConfig::kMaxTargetFps);
+
+    win.ClickStreamControl();
+    ImGui::NewFrame();
+    win.RenderImGui();
+    ImGui::Render();
+    EXPECT_TRUE(win.IsStreamControlDialogOpen());
+
+    std::filesystem::remove(cfg_path);
     ImGui::DestroyContext(ctx);
 }
